@@ -203,7 +203,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS });
 
   const url = new URL(req.url);
-  const path = url.pathname.replace(/^\/functions\/v1\/mcp-server/, "") || "/";
+  // Supabase strips the "/functions/v1" prefix before invoking the
+  // function, but keeps the function's own name in the path handed to it
+  // (confirmed on mcp-oauth via a debug probe) — so strip either form.
+  const path = url.pathname.replace(/^\/(functions\/v1\/)?mcp-server/, "") || "/";
 
   // Protected Resource Metadata (RFC 9728) — tells an MCP client which
   // authorization server to use, so it can discover /authorize, /token,

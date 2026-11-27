@@ -326,13 +326,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS });
 
   const url = new URL(req.url);
-  // Supabase routes everything under /functions/v1/mcp-oauth/* to this
-  // function; strip that prefix so the routes below read like a normal app.
-  const path = url.pathname.replace(/^\/functions\/v1\/mcp-oauth/, "") || "/";
+  // Supabase strips the "/functions/v1" prefix before invoking the
+  // function, but keeps the function's own name in the path handed to it
+  // (confirmed via a debug probe — req.url's pathname here is
+  // "/mcp-oauth/..." , not "/functions/v1/mcp-oauth/..."). Strip either
+  // form so this keeps working regardless.
+  const path = url.pathname.replace(/^\/(functions\/v1\/)?mcp-oauth/, "") || "/";
 
   try {
-    // TEMPORARY diagnostic — remove once routing is confirmed working.
-    if (path === "/__debug") return json({ rawPathname: url.pathname, computedPath: path });
     if (path === "/.well-known/oauth-authorization-server" && req.method === "GET") return metadata(url);
     if (path === "/register" && req.method === "POST") return await handleRegister(req);
     if (path === "/authorize" && req.method === "GET") return await handleAuthorizeGet(url);
