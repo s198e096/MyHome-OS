@@ -308,8 +308,17 @@ async function handleToken(req: Request) {
   return json({ error: "unsupported_grant_type" }, 400);
 }
 
+// Supabase's edge runtime terminates TLS before the request reaches Deno,
+// so req.url (and therefore url.origin) reports "http://", not the
+// "https://" every caller outside Supabase actually used. Every URL we
+// hand back to a client must be https, or OAuth 2.1 clients will reject
+// or fail to reach it.
+function publicOrigin(url: URL) {
+  return `https://${url.host}`;
+}
+
 function metadata(url: URL) {
-  const base = `${url.origin}/functions/v1/mcp-oauth`;
+  const base = `${publicOrigin(url)}/functions/v1/mcp-oauth`;
   return json({
     issuer: base,
     authorization_endpoint: `${base}/authorize`,

@@ -199,6 +199,15 @@ function protectedResourceMetadataUrl(origin: string) {
   return `${origin}/functions/v1/mcp-server/.well-known/oauth-protected-resource`;
 }
 
+// Supabase's edge runtime terminates TLS before the request reaches Deno,
+// so req.url (and therefore url.origin) reports "http://", not the
+// "https://" every caller outside Supabase actually used. Every URL we
+// hand back to a client must be https, or OAuth 2.1 clients will reject
+// or fail to reach it.
+function publicOrigin(url: URL) {
+  return `https://${url.host}`;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS });
 
@@ -212,9 +221,10 @@ Deno.serve(async (req) => {
   // authorization server to use, so it can discover /authorize, /token,
   // and /register on its own instead of needing them configured by hand.
   if (path === "/.well-known/oauth-protected-resource" && req.method === "GET") {
+    const origin = publicOrigin(url);
     return json({
-      resource: `${url.origin}/functions/v1/mcp-server`,
-      authorization_servers: [`${url.origin}/functions/v1/mcp-oauth`],
+      resource: `${origin}/functions/v1/mcp-server`,
+      authorization_servers: [`${origin}/functions/v1/mcp-oauth`],
     });
   }
 
@@ -275,7 +285,7 @@ Deno.serve(async (req) => {
     const presentedToken = rawAuthHeader.replace(/^\s*(bearer\s*)+/i, "").trim();
     const unauthorized = () =>
       json({ error: "Unauthorized" }, 401, {
-        "WWW-Authenticate": `Bearer resource_metadata="${protectedResourceMetadataUrl(url.origin)}"`,
+        "WWW-Authenticate": `Bearer resource_metadata="${protectedResourceMetadataUrl(publicOrigin(url))}"`,
       });
     if (!presentedToken) return unauthorized();
 
