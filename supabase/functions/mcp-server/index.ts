@@ -212,6 +212,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS });
 
   const url = new URL(req.url);
+  // TEMPORARY diagnostic — remove once the full OAuth flow is confirmed working.
+  console.log(`mcp-server request: ${req.method} ${url.pathname}`);
   // Supabase strips the "/functions/v1" prefix before invoking the
   // function, but keeps the function's own name in the path handed to it
   // (confirmed on mcp-oauth via a debug probe) — so strip either form.
