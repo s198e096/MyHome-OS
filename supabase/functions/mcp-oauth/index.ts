@@ -331,12 +331,14 @@ Deno.serve(async (req) => {
   const path = url.pathname.replace(/^\/functions\/v1\/mcp-oauth/, "") || "/";
 
   try {
+    // TEMPORARY diagnostic — remove once routing is confirmed working.
+    if (path === "/__debug") return json({ rawPathname: url.pathname, computedPath: path });
     if (path === "/.well-known/oauth-authorization-server" && req.method === "GET") return metadata(url);
     if (path === "/register" && req.method === "POST") return await handleRegister(req);
     if (path === "/authorize" && req.method === "GET") return await handleAuthorizeGet(url);
     if (path === "/authorize" && req.method === "POST") return await handleAuthorizePost(req);
     if (path === "/token" && req.method === "POST") return await handleToken(req);
-    return json({ error: "not_found" }, 404);
+    return json({ error: "not_found", path }, 404);
   } catch (err) {
     return json({ error: "server_error", error_description: err instanceof Error ? err.message : "Unknown error" }, 500);
   }
