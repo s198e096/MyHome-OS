@@ -349,7 +349,16 @@ Deno.serve(async (req) => {
   const path = url.pathname.replace(/^\/(functions\/v1\/)?mcp-oauth/, "") || "/";
 
   try {
-    if (path === "/.well-known/oauth-authorization-server" && req.method === "GET") return metadata(url);
+    // Serve the same metadata at both the plain OAuth (RFC 8414) and
+    // OpenID Connect discovery conventions — claude.ai's client tried only
+    // the OIDC path (/.well-known/openid-configuration) and gave up on a
+    // 404 without ever trying the other one.
+    if (
+      (path === "/.well-known/oauth-authorization-server" || path === "/.well-known/openid-configuration") &&
+      req.method === "GET"
+    ) {
+      return metadata(url);
+    }
     if (path === "/register" && req.method === "POST") return await handleRegister(req);
     if (path === "/authorize" && req.method === "GET") return await handleAuthorizeGet(url);
     if (path === "/authorize" && req.method === "POST") return await handleAuthorizePost(req);
