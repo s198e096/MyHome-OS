@@ -257,13 +257,40 @@ Deno.serve(async (req) => {
     return new Response(null, { status: 202, headers: CORS_HEADERS });
   }
 
-  // initialize/tools/list are left open (no auth check) deliberately —
-  // claude.ai's "Connect" button appears to validate the server with a
-  // bare handshake before ever attaching the configured Authorization
-  // header, which only gets sent once a tool is actually invoked. Neither
-  // method exposes anything sensitive (just this server's name/version and
-  // the tools' schemas), so gating only tools/call — the one that actually
-  // reads/writes this account's data — below is enough.
+  // Every real method requires a valid access token now — including
+  // initialize. An MCP client only starts the OAuth discovery dance (fetch
+  // this server's protected-resource metadata, then the authorization
+  // server's own metadata, then register/authorize/token) in response to
+  // getting a 401 + WWW-Authenticate; if initialize just succeeds outright
+  // with no challenge, the client has no reason to ever discover or start
+  // that flow at all. (The earlier single-token version left
+  // initialize/tools/list open deliberately, since claude.ai's "No sign
+  // in" connect check never attached that header either — a different
+  // auth model than real OAuth, where the token literally doesn't exist
+  // until the client completes the challenge below.)
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  // Strips any number of leading "Bearer" prefixes (case-insensitive,
+  // whitespace after it optional) before comparing, so this works
+  // whichever way the caller formats it: the raw token, "Bearer <token>",
+  // "Bearer<token>" with no separating space, or a doubled-up prefix.
+  const rawAuthHeader = req.headers.get("Authorization") || "";
+  const presentedToken = rawAuthHeader.replace(/^\s*(bearer\s*)+/i, "").trim();
+  const unauthorized = () =>
+    json({ error: "Unauthorized" }, 401, {
+      "WWW-Authenticate": `Bearer resource_metadata="${protectedResourceMetadataUrl(publicOrigin(url))}"`,
+    });
+  if (!presentedToken) return unauthorized();
+
+  const { data: tokenRow } = await admin
+    .from("mcp_oauth_tokens")
+    .select("user_id, access_token_expires_at, revoked_at")
+    .eq("access_token_hash", await sha256Hex(presentedToken))
+    .maybeSingle();
+  if (!tokenRow || tokenRow.revoked_at || new Date(tokenRow.access_token_expires_at).getTime() < Date.now()) {
+    return unauthorized();
+  }
+  const userId = tokenRow.user_id;
+
   if (method === "initialize") {
     return json(jsonRpcResult(id, {
       protocolVersion: PROTOCOL_VERSION,
@@ -277,30 +304,6 @@ Deno.serve(async (req) => {
   }
 
   if (method === "tools/call") {
-    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-
-    // Strips any number of leading "Bearer" prefixes (case-insensitive,
-    // whitespace after it optional) before comparing, so this works
-    // whichever way the caller formats it: the raw token, "Bearer <token>",
-    // "Bearer<token>" with no separating space, or a doubled-up prefix.
-    const rawAuthHeader = req.headers.get("Authorization") || "";
-    const presentedToken = rawAuthHeader.replace(/^\s*(bearer\s*)+/i, "").trim();
-    const unauthorized = () =>
-      json({ error: "Unauthorized" }, 401, {
-        "WWW-Authenticate": `Bearer resource_metadata="${protectedResourceMetadataUrl(publicOrigin(url))}"`,
-      });
-    if (!presentedToken) return unauthorized();
-
-    const { data: tokenRow } = await admin
-      .from("mcp_oauth_tokens")
-      .select("user_id, access_token_expires_at, revoked_at")
-      .eq("access_token_hash", await sha256Hex(presentedToken))
-      .maybeSingle();
-    if (!tokenRow || tokenRow.revoked_at || new Date(tokenRow.access_token_expires_at).getTime() < Date.now()) {
-      return unauthorized();
-    }
-    const userId = tokenRow.user_id;
-
     const toolName = params?.name;
     const args = params?.arguments || {};
     if (!TOOLS.some((t) => t.name === toolName)) {
