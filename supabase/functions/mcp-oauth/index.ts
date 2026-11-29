@@ -52,15 +52,6 @@ function html(body: string, status = 200) {
   return new Response(body, { status, headers: { ...CORS_HEADERS, "Content-Type": "text/html; charset=utf-8" } });
 }
 
-function escapeHtml(s: string) {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function randomToken(): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
@@ -117,31 +108,40 @@ async function handleAuthorizeGet(url: URL) {
   return redirectToLoginPage({ client_id: clientId, redirect_uri: redirectUri, state, code_challenge: codeChallenge, code_challenge_method: codeChallengeMethod });
 }
 
+// Takes a JSON body (fetched from the login page via a background
+// fetch(), not a top-level form POST) and returns a JSON { redirect_to }
+// for the page to navigate to itself, rather than a raw 302. claude.ai's
+// desktop app opens this flow in a restricted embedded browser that only
+// allows top-level navigation within the original domain and the final
+// redirect_uri's domain — a plain cross-origin form POST (a top-level
+// navigation to this function's own domain) got silently blocked there,
+// confirmed via mcp-oauth's logs never showing the POST arrive at all. A
+// background fetch() isn't a top-level navigation, so it isn't subject to
+// that restriction; only the final window.location.href assignment is,
+// and that one goes straight to the allowed redirect_uri.
 async function handleAuthorizePost(req: Request) {
-  const form = await req.formData();
-  const email = String(form.get("email") || "").trim();
-  const password = String(form.get("password") || "");
-  const clientId = String(form.get("client_id") || "");
-  const redirectUri = String(form.get("redirect_uri") || "");
-  const state = String(form.get("state") || "");
-  const codeChallenge = String(form.get("code_challenge") || "");
-  const codeChallengeMethod = String(form.get("code_challenge_method") || "S256");
+  // deno-lint-ignore no-explicit-any
+  const body: any = await req.json();
+  const email = String(body.email || "").trim();
+  const password = String(body.password || "");
+  const clientId = String(body.client_id || "");
+  const redirectUri = String(body.redirect_uri || "");
+  const state = String(body.state || "");
+  const codeChallenge = String(body.code_challenge || "");
+  const codeChallengeMethod = String(body.code_challenge_method || "S256");
 
   const { data: client } = await admin().from("mcp_oauth_clients").select("*").eq("client_id", clientId).maybeSingle();
   if (!client || !client.redirect_uris.includes(redirectUri)) {
-    return html("<p>Unknown client or redirect_uri.</p>", 400);
+    return json({ error: "invalid_request", error_description: "Unknown client or redirect_uri." }, 400);
   }
 
   const { data: signInData, error: signInError } = await anon().auth.signInWithPassword({ email, password });
   if (signInError || !signInData.user) {
-    return redirectToLoginPage({
-      client_id: clientId,
-      redirect_uri: redirectUri,
-      state,
-      code_challenge: codeChallenge,
-      code_challenge_method: codeChallengeMethod,
-      error: "Incorrect email or password.",
-    });
+    const loginPage = new URL(LOGIN_PAGE_URL);
+    for (const [k, v] of Object.entries({ client_id: clientId, redirect_uri: redirectUri, state, code_challenge: codeChallenge, code_challenge_method: codeChallengeMethod, error: "Incorrect email or password." })) {
+      if (v) loginPage.searchParams.set(k, v);
+    }
+    return json({ redirect_to: loginPage.toString() });
   }
 
   const code = randomToken();
@@ -154,12 +154,12 @@ async function handleAuthorizePost(req: Request) {
     code_challenge_method: codeChallengeMethod,
     expires_at: new Date(Date.now() + CODE_TTL_MS).toISOString(),
   });
-  if (insertError) return html(`<p>Could not sign in: ${escapeHtml(insertError.message)}</p>`, 500);
+  if (insertError) return json({ error: "server_error", error_description: insertError.message }, 500);
 
   const redirect = new URL(redirectUri);
   redirect.searchParams.set("code", code);
   if (state) redirect.searchParams.set("state", state);
-  return new Response(null, { status: 302, headers: { ...CORS_HEADERS, Location: redirect.toString() } });
+  return json({ redirect_to: redirect.toString() });
 }
 
 async function handleRegister(req: Request) {
