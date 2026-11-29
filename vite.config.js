@@ -10,6 +10,14 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["apple-touch-icon.png"],
+      // mcp-login.html (a standalone static page, not part of the React
+      // app) must be served as-is - without this, the PWA's service
+      // worker treats it as an unknown route and serves the cached app
+      // shell (index.html) instead, since that's the default SPA
+      // navigation fallback.
+      workbox: {
+        navigateFallbackDenylist: [/^\/mcp-login\.html$/],
+      },
       manifest: {
         name: "MyHouse OS",
         short_name: "MyHouse OS",
