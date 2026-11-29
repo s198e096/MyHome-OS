@@ -163,14 +163,10 @@ async function handleAuthorizePost(req: Request) {
 }
 
 async function handleRegister(req: Request) {
-  // TEMPORARY diagnostic — remove once registration is confirmed working.
-  const rawBody = await req.text();
-  console.log(`register debug: content-type=${req.headers.get("content-type")}, body=${rawBody}`);
-
   // deno-lint-ignore no-explicit-any
   let body: any;
   try {
-    body = JSON.parse(rawBody);
+    body = await req.json();
   } catch {
     return json({ error: "invalid_client_metadata", error_description: "Body must be JSON." }, 400);
   }
@@ -310,8 +306,6 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS });
 
   const url = new URL(req.url);
-  // TEMPORARY diagnostic — remove once the full OAuth flow is confirmed working.
-  console.log(`mcp-oauth request: ${req.method} ${url.pathname}`);
   // Supabase strips the "/functions/v1" prefix before invoking the
   // function, but keeps the function's own name in the path handed to it
   // (confirmed via a debug probe — req.url's pathname here is
