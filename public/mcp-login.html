@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sign in to MyHouse OS</title>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; background: #F7F8F2; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 16px; box-sizing: border-box; }
+  .card { background: #fff; border: 1px solid #E0E8D3; border-radius: 16px; padding: 32px; width: 100%; max-width: 360px; }
+  h1 { font-size: 18px; margin: 0 0 4px; color: #1c1917; }
+  p.sub { font-size: 13px; color: #78716c; margin: 0 0 20px; }
+  label { display: block; font-size: 13px; color: #44403c; margin-bottom: 6px; margin-top: 14px; }
+  input[type=email], input[type=password] { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #E0E8D3; border-radius: 10px; font-size: 14px; }
+  button { width: 100%; margin-top: 20px; padding: 12px; border: none; border-radius: 10px; background: #3F6212; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .error { background: #FEF2F2; color: #B91C1C; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-top: 16px; }
+  .missing { color: #78716c; font-size: 13px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Sign in to MyHouse OS</h1>
+    <p class="sub">claude.ai is requesting access to your home data.</p>
+    <form id="login-form" method="POST" action="https://caatcieczlfisnqckfdq.supabase.co/functions/v1/mcp-oauth/authorize">
+      <input type="hidden" name="client_id" id="client_id" />
+      <input type="hidden" name="redirect_uri" id="redirect_uri" />
+      <input type="hidden" name="state" id="state" />
+      <input type="hidden" name="code_challenge" id="code_challenge" />
+      <input type="hidden" name="code_challenge_method" id="code_challenge_method" />
+      <label for="email">Email</label>
+      <input type="email" id="email" name="email" required autofocus />
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" required />
+      <button type="submit">Sign in &amp; connect</button>
+      <div id="error-box" class="error" hidden></div>
+    </form>
+    <p id="missing-params" class="missing" hidden>This page needs to be reached from claude.ai's "Connect" flow — some required details are missing.</p>
+  </div>
+  <script>
+    var params = new URLSearchParams(window.location.search);
+    var required = ["client_id", "redirect_uri", "code_challenge"];
+    var missing = required.some(function (k) { return !params.get(k); });
+    if (missing) {
+      document.getElementById("login-form").hidden = true;
+      document.getElementById("missing-params").hidden = false;
+    } else {
+      ["client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method"].forEach(function (k) {
+        var el = document.getElementById(k);
+        if (el) el.value = params.get(k) || "";
+      });
+      if (!params.get("code_challenge_method")) document.getElementById("code_challenge_method").value = "S256";
+      var error = params.get("error");
+      if (error) {
+        var box = document.getElementById("error-box");
+        box.textContent = error;
+        box.hidden = false;
+      }
+    }
+  </script>
+</body>
+</html>

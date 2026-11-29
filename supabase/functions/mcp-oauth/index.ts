@@ -5,7 +5,7 @@
 //
 //   GET  /mcp-oauth/.well-known/oauth-authorization-server  - AS metadata
 //   POST /mcp-oauth/register                                - Dynamic Client Registration (RFC 7591)
-//   GET  /mcp-oauth/authorize                                - shows a login page
+//   GET  /mcp-oauth/authorize                                - redirects to the login page (see LOGIN_PAGE_URL)
 //   POST /mcp-oauth/authorize                                - verifies login, issues a code, redirects back
 //   POST /mcp-oauth/token                                    - exchanges a code (or refresh_token) for an access token
 //
@@ -26,6 +26,12 @@ const CORS_HEADERS = {
 
 const CODE_TTL_MS = 5 * 60 * 1000;
 const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
+// The actual login form - a static file in the existing MyHouse OS web
+// app's public/ folder, deployed on Vercel (see public/mcp-login.html at
+// the repo root). Supabase forcibly downgrades any text/html response
+// from an Edge Function on *.supabase.co to text/plain, so the form can't
+// live here directly.
+const LOGIN_PAGE_URL = "https://my-home-os.vercel.app/mcp-login.html";
 
 function admin() {
   return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -75,52 +81,10 @@ async function pkceChallengeFromVerifier(verifier: string): Promise<string> {
   return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function loginPage(params: {
-  clientId: string;
-  redirectUri: string;
-  state: string;
-  codeChallenge: string;
-  codeChallengeMethod: string;
-  error?: string;
-}) {
-  const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`;
-  return html(`<!doctype html>
-<html>
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Sign in to MyHouse OS</title>
-<style>
-  body { font-family: -apple-system, system-ui, sans-serif; background: #F7F8F2; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 16px; box-sizing: border-box; }
-  .card { background: #fff; border: 1px solid #E0E8D3; border-radius: 16px; padding: 32px; width: 100%; max-width: 360px; }
-  h1 { font-size: 18px; margin: 0 0 4px; color: #1c1917; }
-  p.sub { font-size: 13px; color: #78716c; margin: 0 0 20px; }
-  label { display: block; font-size: 13px; color: #44403c; margin-bottom: 6px; margin-top: 14px; }
-  input[type=email], input[type=password] { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #E0E8D3; border-radius: 10px; font-size: 14px; }
-  button { width: 100%; margin-top: 20px; padding: 12px; border: none; border-radius: 10px; background: #3F6212; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
-  .error { background: #FEF2F2; color: #B91C1C; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-top: 16px; }
-</style>
-</head>
-<body>
-  <div class="card">
-    <h1>Sign in to MyHouse OS</h1>
-    <p class="sub">claude.ai is requesting access to your home data.</p>
-    <form method="POST">
-      ${hidden("client_id", params.clientId)}
-      ${hidden("redirect_uri", params.redirectUri)}
-      ${hidden("state", params.state)}
-      ${hidden("code_challenge", params.codeChallenge)}
-      ${hidden("code_challenge_method", params.codeChallengeMethod)}
-      <label for="email">Email</label>
-      <input type="email" id="email" name="email" required autofocus />
-      <label for="password">Password</label>
-      <input type="password" id="password" name="password" required />
-      <button type="submit">Sign in &amp; connect</button>
-      ${params.error ? `<div class="error">${escapeHtml(params.error)}</div>` : ""}
-    </form>
-  </div>
-</body>
-</html>`);
+function redirectToLoginPage(params: Record<string, string>) {
+  const target = new URL(LOGIN_PAGE_URL);
+  for (const [k, v] of Object.entries(params)) if (v) target.searchParams.set(k, v);
+  return new Response(null, { status: 302, headers: { ...CORS_HEADERS, Location: target.toString() } });
 }
 
 async function handleAuthorizeGet(url: URL) {
@@ -143,7 +107,14 @@ async function handleAuthorizeGet(url: URL) {
     return html("<p>Unknown client or redirect_uri.</p>", 400);
   }
 
-  return loginPage({ clientId, redirectUri, state, codeChallenge, codeChallengeMethod });
+  // Supabase forcibly rewrites any text/html response from an Edge
+  // Function (or Storage) on the shared *.supabase.co domain to
+  // text/plain with a locked-down CSP, specifically to stop phishing-style
+  // pages being hosted there - confirmed via Supabase's own docs/GitHub
+  // discussions. The actual login form lives on the existing MyHouse OS
+  // web app (a normal Vercel-hosted static file, not subject to that
+  // restriction) instead - see public/mcp-login.html in the web app repo.
+  return redirectToLoginPage({ client_id: clientId, redirect_uri: redirectUri, state, code_challenge: codeChallenge, code_challenge_method: codeChallengeMethod });
 }
 
 async function handleAuthorizePost(req: Request) {
@@ -163,12 +134,12 @@ async function handleAuthorizePost(req: Request) {
 
   const { data: signInData, error: signInError } = await anon().auth.signInWithPassword({ email, password });
   if (signInError || !signInData.user) {
-    return loginPage({
-      clientId,
-      redirectUri,
+    return redirectToLoginPage({
+      client_id: clientId,
+      redirect_uri: redirectUri,
       state,
-      codeChallenge,
-      codeChallengeMethod,
+      code_challenge: codeChallenge,
+      code_challenge_method: codeChallengeMethod,
       error: "Incorrect email or password.",
     });
   }
