@@ -183,7 +183,7 @@ export default function PlanScreen({ currentPlan, onBack, onSelectPlan, onManage
               <Text className="text-[13.5px] font-semibold text-white">Yes, cancel my plan</Text>
             </Pressable>
             <Pressable onPress={() => setConfirmingCancel(false)} className="w-full py-2.5 rounded-lg items-center active:opacity-60" style={fieldStyle}>
-              <Text className="text-[13.5px] font-semibold text-stone-700">No, keep my plan</Text>
+              <Text className="text-[13.5px] font-semibold text-stone-700">Keep subscription</Text>
             </Pressable>
           </View>
         </View>
