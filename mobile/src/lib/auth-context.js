@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import * as Linking from "expo-linking";
 import * as QueryParams from "expo-auth-session/build/QueryParams";
 import { supabase } from "./supabase.js";
+import { clearSignupEmail } from "./pending-signup.js";
 
 const AuthContext = createContext(null);
 
@@ -53,6 +54,9 @@ export function SessionProvider({ children }) {
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
+      // Signed in, so the email remembered from sign-up (to pre-fill the
+      // sign-in screen) has done its job.
+      if (next) clearSignupEmail();
       if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
     });
 

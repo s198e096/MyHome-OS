@@ -3,8 +3,10 @@ import { View, Text, Pressable, KeyboardAvoidingView, Platform, ScrollView } fro
 import { PRIMARY, STATUS_COLOR } from "../lib/constants.js";
 import { supabase } from "../lib/supabase.js";
 import { checkPasswordReuse } from "../lib/db.js";
+import { passwordIsStrong } from "../lib/password-rules.js";
 import { useSession } from "../lib/auth-context.js";
 import PasswordField from "../components/PasswordField.js";
+import PasswordRequirements from "../components/PasswordRequirements.js";
 
 export default function ResetPassword() {
   const { clearPasswordRecovery } = useSession();
@@ -15,7 +17,7 @@ export default function ResetPassword() {
 
   async function handleSubmit() {
     setError("");
-    if (password.length < 6) return setError("Password must be at least 6 characters.");
+    if (!passwordIsStrong(password)) return setError("Choose a stronger password - it needs everything on the list below.");
     if (password !== confirm) return setError("Passwords don't match.");
 
     setLoading(true);
@@ -55,6 +57,7 @@ export default function ResetPassword() {
             textContentType="newPassword"
             className="w-full mb-2 rounded-lg"
           />
+          <PasswordRequirements password={password} />
           <PasswordField
             value={confirm}
             onChangeText={setConfirm}

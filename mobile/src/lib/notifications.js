@@ -31,8 +31,8 @@ async function ensureChannel() {
 }
 
 // Shows the OS notification-permission prompt. Called once, deliberately,
-// right after onboarding finishes (see permissions.js) — never as a side
-// effect of syncing, so it doesn't surprise the user mid-task.
+// as soon as the onboarding Welcome screen appears (see permissions.js) —
+// never as a side effect of syncing, so it doesn't surprise the user mid-task.
 export async function requestNotificationPermission() {
   await ensureChannel();
   await Notifications.requestPermissionsAsync();

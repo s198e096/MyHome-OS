@@ -13,6 +13,7 @@ import {
   CATEGORY_META,
   ONBOARDING_STRUCTURE_CATEGORIES,
   ONBOARDING_FIXTURE_CATEGORIES,
+  FREE_SYSTEM_LIMIT,
   systemIcon,
   defaultExpectedLifeYears,
 } from "../lib/constants.js";
@@ -34,6 +35,7 @@ import BackButton from "../components/BackButton.js";
 import ItemFields, { initWarrantyRow } from "../components/ItemFields.js";
 import PhotoPicker from "../components/PhotoPicker.js";
 import MultiPhotoPicker from "../components/MultiPhotoPicker.js";
+import SkipButton from "../components/SkipButton.js";
 import HvacGuideIllustration from "../components/HvacGuideIllustrations.js";
 import WaterHeaterGuideIllustration from "../components/WaterHeaterGuideIllustrations.js";
 import GeneratorGuideIllustration from "../components/GeneratorGuideIllustrations.js";
@@ -231,7 +233,7 @@ function QuickAddStep({ title, subtitle, categories, fixedCategory, doneLabel, o
             </View>
           </View>
 
-          {addError && <Text className="text-[12px] mt-2" style={{ color: STATUS_COLOR.red }}>{addError}</Text>}
+          {!!addError && <Text className="text-[12px] mt-2" style={{ color: STATUS_COLOR.red }}>{addError}</Text>}
 
           <Pressable
             onPress={handleAdd}
@@ -382,11 +384,14 @@ function SystemDetailsStep({ system, onDone }) {
   // lets the form show a note while the field still holds it.
   const [labelPurchaseDate, setLabelPurchaseDate] = useState("");
   const [sysPurchasePrice, setSysPurchasePrice] = useState(system.purchasePrice != null ? String(system.purchasePrice) : "");
-  const [sysLifeYears, setSysLifeYears] = useState(() => {
+  // What "Expected life" starts as (the system's own, or the default for its
+  // type) - so the fields step can tell whether it has been changed.
+  const initialLifeYears = (() => {
     if (system.expectedLifeYears != null) return String(system.expectedLifeYears);
     const fallback = defaultExpectedLifeYears(system.category, system.brand);
     return fallback != null ? String(fallback) : "";
-  });
+  })();
+  const [sysLifeYears, setSysLifeYears] = useState(initialLifeYears);
   const [sysReplacementCost, setSysReplacementCost] = useState(system.replacementCost != null ? String(system.replacementCost) : "");
   const [sysWarranty, setSysWarranty] = useState(system.warrantyExpiration || "");
   const [sysWarrantyRegistered, setSysWarrantyRegistered] = useState(!!system.warrantyRegistered);
@@ -395,15 +400,95 @@ function SystemDetailsStep({ system, onDone }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  // True once the label read (or the receipt/warranty read) has failed for the
+  // photos currently picked: the step stays put, shows the error, and offers
+  // "Try again" / "Continue without auto-fill" instead of moving on.
+  const [labelReadFailed, setLabelReadFailed] = useState(false);
+  const [docsReadFailed, setDocsReadFailed] = useState(false);
+  // Whether a label read actually filled anything in - what the "Fill in the
+  // rest" step's "Auto-filled from the label" line is based on.
+  const [labelFilled, setLabelFilled] = useState(false);
+  // The fields as they were just before a scan filled them in, so removing the
+  // photo or choosing Skip can put back exactly what the scan changed.
+  const beforeLabelScan = useRef(null);
+  const beforeDocsScan = useRef(null);
+
   const meta = CATEGORY_META[system.category];
 
   // Warns when the expected life looks unusual for this type of system.
   const lifeCheck = checkLifeYears({ value: sysLifeYears, typicalYears: defaultExpectedLifeYears(sysCategory, sysBrand) });
 
+  // Puts back whatever the label scan filled in (brand, model, serial, date,
+  // category, manual link), leaving everything the scan didn't touch alone.
+  function undoLabelScan() {
+    const before = beforeLabelScan.current;
+    beforeLabelScan.current = null;
+    if (!before) return;
+    setSysBrand(before.brand);
+    setSysModel(before.model);
+    setSysSerial(before.serial);
+    setSysCategory(before.category);
+    setSysPurchaseDate(before.purchaseDate);
+    setLabelPurchaseDate(before.labelPurchaseDate);
+    setSysManualUrl(before.manualUrl);
+    setLabelFilled(false);
+  }
+
+  // Same for the receipt/warranty scan (purchase date and price, warranties).
+  function undoDocsScan() {
+    const before = beforeDocsScan.current;
+    beforeDocsScan.current = null;
+    setWarrantyEstimate(null);
+    if (!before) return;
+    setSysPurchaseDate(before.purchaseDate);
+    setSysPurchasePrice(before.purchasePrice);
+    setWarrantyList(before.warranties);
+    setSysWarranty(before.warrantyExpiration);
+  }
+
+  // A different (or removed) label photo means the earlier read no longer
+  // applies: drop what it filled in and clear any error about it.
+  function handlePhotoChange(url) {
+    if (url !== photoUrl) {
+      undoLabelScan();
+      setScanError("");
+      setLabelReadFailed(false);
+    }
+    setPhotoUrl(url);
+  }
+
+  function handleReceiptPhotosChange(urls) {
+    setReceiptPhotoUrls(urls);
+    setWarrantyScanError("");
+    setDocsReadFailed(false);
+  }
+
+  function handleWarrantyPhotosChange(urls) {
+    setWarrantyPhotoUrls(urls);
+    setWarrantyScanError("");
+    setDocsReadFailed(false);
+  }
+
+  // Resolves true when the read went fine (or didn't need to happen), false
+  // when it failed or found nothing - the caller then stays on the photo step
+  // so the error is seen before anything moves on.
   async function runScan() {
     setScanning(true);
     setScanError("");
+    // Remember the form as it was before the first read so it can be undone.
+    if (!beforeLabelScan.current) {
+      beforeLabelScan.current = {
+        brand: sysBrand,
+        model: sysModel,
+        serial: sysSerial,
+        category: sysCategory,
+        purchaseDate: sysPurchaseDate,
+        labelPurchaseDate,
+        manualUrl: sysManualUrl,
+      };
+    }
     setSysManualUrl("");
+    let ok = true;
     try {
       const result = await scanSystemLabel(photoUrl);
       // The Model field only ever gets the model number — never the
@@ -433,33 +518,57 @@ function SystemDetailsStep({ system, onDone }) {
       // For toilets, no label found isn't a failure — it's the expected
       // case when the photo is just of its condition.
       const filledSomething = system.category === "appliance" ? !!modelNumber : !!(result.brand || modelNumber);
+      if (filledSomething || result.serialNumber) setLabelFilled(true);
       if (!filledSomething && !labelOptional) {
-        setScanError("Couldn't read the label clearly. You can fill in the fields manually.");
+        setScanError("Couldn't read the label clearly. Try again with a clearer photo, or continue and fill in the details yourself.");
+        ok = false;
       }
     } catch (err) {
       // A used-up allowance isn't a failure: the note under the pickers
       // explains it once the count is re-read below.
-      if (!err?.limitReached) setScanError("AI scan failed. You can fill in the fields manually.");
+      if (!err?.limitReached) {
+        setScanError("The label read failed. Try again, or continue and fill in the details yourself.");
+        ok = false;
+      }
     } finally {
       setScanning(false);
       aiFill.refresh();
     }
+    return ok;
   }
 
-  async function handlePhotoContinue() {
-    // Only auto-scan when there's no real brand/model yet — avoids
-    // re-scanning (and re-billing the API) when revisiting an already-
-    // filled-in system via the list. A guided walkthrough's generic
-    // placeholder (e.g. "Gas furnace") doesn't count as "real" here, so
-    // scanning still runs the first time a label photo is added for it —
-    // same for the appliance checklist, which writes the appliance's own
-    // name (e.g. "Refrigerator") into `brand` as a placeholder, not an
-    // actual manufacturer brand.
-    const isGenericApplianceLabel = system.category === "appliance" && COMMON_APPLIANCES.includes(sysBrand.replace(/ \d+$/, ""));
-    const hasRealBrand = sysBrand && !GENERIC_UNIT_LABELS.has(sysBrand) && !isGenericApplianceLabel;
-    if (photoUrl && !isStructure && !hasRealBrand && !sysModel && !aiFill.exhausted) {
-      await runScan();
+  // Only auto-scan when there's no real brand/model yet — avoids re-scanning
+  // (and re-billing the API) when revisiting an already-filled-in system via
+  // the list. A guided walkthrough's generic placeholder (e.g. "Gas furnace")
+  // doesn't count as "real" here, so scanning still runs the first time a
+  // label photo is added for it — same for the appliance checklist, which
+  // writes the appliance's own name (e.g. "Refrigerator") into `brand` as a
+  // placeholder, not an actual manufacturer brand.
+  const isGenericApplianceLabel = system.category === "appliance" && COMMON_APPLIANCES.includes(sysBrand.replace(/ \d+$/, ""));
+  const hasRealBrand = sysBrand && !GENERIC_UNIT_LABELS.has(sysBrand) && !isGenericApplianceLabel;
+  const labelReadWanted = !!photoUrl && !isStructure && !hasRealBrand && !sysModel && !aiFill.exhausted;
+
+  // Reads the label (when there's one worth reading) and moves on - unless the
+  // read failed, in which case this stays on the photo step with the error
+  // showing. `skipRead` is "Continue without auto-fill" after such a failure.
+  async function handlePhotoContinue({ skipRead = false } = {}) {
+    if (!skipRead && labelReadWanted) {
+      const ok = await runScan();
+      if (!ok) {
+        setLabelReadFailed(true);
+        return;
+      }
     }
+    setSubStep("receipt");
+  }
+
+  // "Skip, I don't have a picture": drops the photo and anything a read of it
+  // filled in, and moves on without reading.
+  function handleSkipPhoto() {
+    undoLabelScan();
+    setPhotoUrl("");
+    setScanError("");
+    setLabelReadFailed(false);
     setSubStep("receipt");
   }
 
@@ -467,6 +576,15 @@ function SystemDetailsStep({ system, onDone }) {
     setScanningWarranty(true);
     setWarrantyScanError("");
     setWarrantyEstimate(null);
+    if (!beforeDocsScan.current) {
+      beforeDocsScan.current = {
+        purchaseDate: sysPurchaseDate,
+        purchasePrice: sysPurchasePrice,
+        warranties: warrantyList,
+        warrantyExpiration: sysWarranty,
+      };
+    }
+    let ok = true;
     try {
       const result = await scanWarrantyDocs({
         receiptPhotoUrls,
@@ -489,20 +607,42 @@ function SystemDetailsStep({ system, onDone }) {
       }
       if (estimate) setWarrantyEstimate(estimate);
       if (!result.purchaseDate && result.purchasePrice == null && confident.length === 0 && !estimate) {
-        setWarrantyScanError("Couldn't find a purchase date, price, or warranty info there. You can fill them in manually.");
+        setWarrantyScanError("Couldn't find a purchase date, price, or warranty info there. Try again, or continue and fill them in yourself.");
+        ok = false;
       }
     } catch (err) {
-      if (!err?.limitReached) setWarrantyScanError("Couldn't read those documents. You can fill in purchase date and warranty manually.");
+      if (!err?.limitReached) {
+        setWarrantyScanError("Couldn't read those documents. Try again, or continue and fill in the purchase date and warranty yourself.");
+        ok = false;
+      }
     } finally {
       setScanningWarranty(false);
       aiFill.refresh();
     }
+    return ok;
   }
 
-  async function handleDocumentsContinue() {
-    if ((receiptPhotoUrls.length > 0 || warrantyPhotoUrls.length > 0) && !aiFill.exhausted) {
-      await runWarrantyScan();
+  const hasDocuments = receiptPhotoUrls.length > 0 || warrantyPhotoUrls.length > 0;
+
+  // Same as handlePhotoContinue, for the receipt and warranty photos.
+  async function handleDocumentsContinue({ skipRead = false } = {}) {
+    if (!skipRead && hasDocuments && !aiFill.exhausted) {
+      const ok = await runWarrantyScan();
+      if (!ok) {
+        setDocsReadFailed(true);
+        return;
+      }
     }
+    setSubStep("fields");
+  }
+
+  // "Skip, I don't have any": drops the photos and anything they filled in.
+  function handleSkipDocuments() {
+    undoDocsScan();
+    setReceiptPhotoUrls([]);
+    setWarrantyPhotoUrls([]);
+    setWarrantyScanError("");
+    setDocsReadFailed(false);
     setSubStep("fields");
   }
 
@@ -573,6 +713,28 @@ function SystemDetailsStep({ system, onDone }) {
 
   const backToList = <BackButton onPress={onDone} className="mb-1" />;
 
+  // Something has been put in on the "Fill in the rest" step, beyond what the
+  // system already had when it was opened (its own placeholder name, the
+  // default expected life, ...). Without any, Save would only store nothing.
+  const hasFieldInput = !!(
+    sysBrand.trim() !== (system.brand || "").trim() ||
+    sysModel.trim() ||
+    sysSerial.trim() ||
+    sysLocation.trim() ||
+    sysPurchaseDate ||
+    sysPurchasePrice.trim() ||
+    sysReplacementCost.trim() ||
+    sysWarranty ||
+    warrantyList.length > 0 ||
+    sysFilterSize ||
+    sysManualUrl ||
+    photoUrl ||
+    hasDocuments ||
+    sysCategory !== system.category ||
+    sysLifeYears !== initialLifeYears ||
+    sysWarrantyRegistered !== !!system.warrantyRegistered
+  );
+
   if (subStep === "photo") {
     return (
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
@@ -597,7 +759,7 @@ function SystemDetailsStep({ system, onDone }) {
                 : "We'll automatically read the brand, model, and other details from it."}
           </Text>
 
-          <PhotoPicker photoUrl={photoUrl} onChange={setPhotoUrl} />
+          <PhotoPicker photoUrl={photoUrl} onChange={handlePhotoChange} onRemove={() => handlePhotoChange("")} />
 
           {!isStructure && <AiFillNote />}
 
@@ -607,21 +769,40 @@ function SystemDetailsStep({ system, onDone }) {
               <Text className="text-[12.5px] text-stone-500">Reading label...</Text>
             </View>
           )}
-          {scanError && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{scanError}</Text>}
+          {!!scanError && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{scanError}</Text>}
+          {!photoUrl && (
+            <Text className="text-[12px] text-stone-400 mb-2">Add a picture above to continue, or skip this step below.</Text>
+          )}
 
           <Pressable
-            onPress={handlePhotoContinue}
-            disabled={scanning}
+            onPress={() => handlePhotoContinue()}
+            disabled={scanning || !photoUrl}
             className="w-full py-2.5 rounded-lg items-center mb-2 active:opacity-60"
-            style={{ backgroundColor: PRIMARY, opacity: scanning ? 0.6 : undefined }}
+            style={{ backgroundColor: PRIMARY, opacity: scanning || !photoUrl ? 0.5 : undefined }}
           >
             <Text className="text-[13.5px] font-semibold text-white">
-              {scanning ? "Reading label..." : "Continue"}
+              {scanning ? "Reading label..." : labelReadFailed ? "Try again" : "Continue"}
             </Text>
           </Pressable>
-          <Pressable onPress={handlePhotoContinue} disabled={scanning} className="py-2.5 items-center active:opacity-60">
-            <Text className="text-[13px] font-semibold text-stone-500">Skip, I don&apos;t have a picture</Text>
-          </Pressable>
+          {labelReadFailed && !scanning && (
+            <Pressable
+              onPress={() => handlePhotoContinue({ skipRead: true })}
+              className="w-full py-2.5 rounded-lg items-center mb-2 active:opacity-60"
+              style={fieldStyle}
+            >
+              <Text className="text-[13.5px] font-semibold text-stone-700">Continue without auto-fill</Text>
+            </Pressable>
+          )}
+          {/* Not offered over a photo this system already had saved: Skip drops
+              the photo, which shouldn't happen to one saved earlier. */}
+          {(!photoUrl || photoUrl !== system.photoUrl) && (
+            <SkipButton
+              label="Skip, I don't have a picture"
+              onPress={handleSkipPhoto}
+              disabled={scanning}
+              className="self-center mt-1"
+            />
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     );
@@ -647,11 +828,11 @@ function SystemDetailsStep({ system, onDone }) {
           </Text>
 
           {isStructure ? (
-            <MultiPhotoPicker photoUrls={receiptPhotoUrls} onChange={setReceiptPhotoUrls} />
+            <MultiPhotoPicker photoUrls={receiptPhotoUrls} onChange={handleReceiptPhotosChange} />
           ) : (
             <>
-              <MultiPhotoPicker label="Receipt" photoUrls={receiptPhotoUrls} onChange={setReceiptPhotoUrls} />
-              <MultiPhotoPicker label="Warranty certificate" photoUrls={warrantyPhotoUrls} onChange={setWarrantyPhotoUrls} />
+              <MultiPhotoPicker label="Receipt" photoUrls={receiptPhotoUrls} onChange={handleReceiptPhotosChange} />
+              <MultiPhotoPicker label="Warranty certificate" photoUrls={warrantyPhotoUrls} onChange={handleWarrantyPhotosChange} />
             </>
           )}
 
@@ -663,7 +844,10 @@ function SystemDetailsStep({ system, onDone }) {
               <Text className="text-[12.5px] text-stone-500">Reading documents...</Text>
             </View>
           )}
-          {warrantyScanError && <Text className="text-[12px] mb-2 mt-1" style={{ color: STATUS_COLOR.red }}>{warrantyScanError}</Text>}
+          {!!warrantyScanError && <Text className="text-[12px] mb-2 mt-1" style={{ color: STATUS_COLOR.red }}>{warrantyScanError}</Text>}
+          {!hasDocuments && (
+            <Text className="text-[12px] text-stone-400 mb-2 mt-1">Add a photo above to continue, or skip this step below.</Text>
+          )}
 
           <View className="flex-row gap-2 mt-2">
             <Pressable
@@ -673,23 +857,36 @@ function SystemDetailsStep({ system, onDone }) {
               style={{ borderWidth: 1, borderColor: "#D8D5CB" }}
             >
               <ChevronLeft size={16} color="#78716c" />
-              <Text className="text-[13px] text-stone-500">Back</Text>
+              <Text className="text-[13px] font-semibold text-stone-500">Back</Text>
             </Pressable>
             <Pressable
-              onPress={handleDocumentsContinue}
-              disabled={scanningWarranty}
+              onPress={() => handleDocumentsContinue()}
+              disabled={scanningWarranty || !hasDocuments}
               className="flex-1 py-2.5 rounded-lg items-center active:opacity-60"
-              style={{ backgroundColor: PRIMARY, opacity: scanningWarranty ? 0.6 : undefined }}
+              style={{ backgroundColor: PRIMARY, opacity: scanningWarranty || !hasDocuments ? 0.5 : undefined }}
             >
               <Text className="text-[13.5px] font-semibold text-white">
-                {scanningWarranty ? "Reading documents..." : "Continue"}
+                {scanningWarranty ? "Reading documents..." : docsReadFailed ? "Try again" : "Continue"}
               </Text>
             </Pressable>
           </View>
 
-          <Pressable onPress={handleDocumentsContinue} disabled={scanningWarranty} className="py-2.5 items-center active:opacity-60">
-            <Text className="text-[13px] font-semibold text-stone-500">Skip, I don&apos;t have any</Text>
-          </Pressable>
+          {docsReadFailed && !scanningWarranty && (
+            <Pressable
+              onPress={() => handleDocumentsContinue({ skipRead: true })}
+              className="w-full py-2.5 rounded-lg items-center mt-2 active:opacity-60"
+              style={fieldStyle}
+            >
+              <Text className="text-[13.5px] font-semibold text-stone-700">Continue without auto-fill</Text>
+            </Pressable>
+          )}
+
+          <SkipButton
+            label="Skip, I don't have any"
+            onPress={handleSkipDocuments}
+            disabled={scanningWarranty}
+            className="self-center mt-3"
+          />
         </ScrollView>
       </KeyboardAvoidingView>
     );
@@ -708,10 +905,10 @@ function SystemDetailsStep({ system, onDone }) {
 
         <Text className="text-[17px] font-semibold text-stone-900 mb-1">Fill in the rest</Text>
         <Text className="text-[12.5px] text-stone-500 mb-4">
-          {sysBrand || sysModel ? "Auto-filled from the label — review and edit anything below." : "Nothing here is required."}
+          {labelFilled ? "Auto-filled from the label — review and edit anything below." : "Add whatever you know — every field is optional."}
         </Text>
 
-        {sysManualUrl && (
+        {!!sysManualUrl && (
           <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.green }}>
             {isManualsLibUrl(sysManualUrl)
               ? "Found this model's manual on ManualsLib — a link to it will be added to this system's Documents when you save."
@@ -759,7 +956,10 @@ function SystemDetailsStep({ system, onDone }) {
           hidePhotoSection
         />
 
-        {error && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+        {!!error && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+        {!hasFieldInput && (
+          <Text className="text-[12px] text-stone-400 mt-4 -mb-2">Fill in at least one detail to save, or tap Skip for now.</Text>
+        )}
 
         <View className="flex-row gap-2 mb-2 mt-4">
           <Pressable
@@ -769,13 +969,13 @@ function SystemDetailsStep({ system, onDone }) {
             style={{ borderWidth: 1, borderColor: "#D8D5CB" }}
           >
             <ChevronLeft size={16} color="#78716c" />
-            <Text className="text-[13px] text-stone-500">Back</Text>
+            <Text className="text-[13px] font-semibold text-stone-500">Back</Text>
           </Pressable>
           <Pressable
             onPress={handleSaveNext}
-            disabled={saving}
+            disabled={saving || !hasFieldInput}
             className="flex-1 py-2.5 rounded-lg items-center active:opacity-60"
-            style={{ backgroundColor: PRIMARY, opacity: saving ? 0.6 : undefined }}
+            style={{ backgroundColor: PRIMARY, opacity: saving || !hasFieldInput ? 0.5 : undefined }}
           >
             <Text className="text-[13.5px] font-semibold text-white">
               {saving ? "Saving..." : lifeCheck && lifeCheck.level !== "blocked" ? "Save anyway" : "Save"}
@@ -783,9 +983,7 @@ function SystemDetailsStep({ system, onDone }) {
           </Pressable>
         </View>
 
-        <Pressable onPress={onDone} disabled={saving} className="w-full py-2.5 rounded-lg items-center active:opacity-60">
-          <Text className="text-[13.5px] font-semibold text-stone-500">Skip for now</Text>
-        </Pressable>
+        <SkipButton label="Skip for now" onPress={onDone} disabled={saving} className="self-center mt-1" />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -1092,14 +1290,7 @@ function OnboardingGuideScreen({ title, skipSubject, onBackPress, onSkip, childr
       >
         <View className="flex-row items-center justify-between mb-3">
           {onBackPress ? <BackButton onPress={onBackPress} /> : <View />}
-          <Pressable
-            onPress={() => setConfirmingSkip(true)}
-            hitSlop={8}
-            className="px-3 py-1.5 rounded-full bg-white active:opacity-60"
-            style={{ borderWidth: 1, borderColor: "#E0E8D3" }}
-          >
-            <Text className="text-[13px] font-semibold text-stone-400">Skip</Text>
-          </Pressable>
+          <SkipButton onPress={() => setConfirmingSkip(true)} />
         </View>
 
         <View style={{ flex: 1, justifyContent: "center" }}>
@@ -1296,7 +1487,7 @@ function HvacOnboardingStep({ hasExisting, onBack, onDone }) {
         {suggestedType ? "Based on your answers, this looks like your setup — tap to confirm, or pick a different one." : "Which best describes your system?"}
       </Text>
       <TypePickerList types={HVAC_TYPES} suggestedKey={suggestedType} onSelect={applyHvacType} saving={saving} Icon={Icon} />
-      {error && <Text className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+      {!!error && <Text className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
     </OnboardingGuideScreen>
   );
 }
@@ -1408,7 +1599,7 @@ function WaterHeaterOnboardingStep({ hasExisting, onBack, onDone }) {
         {suggestedType ? "Based on your answers, this looks like your setup — tap to confirm, or pick a different one." : "Which best describes your water heater?"}
       </Text>
       <TypePickerList types={WATER_HEATER_TYPES} suggestedKey={suggestedType} onSelect={applyWaterHeaterType} saving={saving} Icon={Icon} />
-      {error && <Text className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+      {!!error && <Text className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
     </OnboardingGuideScreen>
   );
 }
@@ -1448,7 +1639,7 @@ function GarageOnboardingStep({ hasExisting, onBack, onDone }) {
       <Pressable onPress={onDone} disabled={saving} className="w-full py-2.5 rounded-lg items-center active:opacity-60" style={fieldStyle}>
         <Text className="text-[13.5px] font-semibold text-stone-700">No</Text>
       </Pressable>
-      {error && <Text className="text-[12px] text-center mt-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+      {!!error && <Text className="text-[12px] text-center mt-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
     </OnboardingGuideScreen>
   );
 }
@@ -1511,7 +1702,7 @@ function GuttersOnboardingStep({ hasExisting, onBack, onDone }) {
       <Pressable onPress={onDone} disabled={saving} className="w-full py-2.5 rounded-lg items-center active:opacity-60" style={fieldStyle}>
         <Text className="text-[13.5px] font-semibold text-stone-700">No</Text>
       </Pressable>
-      {error && <Text className="text-[12px] text-center mt-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+      {!!error && <Text className="text-[12px] text-center mt-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
     </OnboardingGuideScreen>
   );
 }
@@ -1568,50 +1759,113 @@ const COMMON_APPLIANCES = [
 // bare name itself, or "<name> <n>" for multiples) — used to pre-check the
 // box and skip re-adding duplicates if onboarding is restarted partway
 // through.
+function applianceNamePattern(name) {
+  return new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\d+)?$`);
+}
+
 function existingApplianceCount(systems, name) {
-  const pattern = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\d+)?$`);
+  const pattern = applianceNamePattern(name);
   return systems.filter((s) => s.category === "appliance" && pattern.test(s.brand || "")).length;
 }
 
-function ApplianceChecklistStep({ onBack, onDone }) {
-  const insets = useSafeAreaInsets();
-  const { systems, addSystem } = useAppData();
-  // Presence with a value > 0 means checked; the value is the quantity.
-  // Pre-filled from anything already added (e.g. a previous, restarted pass
-  // through onboarding) so re-opening this screen doesn't look like a blank
-  // slate, and so Continue below doesn't re-add what's already there.
-  const [quantities, setQuantities] = useState(() => {
-    const initial = {};
-    for (const name of COMMON_APPLIANCES) {
-      const count = existingApplianceCount(systems, name);
-      if (count > 0) initial[name] = count;
+// The starting ticks for the checklist: whatever appliances already exist
+// (e.g. from a previous, restarted pass through onboarding).
+function applianceQuantitiesFromSystems(systems) {
+  const initial = {};
+  for (const name of COMMON_APPLIANCES) {
+    const count = existingApplianceCount(systems, name);
+    if (count > 0) initial[name] = count;
+  }
+  return initial;
+}
+
+// The appliance systems that still have to be created for these ticks and
+// quantities: each appliance's wanted quantity minus how many of it already
+// exist. One of something keeps the bare name ("Dishwasher"); several are
+// numbered ("Dishwasher 1", "Dishwasher 2") - and an extra one beside an
+// existing bare-named unit continues the numbering ("Dishwasher 2") instead of
+// colliding with it.
+function applianceBrandsToAdd(quantities, systems) {
+  const brands = [];
+  for (const name of COMMON_APPLIANCES) {
+    const wanted = quantities[name] || 0;
+    const have = existingApplianceCount(systems, name);
+    const missing = wanted - have;
+    if (missing <= 0) continue;
+    if (wanted === 1) {
+      brands.push(name);
+      continue;
     }
-    return initial;
-  });
+    const taken = new Set(systems.filter((s) => s.category === "appliance").map((s) => s.brand));
+    let n = taken.has(name) ? 2 : 1;
+    for (let i = 0; i < missing; i++) {
+      while (taken.has(`${name} ${n}`)) n++;
+      brands.push(`${name} ${n}`);
+      n++;
+    }
+  }
+  return brands;
+}
+
+const SYSTEM_LIMIT_MESSAGE = `You've reached the Free plan limit of ${FREE_SYSTEM_LIMIT} systems, so no more can be added during setup. Upgrade for unlimited systems.`;
+
+// The database refuses a Free account's 11th system with this message.
+function isSystemLimitError(err) {
+  return /limited to \d+ systems/i.test(err?.message || "");
+}
+
+function ApplianceChecklistStep({ onBack, onDone, savedSelection, onSelectionChange }) {
+  const insets = useSafeAreaInsets();
+  const { systems, addSystem, isFreePlan } = useAppData();
+  // Presence with a value > 0 means checked; the value is the quantity. Starts
+  // from what was picked the last time this screen was open (so Back and
+  // return doesn't lose ticks that were never saved), otherwise from anything
+  // already added - so re-opening this screen doesn't look like a blank slate,
+  // and Continue below doesn't re-add what's already there.
+  const [quantities, setQuantities] = useState(() => savedSelection ?? applianceQuantitiesFromSystems(systems));
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    onSelectionChange(quantities);
+  }, [quantities, onSelectionChange]);
+
+  // A Free account holds at most FREE_SYSTEM_LIMIT systems, and the HVAC,
+  // water heater, garage and other steps before this one have already used
+  // some. Ticking more than the rest would save used to fail without a word,
+  // so the checklist stops at the limit instead and says why.
+  const activeCount = systems.filter((s) => !s.archived).length;
+  const slotsLeft = isFreePlan ? Math.max(0, FREE_SYSTEM_LIMIT - activeCount) : Infinity;
+  const toAddCount = applianceBrandsToAdd(quantities, systems).length;
+  const atLimit = isFreePlan && toAddCount >= slotsLeft;
+  const wouldFit = (next) => applianceBrandsToAdd(next, systems).length <= slotsLeft;
 
   function toggle(name) {
-    setQuantities((q) => ({ ...q, [name]: q[name] ? 0 : 1 }));
+    const next = { ...quantities, [name]: quantities[name] ? 0 : 1 };
+    if (next[name] && !wouldFit(next)) return;
+    setError("");
+    setQuantities(next);
   }
 
   function adjustQuantity(name, delta) {
-    setQuantities((q) => ({ ...q, [name]: Math.max(0, Math.min(20, (q[name] || 1) + delta)) }));
+    const next = { ...quantities, [name]: Math.max(0, Math.min(20, (quantities[name] || 1) + delta)) };
+    if (delta > 0 && !wouldFit(next)) return;
+    setError("");
+    setQuantities(next);
   }
-
-  const totalCount = Object.values(quantities).reduce((sum, q) => sum + (q || 0), 0);
 
   async function handleContinue() {
     setSaving(true);
+    setError("");
     try {
-      for (const name of COMMON_APPLIANCES) {
-        const qty = quantities[name] || 0;
-        for (let i = 0; i < qty; i++) {
-          const brand = qty > 1 ? `${name} ${i + 1}` : name;
-          if (systems.some((s) => s.category === "appliance" && s.brand === brand)) continue;
-          await addSystem({ category: "appliance", brand, model: null, location: "" });
-        }
+      for (const brand of applianceBrandsToAdd(quantities, systems)) {
+        await addSystem({ category: "appliance", brand, model: null, location: "" });
       }
       onDone();
+    } catch (err) {
+      // Stay here, say what went wrong, and keep every tick: whatever did get
+      // saved is skipped next time, so trying again only adds what's missing.
+      setError(isSystemLimitError(err) ? SYSTEM_LIMIT_MESSAGE : "Couldn't save all your appliances. Check your connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -1629,6 +1883,10 @@ function ApplianceChecklistStep({ onBack, onDone }) {
       <Text className="text-[12.5px] text-stone-500 mb-4">
         Check off anything you&apos;d like to add, and bump the quantity if you have more than one — you can fill in brand and details for each later.
       </Text>
+
+      {atLimit && (
+        <Text className="text-[12px] mb-3" style={{ color: STATUS_COLOR.yellow }}>{SYSTEM_LIMIT_MESSAGE}</Text>
+      )}
 
       <View className="rounded-xl bg-white px-3 mb-6" style={fieldStyle}>
         {COMMON_APPLIANCES.map((name, i) => {
@@ -1666,6 +1924,8 @@ function ApplianceChecklistStep({ onBack, onDone }) {
         })}
       </View>
 
+      {!!error && <Text className="text-[12px] mb-3" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+
       <Pressable
         onPress={handleContinue}
         disabled={saving}
@@ -1673,7 +1933,7 @@ function ApplianceChecklistStep({ onBack, onDone }) {
         style={{ backgroundColor: PRIMARY, opacity: saving ? 0.6 : undefined }}
       >
         <Text className="text-[13.5px] font-semibold text-white">
-          {saving ? "Saving..." : totalCount > 0 ? `Add ${totalCount} and continue` : "Continue"}
+          {saving ? "Saving..." : toAddCount > 0 ? `Add ${toAddCount} and continue` : "Continue"}
         </Text>
       </Pressable>
     </ScrollView>
@@ -1790,7 +2050,7 @@ function GeneratorOnboardingStep({ onBack, onDone }) {
         {suggestedType ? "Based on your answers, this looks like your setup — tap to confirm, or pick a different one." : "Which best describes your generator?"}
       </Text>
       <TypePickerList types={GENERATOR_TYPES} suggestedKey={suggestedType} onSelect={applyGeneratorType} saving={saving} Icon={Icon} />
-      {error && <Text className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+      {!!error && <Text className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
     </OnboardingGuideScreen>
   );
 }
@@ -1902,7 +2162,7 @@ function SolarOnboardingStep({ onBack, onDone }) {
         {suggestedType ? "Based on your answers, this looks like your setup — tap to confirm, or pick a different one." : "Which best describes your installation?"}
       </Text>
       <TypePickerList types={SOLAR_TYPES} suggestedKey={suggestedType} onSelect={applySolarType} saving={saving} Icon={Icon} />
-      {error && <Text className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+      {!!error && <Text className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
     </OnboardingGuideScreen>
   );
 }
@@ -2014,7 +2274,7 @@ function EvChargerOnboardingStep({ onBack, onDone }) {
         {suggestedType ? "Based on your answers, this looks like your setup — tap to confirm, or pick a different one." : "Which best describes your charger?"}
       </Text>
       <TypePickerList types={EV_CHARGER_TYPES} suggestedKey={suggestedType} onSelect={applyEvChargerType} saving={saving} Icon={Icon} />
-      {error && <Text className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+      {!!error && <Text className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
     </OnboardingGuideScreen>
   );
 }
@@ -2042,10 +2302,30 @@ export default function OnboardingScreen() {
 
   const [activeSystemId, setActiveSystemId] = useState(null);
 
+  // The appliance checklist's ticks and quantities, kept here (not inside that
+  // step) so going Back and returning to it shows what was picked rather than
+  // only what happened to be saved. null until the checklist first opens.
+  const [applianceSelection, setApplianceSelection] = useState(null);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const debounceRef = useRef(null);
   const requestIdRef = useRef(0);
+  const permissionsAskedRef = useRef(false);
+
+  // The OS permission prompts (notifications, then tracking) appear as soon as
+  // the Welcome screen is up. The short delay lets the screen draw first, so
+  // the prompt lands on top of it rather than on a blank one. The ref is only
+  // set once they've actually been requested, so a quick tap on "Get started"
+  // - which cancels this timer - is covered by the fallback in finishOnboarding.
+  useEffect(() => {
+    if (step !== "welcome" || permissionsAskedRef.current) return;
+    const timer = setTimeout(() => {
+      permissionsAskedRef.current = true;
+      requestOnboardingPermissions();
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [step]);
 
   useEffect(() => {
     if (step !== "transition") return;
@@ -2180,7 +2460,12 @@ export default function OnboardingScreen() {
   }
 
   async function finishOnboarding() {
-    await requestOnboardingPermissions();
+    // Normally already asked on the Welcome screen; this only covers the rare
+    // case it never got the chance (iOS doesn't re-ask once answered).
+    if (!permissionsAskedRef.current) {
+      permissionsAskedRef.current = true;
+      await requestOnboardingPermissions();
+    }
     await saveProfile({ onboardingCompleted: true });
   }
 
@@ -2291,7 +2576,7 @@ export default function OnboardingScreen() {
 
         {!suggestions.length && <View className="mb-3" />}
 
-        {error && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+        {!!error && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
 
         <Pressable
           onPress={handleFindDetails}
@@ -2418,6 +2703,8 @@ export default function OnboardingScreen() {
   if (step === "appliances-checklist") {
     return (
       <ApplianceChecklistStep
+        savedSelection={applianceSelection}
+        onSelectionChange={setApplianceSelection}
         onBack={() => setStep("appliances-ask")}
         onDone={goToSystemsOverview}
       />
@@ -2541,7 +2828,7 @@ export default function OnboardingScreen() {
         />
       )}
 
-      {error && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+      {!!error && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
 
       <Pressable
         onPress={handleSave}
