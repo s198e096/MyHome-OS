@@ -1,4 +1,5 @@
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { useAppData } from "../../../lib/app-data-context.js";
 import { systemShortName } from "../../../lib/constants.js";
 import ItemFormScreen from "../../../screens/ItemFormScreen.js";
@@ -6,6 +7,25 @@ import ItemFormScreen from "../../../screens/ItemFormScreen.js";
 export default function NewSystem() {
   const router = useRouter();
   const { replaces } = useLocalSearchParams();
+  // This page can stay alive after it is left (switching to another tab keeps
+  // it in the Systems tab's stack), and the form would then still hold the
+  // photos and details of a system that was never added - ready to turn up in
+  // the next one. So whenever the page comes back into view after having been
+  // left, the form is rebuilt empty. (Done on coming back rather than on
+  // leaving, so a saved form doesn't flash empty while its page slides away.)
+  const [formKey, setFormKey] = useState(0);
+  const wasLeft = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (wasLeft.current) {
+        wasLeft.current = false;
+        setFormKey((k) => k + 1);
+      }
+      return () => {
+        wasLeft.current = true;
+      };
+    }, [])
+  );
   const { systems, systemById, addSystem, updateSystem, archiveSystem, attachManualDocument, addDocument, addWarranty } = useAppData();
   const replacesSystem = replaces ? systemById(replaces) : null;
 
@@ -30,6 +50,7 @@ export default function NewSystem() {
 
   return (
     <ItemFormScreen
+      key={formKey}
       kind="system"
       item={null}
       systems={systems}

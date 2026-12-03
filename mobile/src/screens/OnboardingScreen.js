@@ -517,8 +517,11 @@ function SystemDetailsStep({ system, onDone }) {
       // since those are what the user is actually waiting to see appear.
       // For toilets, no label found isn't a failure — it's the expected
       // case when the photo is just of its condition.
-      const filledSomething = system.category === "appliance" ? !!modelNumber : !!(result.brand || modelNumber);
-      if (filledSomething || result.serialNumber) setLabelFilled(true);
+      // The serial number counts too: reporting "couldn't read the label" while
+      // the serial number just landed in its field would contradict the form.
+      const filledSomething =
+        (system.category === "appliance" ? !!modelNumber : !!(result.brand || modelNumber)) || !!result.serialNumber;
+      if (filledSomething) setLabelFilled(true);
       if (!filledSomething && !labelOptional) {
         setScanError("Couldn't read the label clearly. Try again with a clearer photo, or continue and fill in the details yourself.");
         ok = false;

@@ -8,12 +8,26 @@ import BackButton from "../components/BackButton.js";
 import { TODAY } from "../lib/forecast.js";
 import { checkExpense } from "../lib/expense-check.js";
 import { checkLifeYears } from "../lib/life-check.js";
+import { newSystemProblem } from "../lib/system-info.js";
 
 const KIND_NOUNS = { task: "task", expense: "expense", system: "system", doc: "document", furniture: "furniture item" };
 const TODAY_KEY = TODAY.toISOString().slice(0, 10);
 
-export default function ItemFormScreen({
+// The add/edit form for every kind of item. All of its state lives in
+// ItemForm below; this wrapper only exists so the form can be thrown away and
+// rebuilt empty: abandoning "Add system" (Back) discards what was typed and
+// uploaded, instead of leaving it there for the next system to inherit.
+export default function ItemFormScreen(props) {
+  const [draft, setDraft] = useState(0);
+  return <ItemForm key={draft} {...props} startAtTypePicker={draft > 0} onDiscardDraft={() => setDraft((d) => d + 1)} />;
+}
+
+function ItemForm({
   kind, item, hint, systems, replacesSystem, onBack,
+  // Set when the form was rebuilt empty after being abandoned: a new system
+  // starts again at the "what type of system" page, even an upgrade (which
+  // otherwise starts past it, knowing the type from the system it replaces).
+  startAtTypePicker, onDiscardDraft,
   // Optional: where to go once a save succeeds (default: onBack, i.e. one step back).
   onSaved,
   // Optional: where to go once a delete is confirmed (default: onBack).
@@ -23,9 +37,11 @@ export default function ItemFormScreen({
   onAddDocument, onUpdateDocument, onDeleteDocument,
   onAddSystem, onUpdateSystem, onDeleteSystem, onAttachManual,
   warranties: existingWarranties, onAddWarranty, onDeleteWarranty,
-  // The edited system's documents (manuals, receipts, warranty papers...).
-  // When there are any, deleting the system asks what to do with them.
+  // The edited system's documents (manuals, receipts, warranty papers...) and
+  // its open (not yet completed) tasks. When there are any, deleting the
+  // system asks what to do with them.
   linkedDocuments = [],
+  linkedTasks = [],
   onAddFurniture, onUpdateFurniture, onDeleteFurniture,
 }) {
   const isEdit = !!item;
@@ -36,7 +52,7 @@ export default function ItemFormScreen({
   // is already set, and stays changeable inline as before. Upgrading a
   // system already knows the category (from the one being replaced), so
   // it skips the gate too, but "Change type" still re-opens it.
-  const [categoryChosen, setCategoryChosen] = useState(isEdit || kind !== "system" || !!replacesSystem);
+  const [categoryChosen, setCategoryChosen] = useState(isEdit || kind !== "system" || (!!replacesSystem && !startAtTypePicker));
 
   const [title, setTitle] = useState(
     kind === "expense" ? item?.note || "" : kind === "furniture" ? item?.name || "" : item?.title || item?.label || ""
@@ -56,6 +72,9 @@ export default function ItemFormScreen({
   const [systemId, setSystemId] = useState(item ? item.systemId || "" : systems.find((s) => !s.archived)?.id || "");
   const [docType, setDocType] = useState(item?.type || "Receipt");
   const [photoUrl, setPhotoUrl] = useState(item?.photoUrl || "");
+  // A system's label photos. The first is the system's own photo; any more are
+  // kept as documents (see handleSubmit). Read together by the AI auto-fill.
+  const [labelPhotoUrls, setLabelPhotoUrls] = useState(item?.photoUrl ? [item.photoUrl] : []);
   const [expenseReceiptUrl, setExpenseReceiptUrl] = useState("");
 
   const [sysBrand, setSysBrand] = useState(item?.brand || "");
@@ -94,6 +113,7 @@ export default function ItemFormScreen({
   // detaches them from the system, so the live list empties mid-delete.
   const [deleteSystemOpen, setDeleteSystemOpen] = useState(false);
   const [deleteSystemDocs, setDeleteSystemDocs] = useState([]);
+  const [deleteSystemTasks, setDeleteSystemTasks] = useState([]);
   const insets = useSafeAreaInsets();
 
   // Warns (as the amount is typed) when an expense looks unusually high for its
@@ -159,8 +179,24 @@ export default function ItemFormScreen({
         if (isEdit) await onUpdateFurniture(item.id, payload);
         else await onAddFurniture(payload);
       } else if (kind === "system") {
-        // Nothing here is required — partial saves are expected (e.g. just
-        // adding a receipt photo to a system that isn't fully filled in yet).
+        // Partial saves are expected (e.g. just adding a receipt photo to a
+        // system that isn't fully filled in yet), but a new system can't be
+        // saved with nothing at all (an appliance needs its name).
+        if (!isEdit) {
+          const problem = newSystemProblem({
+            category: sysCategory,
+            brand: sysBrand,
+            model: sysModel,
+            serial: sysSerial,
+            location: sysLocation,
+            purchaseDate: sysPurchaseDate,
+            purchasePrice: sysPurchasePrice,
+            replacementCost: sysReplacementCost,
+            warrantyCount: warrantyList.filter((w) => w.type.trim() && w.expirationDate).length,
+            photoCount: labelPhotoUrls.length + receiptPhotoUrls.length + warrantyPhotoUrls.length,
+          });
+          if (problem) return setError(problem);
+        }
         if (lifeCheck?.level === "blocked") return setError(lifeCheck.message);
         const num = (s) => (s.trim() ? parseFloat(s) : null);
         const int = (s) => (s.trim() ? parseInt(s, 10) : null);
@@ -175,7 +211,7 @@ export default function ItemFormScreen({
           expectedLifeYears: int(sysLifeYears),
           replacementCost: num(sysReplacementCost),
           warrantyExpiration: sysWarranty || null,
-          photoUrl: photoUrl || null,
+          photoUrl: labelPhotoUrls[0] || null,
           filterSize: sysCategory === "hvac_indoor" ? sysFilterSize || null : null,
           warrantyRegistered: sysWarrantyRegistered,
         };
@@ -185,6 +221,11 @@ export default function ItemFormScreen({
         }
         if (savedSystem) {
           const name = systemName(savedSystem);
+          // Label photos beyond the first (which is the system's own photo)
+          // are filed as documents, so none of them is lost.
+          for (const [i, url] of labelPhotoUrls.slice(1).entries()) {
+            await onAddDocument(`${name} Label ${i + 2}`, "Label", savedSystem.id, url);
+          }
           for (const [i, url] of receiptPhotoUrls.entries()) {
             const label = receiptPhotoUrls.length > 1 ? `${name} Receipt ${i + 1}` : `${name} Receipt`;
             await onAddDocument(label, "Receipt", savedSystem.id, url);
@@ -217,10 +258,12 @@ export default function ItemFormScreen({
   }
 
   function handleDelete() {
-    // A system with documents doesn't use the tap-twice confirm: it opens a
-    // dialog asking whether those documents go too or stay in Docs.
-    if (kind === "system" && linkedDocuments.length > 0) {
+    // A system with documents or open tasks doesn't use the tap-twice
+    // confirm: it opens a dialog asking whether those go too or stay behind
+    // (documents in Docs, tasks in Tasks, both under General).
+    if (kind === "system" && (linkedDocuments.length > 0 || linkedTasks.length > 0)) {
       setDeleteSystemDocs(linkedDocuments);
+      setDeleteSystemTasks(linkedTasks);
       setDeleteSystemOpen(true);
       return;
     }
@@ -303,8 +346,11 @@ export default function ItemFormScreen({
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
+      {/* Back from a new system abandons it: the form is rebuilt empty and
+          shows the type page again, so nothing typed or uploaded here is still
+          there for the next system. ("Change type" below keeps what's entered.) */}
       <BackButton
-        onPress={() => (kind === "system" && !isEdit ? setCategoryChosen(false) : onBack())}
+        onPress={() => (kind === "system" && !isEdit ? onDiscardDraft() : onBack())}
         className="mb-3"
       />
 
@@ -328,6 +374,7 @@ export default function ItemFormScreen({
         systemId={systemId} setSystemId={setSystemId}
         docType={docType} setDocType={setDocType}
         photoUrl={photoUrl} setPhotoUrl={setPhotoUrl}
+        labelPhotoUrls={labelPhotoUrls} setLabelPhotoUrls={setLabelPhotoUrls}
         expenseReceiptUrl={expenseReceiptUrl} setExpenseReceiptUrl={setExpenseReceiptUrl}
         sysBrand={sysBrand} setSysBrand={handleSysBrandChange}
         sysModel={sysModel} setSysModel={setSysModel}
@@ -378,14 +425,16 @@ export default function ItemFormScreen({
         </Pressable>
       )}
 
-      {kind === "system" && isEdit && (
+      {/* Mounted only while open, so each time starts at the dialog's defaults. */}
+      {kind === "system" && isEdit && deleteSystemOpen && (
         <DeleteSystemModal
-          visible={deleteSystemOpen}
+          visible
           name={systemName(item)}
           documents={deleteSystemDocs}
+          tasks={deleteSystemTasks}
           onClose={() => setDeleteSystemOpen(false)}
-          onChoose={async (deleteDocuments) => {
-            await onDeleteSystem(item.id, { deleteDocuments });
+          onChoose={async (options) => {
+            await onDeleteSystem(item.id, options);
             onBack();
           }}
         />

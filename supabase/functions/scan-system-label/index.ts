@@ -1,4 +1,6 @@
-// Reads a photo of a home system's nameplate/label and extracts brand, model,
+// Reads one or more photos (up to MAX_PHOTOS) of a home system's nameplate/label
+// as a single scan - the model number and the serial number are often on
+// different parts of the unit - and extracts brand, model,
 // serial number, manufacture date and category using Claude's vision API,
 // then makes a best-effort attempt to find the official PDF manual for that
 // brand/model via Claude's web search tool and store a copy of it in this
@@ -24,6 +26,10 @@ const CORS_HEADERS = {
 };
 
 const CATEGORIES = ["hvac_indoor", "hvac_outdoor", "water_heater", "roof", "plumbing", "electrical", "appliance"];
+
+// Photos read together in one scan (and one free auto-fill). Anything beyond
+// this many is ignored.
+const MAX_PHOTOS = 4;
 
 // The label's printed manufacture date, kept exactly as precise as the label
 // states it: "YYYY-MM-DD", "YYYY-MM" or "YYYY". Anything else — an unparseable
@@ -203,8 +209,13 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { photoUrl } = await req.json();
-    if (!photoUrl) {
+    // `photoUrls` is what the app sends now (several photos of one label);
+    // `photoUrl` is the single-photo shape an older app build still sends.
+    const body = await req.json();
+    const photoUrls: string[] = (Array.isArray(body.photoUrls) && body.photoUrls.length > 0 ? body.photoUrls : [body.photoUrl])
+      .filter((u: unknown): u is string => typeof u === "string" && u.length > 0)
+      .slice(0, MAX_PHOTOS);
+    if (photoUrls.length === 0) {
       return new Response(JSON.stringify({ error: "photoUrl is required" }), {
         status: 400,
         headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
@@ -231,13 +242,21 @@ Deno.serve(async (req) => {
     }
     claimId = claim.claimId ?? null;
 
-    const imageResp = await fetch(photoUrl);
-    if (!imageResp.ok) throw new Error("Could not fetch the photo");
-    const mediaType = imageResp.headers.get("content-type") || "image/jpeg";
-    console.log("photoUrl:", photoUrl, "| fetched content-type:", JSON.stringify(imageResp.headers.get("content-type")), "| using mediaType:", JSON.stringify(mediaType));
-    const base64 = arrayBufferToBase64(await imageResp.arrayBuffer());
+    const images = await Promise.all(
+      photoUrls.map(async (photoUrl) => {
+        const imageResp = await fetch(photoUrl);
+        if (!imageResp.ok) throw new Error("Could not fetch the photo");
+        const mediaType = imageResp.headers.get("content-type") || "image/jpeg";
+        console.log("photoUrl:", photoUrl, "| fetched content-type:", JSON.stringify(imageResp.headers.get("content-type")), "| using mediaType:", JSON.stringify(mediaType));
+        const base64 = arrayBufferToBase64(await imageResp.arrayBuffer());
+        return { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } };
+      })
+    );
 
-    const prompt = `You are reading a photo of a home system's nameplate/label (e.g. water heater, HVAC unit, appliance). Extract only what is actually visible on the label. Respond with ONLY a JSON object, no other text, in this exact shape:
+    const subject = images.length > 1
+      ? `${images.length} photos of the same home system's nameplate/label. They may show different parts of it (for example the model number on one and the serial number on another), so combine what is visible across all of them`
+      : "a photo of a home system's nameplate/label";
+    const prompt = `You are reading ${subject} (e.g. water heater, HVAC unit, appliance). Extract only what is actually visible on the label. Respond with ONLY a JSON object, no other text, in this exact shape:
 {"brand": string or null, "model": string or null, "serialNumber": string or null, "manufactureDate": string or null, "category": one of ${JSON.stringify(CATEGORIES)} or null}
 
 Rules:
@@ -255,7 +274,7 @@ Rules:
         {
           role: "user",
           content: [
-            { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } },
+            ...images,
             { type: "text", text: prompt },
           ],
         },

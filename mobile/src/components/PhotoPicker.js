@@ -6,8 +6,9 @@ import { STATUS_COLOR } from "../lib/constants.js";
 import { uploadPhoto } from "../lib/db.js";
 
 // `onRemove`, when given, puts an X over the picked photo that calls it - for
-// screens where the photo can simply be taken away again.
-export default function PhotoPicker({ photoUrl, onChange, onRemove }) {
+// screens where the photo can simply be taken away again. `prompt` replaces the
+// "Take a photo or upload one" line shown while no photo is picked.
+export default function PhotoPicker({ photoUrl, onChange, onRemove, prompt }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
@@ -67,7 +68,7 @@ export default function PhotoPicker({ photoUrl, onChange, onRemove }) {
         <ImageIcon size={28} color="#B9B4A6" />
       )}
       <Text className="text-[12px] text-stone-500 mt-2 mb-2">
-        {uploading ? "Uploading..." : photoUrl ? "Replace photo" : "Take a photo or upload one"}
+        {uploading ? "Uploading..." : photoUrl ? "Replace photo" : prompt || "Take a photo or upload one"}
       </Text>
       {!!error && <Text className="text-[11px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
       <View className="flex-row gap-2">

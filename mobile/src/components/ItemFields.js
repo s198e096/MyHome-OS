@@ -9,9 +9,9 @@ import { TODAY } from "../lib/forecast.js";
 import { scanSystemLabel, scanWarrantyDocs } from "../lib/db.js";
 import { manufactureDateToInstalled, MANUFACTURE_DATE_NOTE } from "../lib/manufacture-date.js";
 import { isManualsLibUrl } from "../lib/manual-links.js";
-import { scannedModelNumber } from "../lib/scan-result.js";
+import { scannedModelNumber, labelFillSummary, docsFillSummary } from "../lib/scan-result.js";
 import { useAiFill } from "../lib/ai-fill.js";
-import AiFillNote from "./AiFillNote.js";
+import AiFillNote, { AiFillSuccess } from "./AiFillNote.js";
 import PhotoPicker from "./PhotoPicker.js";
 import MultiPhotoPicker from "./MultiPhotoPicker.js";
 import SelectModal from "./SelectModal.js";
@@ -22,6 +22,10 @@ const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
 const pickerBoxStyle = { borderWidth: 1, borderColor: "#E0E8D3", borderRadius: 8, overflow: "hidden" };
 
 const WARRANTY_TYPES = ["General", "Parts", "Labor", "Replacement"];
+
+// Photos of a system's label that can be read together in one auto-fill (the
+// model number and serial number are often in different places on the unit).
+export const MAX_LABEL_PHOTOS = 4;
 
 function formatDuration(months) {
   return months % 12 === 0 ? `${months / 12}-year` : `${months}-month`;
@@ -60,7 +64,7 @@ function computeExpiration(purchaseDate, durationValue, durationUnit) {
   const months = Math.round(durationUnit === "years" ? n * 12 : n);
   const d = new Date(`${purchaseDate}T00:00:00`);
   d.setMonth(d.getMonth() + months);
-  return d.toISOString().slice(0, 10);
+  return dateKey(d);
 }
 
 // Reconstructs a duration (value+unit) for a persisted or AI-extracted warranty row
@@ -71,29 +75,43 @@ export function initWarrantyRow(w, purchaseDate) {
   return { id: w.id, type: w.type, expirationDate: w.expirationDate || "", estimated: w.estimated, durationValue: value, durationUnit: unit };
 }
 
+// "YYYY-MM-DD" for a date as the phone's own calendar sees it. toISOString()
+// gives the UTC date instead, which is a different day for part of every
+// evening (or morning, east of Greenwich) - a picked date could save as the
+// day before or after.
+function dateKey(date) {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
+}
+
 // `maxDate` ("YYYY-MM-DD", optional) is the latest date the picker lets you choose.
+// An `optional` field with no date shows "Not set"; tapping it sets today's
+// date, so the date the picker then shows is the date that is actually kept
+// (the picker only reports a change when the date differs from what it shows,
+// so leaving it on its default would have saved nothing at all).
 export function DateField({ label, value, onChange, optional, maxDate }) {
-  const [active, setActive] = useState(!optional || !!value);
   const [androidOpen, setAndroidOpen] = useState(false);
+  // Driven by the value alone, so a date that arrives some other way (an AI
+  // scan filling it in) is shown, and clearing it puts "Not set" back.
+  const active = !optional || !!value;
   const dateObj = value ? new Date(`${value}T00:00:00`) : new Date();
   const maximumDate = maxDate ? new Date(`${maxDate}T00:00:00`) : undefined;
 
   function handleChange(event, selected) {
     if (Platform.OS === "android") setAndroidOpen(false);
     if (event.type === "dismissed") return;
-    if (selected) onChange(selected.toISOString().slice(0, 10));
+    if (selected) onChange(dateKey(selected));
   }
 
   function handleClear() {
     onChange("");
-    setActive(false);
   }
 
   if (!active) {
     return (
       <View className="mb-2">
         {label && <Text className="text-[11px] text-stone-500 mb-1">{label}</Text>}
-        <Pressable onPress={() => setActive(true)} className="w-full px-3 py-2 rounded-lg" style={fieldStyle}>
+        <Pressable onPress={() => onChange(dateKey(new Date()))} className="w-full px-3 py-2 rounded-lg" style={fieldStyle}>
           <Text className="text-[13.5px]" style={{ color: "#9C978C" }}>Not set — tap to add a date</Text>
         </Pressable>
       </View>
@@ -145,6 +163,8 @@ export default function ItemFields({
   systemId, setSystemId,
   docType, setDocType,
   photoUrl, setPhotoUrl,
+  // A system's label photos (the first is the system's own photo).
+  labelPhotoUrls = [], setLabelPhotoUrls,
   expenseReceiptUrl, setExpenseReceiptUrl,
   sysBrand, setSysBrand,
   sysModel, setSysModel,
@@ -180,11 +200,16 @@ export default function ItemFields({
   const fillBlocked = aiFill.isFreePlan && (aiFill.exhausted || fillLimitHit);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState("");
+  // What the last label read filled in ({ message, hint }) - the green
+  // confirmation under the button. Cleared (with the error and the manual
+  // note) whenever the label photos change, since it described the old ones.
+  const [scanSummary, setScanSummary] = useState(null);
   const [localLabelDate, setLocalLabelDate] = useState("");
   const labelDate = labelPurchaseDate !== undefined ? labelPurchaseDate : localLabelDate;
   const dateIsFromLabel = !!labelDate && sysPurchaseDate === labelDate;
   const [scanningWarranty, setScanningWarranty] = useState(false);
   const [warrantyScanError, setWarrantyScanError] = useState("");
+  const [docsSummary, setDocsSummary] = useState("");
   const [warrantyEstimate, setWarrantyEstimate] = useState(null);
   const [warrantyTypeDropdownIndex, setWarrantyTypeDropdownIndex] = useState(null);
   const [warrantyBlockedMessage, setWarrantyBlockedMessage] = useState("");
@@ -194,24 +219,61 @@ export default function ItemFields({
   const [docTypeDropdownOpen, setDocTypeDropdownOpen] = useState(false);
   const [expenseCategoryDropdownOpen, setExpenseCategoryDropdownOpen] = useState(false);
 
+  // A different set of label photos means the last read (its confirmation, its
+  // error, the manual it found) described photos that are no longer all there.
+  function handleLabelPhotosChange(urls) {
+    setLabelPhotoUrls(urls);
+    setScanError("");
+    setScanSummary(null);
+    setSysManualUrl("");
+  }
+
+  function clearDocsNotes() {
+    setWarrantyScanError("");
+    setDocsSummary("");
+    setWarrantyEstimate(null);
+  }
+
+  function handleReceiptPhotosChange(urls) {
+    setReceiptPhotoUrls(urls);
+    clearDocsNotes();
+  }
+
+  function handleWarrantyPhotosChange(urls) {
+    setWarrantyPhotoUrls(urls);
+    clearDocsNotes();
+  }
+
   async function handleScan() {
-    if (fillBlocked) return;
+    if (fillBlocked || labelPhotoUrls.length === 0) return;
     setScanning(true);
     setScanError("");
+    setScanSummary(null);
     setSysManualUrl("");
     try {
-      const result = await scanSystemLabel(photoUrl);
+      const result = await scanSystemLabel(labelPhotoUrls);
       // The Model field only ever gets the model number — never the
       // manufacturer's name in front of it.
       const modelNumber = scannedModelNumber(result.brand, result.model);
+      // What actually landed in the form, field by field. The confirmation
+      // and the error are both worked out from this, so they can't disagree
+      // with what the fields show (e.g. an error while the serial # got filled).
+      const filled = [];
       if (sysCategory !== "appliance" && result.brand) {
         // For an appliance, `brand` holds the appliance's own name (e.g.
         // "Dishwasher" — it's what the icon and list label key off), so a
         // scanned manufacturer must not replace it.
         setSysBrand(result.brand);
+        filled.push("brand");
       }
-      if (modelNumber) setSysModel(modelNumber);
-      if (result.serialNumber) setSysSerial(result.serialNumber);
+      if (modelNumber) {
+        setSysModel(modelNumber);
+        filled.push("model number");
+      }
+      if (result.serialNumber) {
+        setSysSerial(result.serialNumber);
+        filled.push("serial number");
+      }
       // Default "Date installed" to the label's manufacture date — but only
       // into an empty field (or one still holding a previous label date), so
       // a date the user typed or a receipt supplied is never overwritten.
@@ -219,15 +281,19 @@ export default function ItemFields({
       if (fromLabel && (!sysPurchaseDate || dateIsFromLabel)) {
         handlePurchaseDateChange(fromLabel);
         setLocalLabelDate(fromLabel);
+        filled.push("date installed");
       }
-      if (result.category) setSysCategory(result.category);
+      // Confirming the type already chosen (e.g. "appliance") changes nothing
+      // visible, so it only counts when the scan actually switched it.
+      if (result.category && result.category !== sysCategory) {
+        setSysCategory(result.category);
+        filled.push("system type");
+      }
       if (result.manualUrl) setSysManualUrl(result.manualUrl);
-      // Category alone (e.g. confirming "appliance", which rarely changes
-      // anything visible) isn't a useful fill — only count what actually
-      // appeared in the fields: the model number, plus the brand for
-      // non-appliances (an appliance's manufacturer isn't written anywhere).
-      const filledSomething = sysCategory === "appliance" ? !!modelNumber : !!(result.brand || modelNumber);
-      if (!filledSomething) {
+      const summary = labelFillSummary(filled, { foundModel: !!modelNumber, foundSerial: !!result.serialNumber });
+      if (summary) {
+        setScanSummary(summary);
+      } else {
         setScanError("Couldn't read the label clearly. Try a closer, well-lit photo, or fill it in manually.");
       }
     } catch (err) {
@@ -242,8 +308,7 @@ export default function ItemFields({
   async function handleScanWarrantyDocs() {
     if (fillBlocked) return;
     setScanningWarranty(true);
-    setWarrantyScanError("");
-    setWarrantyEstimate(null);
+    clearDocsNotes();
     try {
       const result = await scanWarrantyDocs({
         receiptPhotoUrls,
@@ -265,7 +330,15 @@ export default function ItemFields({
         setSysWarranty(latestExpiration(withDuration));
       }
       if (estimate) setWarrantyEstimate(estimate);
-      if (!result.purchaseDate && result.purchasePrice == null && confident.length === 0 && !estimate) {
+      // A confirmation for what was filled in; an error only when the read
+      // turned up nothing at all (a suggested estimate counts as something).
+      const summary = docsFillSummary({
+        purchaseDate: !!result.purchaseDate,
+        purchasePrice: result.purchasePrice != null,
+        warrantyCount: confident.length,
+      });
+      if (summary) setDocsSummary(summary);
+      else if (!estimate) {
         setWarrantyScanError("Couldn't find a purchase date, price, or warranty info there. You can fill them in manually.");
       }
     } catch (err) {
@@ -433,7 +506,7 @@ export default function ItemFields({
           <SelectModal
             visible={docTypeDropdownOpen}
             title="Document type"
-            options={["Receipt", "Warranty", "Invoice", "Manual", "Maintenance Invoice"].map((t) => ({ value: t, label: t }))}
+            options={["Receipt", "Warranty", "Invoice", "Manual", "Maintenance Invoice", "Label"].map((t) => ({ value: t, label: t }))}
             selectedValue={docType}
             onSelect={(value) => {
               setDocType(value);
@@ -481,9 +554,15 @@ export default function ItemFields({
         <>
           {!hidePhotoSection && (
             <>
-              <PhotoPicker photoUrl={photoUrl} onChange={setPhotoUrl} />
+              {/* Several photos can be read together: the model number and the
+                  serial number are often on different parts of the unit. The
+                  first one is also the system's own photo. */}
+              <MultiPhotoPicker label="Label photos" photoUrls={labelPhotoUrls} onChange={handleLabelPhotosChange} max={MAX_LABEL_PHOTOS} />
+              <Text className="text-[11px] text-stone-400 mb-2" style={{ marginTop: -8 }}>
+                Model and serial numbers are often in different spots. Add a photo of each.
+              </Text>
 
-              {photoUrl && (
+              {labelPhotoUrls.length > 0 && (
                 <Pressable
                   onPress={handleScan}
                   disabled={scanning || fillBlocked}
@@ -496,8 +575,10 @@ export default function ItemFields({
                   </Text>
                 </Pressable>
               )}
-              {!!photoUrl && <AiFillNote limitHit={fillLimitHit} onUpgrade={() => router.push("/account/plan")} />}
+              {labelPhotoUrls.length > 0 && <AiFillNote limitHit={fillLimitHit} onUpgrade={() => router.push("/account/plan")} />}
               {!!scanError && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{scanError}</Text>}
+              {!!scanSummary && <AiFillSuccess message={scanSummary.message} />}
+              {!!scanSummary?.hint && <Text className="text-[11.5px] text-stone-500 mb-2">{scanSummary.hint}</Text>}
               {sysManualUrl && (
                 <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.green }}>
                   {isManualsLibUrl(sysManualUrl)
@@ -629,8 +710,8 @@ export default function ItemFields({
           {!hidePhotoSection && (
             <View className="mb-2">
               <Text className="text-[13px] font-semibold text-stone-800 mb-2">Receipt & warranty (optional)</Text>
-              <MultiPhotoPicker label="Receipt" photoUrls={receiptPhotoUrls} onChange={setReceiptPhotoUrls} />
-              <MultiPhotoPicker label="Warranty certificate" photoUrls={warrantyPhotoUrls} onChange={setWarrantyPhotoUrls} />
+              <MultiPhotoPicker label="Receipt" photoUrls={receiptPhotoUrls} onChange={handleReceiptPhotosChange} />
+              <MultiPhotoPicker label="Warranty certificate" photoUrls={warrantyPhotoUrls} onChange={handleWarrantyPhotosChange} />
 
               {(receiptPhotoUrls.length > 0 || warrantyPhotoUrls.length > 0) && (
                 <Pressable
@@ -649,6 +730,7 @@ export default function ItemFields({
                 <AiFillNote limitHit={fillLimitHit} onUpgrade={() => router.push("/account/plan")} />
               )}
               {!!warrantyScanError && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{warrantyScanError}</Text>}
+              {!!docsSummary && <AiFillSuccess message={docsSummary} />}
               {warrantyEstimate && (
                 <View className="rounded-lg px-3 py-2.5 mb-2" style={{ backgroundColor: "#EAF1F8" }}>
                   <Text className="text-[12px] mb-2" style={{ color: "#3B5169" }}>

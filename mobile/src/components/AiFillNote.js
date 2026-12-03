@@ -1,6 +1,19 @@
 import { View, Text, Pressable } from "react-native";
-import { PRIMARY, ACCENT_YELLOW, FREE_AI_FILL_LIMIT } from "../lib/constants.js";
+import { CheckCircle2 } from "lucide-react-native";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, FREE_AI_FILL_LIMIT } from "../lib/constants.js";
 import { useAiFill } from "../lib/ai-fill.js";
+
+// The green line under an auto-fill button saying what the scan filled in
+// ("Filled in the model number and serial number from the label."), so a
+// successful read is confirmed rather than just silently changing fields.
+export function AiFillSuccess({ message }) {
+  return (
+    <View className="flex-row items-start gap-1.5 mb-2">
+      <CheckCircle2 size={14} color={STATUS_COLOR.green} style={{ marginTop: 1.5 }} />
+      <Text className="text-[12px] flex-1" style={{ color: STATUS_COLOR.green }}>{message}</Text>
+    </View>
+  );
+}
 
 // Sits under an AI auto-fill button on the Free plan: how many free scans are
 // left, or - once they're gone - why the button is off and how to get more.

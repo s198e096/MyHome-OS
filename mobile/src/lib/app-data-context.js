@@ -453,8 +453,15 @@ export function AppDataProvider({ children }) {
   // it, along with any uploaded files. The system is removed first, so if that
   // fails nothing has been touched; if a document then fails to delete it is
   // simply left under General. Returns how many documents couldn't be deleted.
-  async function deleteSystem(id, { deleteDocuments = false } = {}) {
+  //
+  // Its tasks work the same way: by default they're detached and stay under
+  // "General" in Tasks and on the calendar; with `deleteTasks` its open
+  // (not yet completed) tasks are deleted too. Completed tasks are history, so
+  // they stay either way. `failedTasks` is how many couldn't be deleted (they
+  // are left under General).
+  async function deleteSystem(id, { deleteDocuments = false, deleteTasks = false } = {}) {
     const linkedDocuments = deleteDocuments ? documents.filter((d) => d.systemId === id) : [];
+    const linkedTasks = deleteTasks ? tasks.filter((t) => t.systemId === id && !t.completed) : [];
     await db.systems.remove(id);
     setSystems((ss) => ss.filter((s) => s.id !== id));
     // The database nulls system_id on linked rows (on delete set null); mirror that locally.
@@ -476,7 +483,17 @@ export function AppDataProvider({ children }) {
         failedDocuments += 1;
       }
     }
-    return { failedDocuments };
+
+    let failedTasks = 0;
+    for (const task of linkedTasks) {
+      try {
+        await db.tasks.remove(task.id);
+        setTasks((ts) => ts.filter((t) => t.id !== task.id));
+      } catch {
+        failedTasks += 1;
+      }
+    }
+    return { failedDocuments, failedTasks };
   }
 
   async function saveProfile(next) {

@@ -48,6 +48,10 @@ export function ChatProvider({ children }) {
   useEffect(() => {
     activeIdRef.current = activeId;
   }, [activeId]);
+  // The reported problem the next new conversation is being started for. A new
+  // conversation only comes into being on its first message (see setMessages),
+  // which is where this is attached to it.
+  const pendingProblemId = useRef(null);
 
   // Resets to a blank, not-yet-loaded state whenever the signed-in user
   // changes, so one account never sees another's saved chats. Adjusted
@@ -93,27 +97,35 @@ export function ChatProvider({ children }) {
   // tapped, so an empty draft never clutters the saved list.
   function setMessages(updater) {
     let targetId = activeIdRef.current;
+    let problemId = null;
     if (!targetId) {
       targetId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       activeIdRef.current = targetId;
       setActiveId(targetId);
+      // Taken here, outside the state updater below, which React may run twice.
+      problemId = pendingProblemId.current;
+      pendingProblemId.current = null;
     }
     setConversations((cs) => {
       const current = cs.find((c) => c.id === targetId);
       const prevMessages = current?.messages || [];
       const nextMessages = typeof updater === "function" ? updater(prevMessages) : updater;
-      const updated = { id: targetId, title: titleFrom(nextMessages), messages: nextMessages, updatedAt: Date.now() };
+      // `...current` keeps anything else the conversation carries (its problemId).
+      const updated = { ...current, id: targetId, title: titleFrom(nextMessages), messages: nextMessages, updatedAt: Date.now(), ...(problemId ? { problemId } : {}) };
       return current ? cs.map((c) => (c.id === targetId ? updated : c)) : [updated, ...cs];
     });
   }
 
-  function startNewConversation() {
+  // `problemId`: the new conversation is the one a reported problem started.
+  function startNewConversation({ problemId } = {}) {
     activeIdRef.current = null;
+    pendingProblemId.current = problemId || null;
     setActiveId(null);
   }
 
   function switchConversation(id) {
     activeIdRef.current = id;
+    pendingProblemId.current = null;
     setActiveId(id);
   }
 

@@ -6,7 +6,10 @@ import PhotoPicker from "./PhotoPicker.js";
 // multi-page receipt or warranty certificate. Each already-added page shows
 // as a thumbnail with a remove button; the PhotoPicker below is always
 // empty, so tapping it adds another page rather than replacing the last one.
-export default function MultiPhotoPicker({ label, photoUrls, onChange }) {
+// `max`, when given, stops the picker offering more once that many are added.
+export default function MultiPhotoPicker({ label, photoUrls, onChange, max }) {
+  const full = max != null && photoUrls.length >= max;
+
   function addPhoto(url) {
     onChange([...photoUrls, url]);
   }
@@ -24,6 +27,7 @@ export default function MultiPhotoPicker({ label, photoUrls, onChange }) {
           <Pressable
             onPress={() => removePhoto(i)}
             hitSlop={8}
+            accessibilityLabel="Remove photo"
             className="items-center justify-center rounded-full"
             style={{ position: "absolute", top: 6, right: 6, width: 22, height: 22, backgroundColor: "rgba(0,0,0,0.55)" }}
           >
@@ -31,7 +35,11 @@ export default function MultiPhotoPicker({ label, photoUrls, onChange }) {
           </Pressable>
         </View>
       ))}
-      <PhotoPicker photoUrl="" onChange={addPhoto} />
+      {full ? (
+        <Text className="text-[11.5px] text-stone-400 mb-3">That&apos;s the most photos that can be added here ({max}).</Text>
+      ) : (
+        <PhotoPicker photoUrl="" onChange={addPhoto} prompt={photoUrls.length > 0 ? "Add another photo" : undefined} />
+      )}
     </View>
   );
 }

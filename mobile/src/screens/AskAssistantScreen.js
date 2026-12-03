@@ -122,7 +122,7 @@ function ConversationDrawer({ visible, conversations, activeId, onSelect, onNew,
   );
 }
 
-export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, name, autoSend, startNew }) {
+export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, name, autoSend, startNew, problemId, conversationId }) {
   const insets = useSafeAreaInsets();
   const { isFreePlan, aiUsage, refreshAiUsage, refreshSystemsAndTasks } = useAppData();
   // Set when the server says the free allowance is gone, in case that is newer
@@ -153,8 +153,15 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
   // Reached from "Report a problem": starts a fresh conversation (so the
   // report doesn't land inside whatever chat was last open) and sends the
   // pre-built message immediately, rather than just prefilling the box.
+  // Reached from a reported problem on a system's page: opens the chat that
+  // report started, instead of whichever one was last open.
   useEffect(() => {
-    if (startNew) startNewConversation();
+    if (conversationId) {
+      switchConversation(conversationId);
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: false }));
+      return;
+    }
+    if (startNew) startNewConversation({ problemId });
     if (autoSend && initialInput) send(initialInput, { fresh: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only
   }, []);

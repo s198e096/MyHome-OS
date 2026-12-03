@@ -5,6 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { ChevronRight, Pencil, Shield, ShieldCheck, Clock, FileText, Image as ImageIcon, X, AlertTriangle } from "lucide-react-native";
 import { PRIMARY, CATEGORY_META, STATUS_COLOR, STATUS_BG, systemName, systemIcon } from "../lib/constants.js";
 import { TODAY, money, estimatedReplacementYear, replacementPlan, formatMonths, systemStatus } from "../lib/forecast.js";
+import { warrantyState } from "../lib/warranty-status.js";
 import LedgerRow from "../components/LedgerRow.js";
 import BackButton from "../components/BackButton.js";
 
@@ -30,8 +31,12 @@ function SpecTile({ label, value, valueColor, mono }) {
   );
 }
 
-export default function SystemDetail({ sys, tasks, documents, warranties, problems, onBack, onEdit }) {
+// `onOpenTask(task)`, `onOpenProblem(problem)` and `onOpenDocument(doc)` make
+// those rows tappable. A problem opens its chat, so only the ones with a chat
+// (`problem.chatId`) are.
+export default function SystemDetail({ sys, tasks, documents, warranties, problems, onBack, onEdit, onOpenTask, onOpenProblem, onOpenDocument }) {
   const meta = CATEGORY_META[sys.category];
+  const warranty = warrantyState(sys, warranties, TODAY.toISOString().slice(0, 10));
   const Icon = systemIcon(sys);
   const hasEstimate = !!sys.purchaseDate && sys.expectedLifeYears != null && sys.replacementCost != null;
   const plan = replacementPlan(sys);
@@ -152,10 +157,11 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
           label="Est. replacement"
           value={hasEstimate ? `${money(sys.replacementCost)} · ${estimatedReplacementYear(sys)}` : "Not set"}
         />
+        {/* No warranty entered is "Not set", never "Expired": nothing lapsed. */}
         <SpecTile
           label="Warranty"
-          value={sys.warrantyExpiration && new Date(sys.warrantyExpiration) > TODAY ? "Active" : "Expired"}
-          valueColor={sys.warrantyExpiration && new Date(sys.warrantyExpiration) > TODAY ? STATUS_COLOR.green : STATUS_COLOR.red}
+          value={warranty.status === "none" ? "Not set" : warranty.status === "active" ? "Active" : "Expired"}
+          valueColor={warranty.status === "active" ? STATUS_COLOR.green : warranty.status === "expired" ? STATUS_COLOR.red : undefined}
         />
         <SpecTile
           label="Vendor registration"
@@ -203,7 +209,13 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
       <View className="rounded-xl bg-white px-3 mb-4" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
         {tasks.length === 0 && <Text className="py-3 text-[13px] text-stone-400">No tasks scheduled.</Text>}
         {tasks.map((t) => (
-          <LedgerRow key={t.id} label={t.title} value={new Date(t.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })} />
+          <LedgerRow
+            key={t.id}
+            label={t.title}
+            value={new Date(t.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+            onPress={onOpenTask ? () => onOpenTask(t) : undefined}
+            chevron={!!onOpenTask}
+          />
         ))}
       </View>
 
@@ -219,6 +231,8 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
             label={p.description}
             sub={p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : undefined}
             value=""
+            onPress={onOpenProblem && p.chatId ? () => onOpenProblem(p) : undefined}
+            chevron={!!onOpenProblem && !!p.chatId}
           />
         ))}
       </View>
@@ -230,7 +244,14 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
       <View className="rounded-xl bg-white px-3 mb-6" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
         {documents.length === 0 && <Text className="py-3 text-[13px] text-stone-400">No documents attached.</Text>}
         {documents.map((d) => (
-          <LedgerRow key={d.id} label={d.label} sub={d.type} value="" />
+          <LedgerRow
+            key={d.id}
+            label={d.label}
+            sub={d.type}
+            value=""
+            onPress={onOpenDocument ? () => onOpenDocument(d) : undefined}
+            chevron={!!onOpenDocument}
+          />
         ))}
       </View>
 

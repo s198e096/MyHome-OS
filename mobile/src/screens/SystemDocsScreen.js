@@ -1,15 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as Linking from "expo-linking";
 import { View, Text, Pressable, Image, Modal, ScrollView, FlatList, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronRight, FileText, Receipt, Shield, BookOpen, Wrench, Pencil, ExternalLink, Trash2, X } from "lucide-react-native";
+import { ChevronRight, FileText, Receipt, Shield, BookOpen, Wrench, Tag, Pencil, ExternalLink, Trash2, X } from "lucide-react-native";
 import { STATUS_COLOR } from "../lib/constants.js";
 import { isManualsLibUrl, opensInBrowser, MANUALSLIB_NAME } from "../lib/manual-links.js";
 import BackButton from "../components/BackButton.js";
 
-const CATEGORY_ICON = { Warranty: Shield, Receipt: Receipt, Manual: BookOpen, Invoice: FileText, "Maintenance Invoice": Wrench };
-const CATEGORY_LABEL = { Receipt: "Receipts", Manual: "Manuals", Invoice: "Invoices", "Maintenance Invoice": "Maintenance Invoices" };
-const CATEGORY_ORDER = ["Warranty", "Receipt", "Manual", "Invoice", "Maintenance Invoice"];
+const CATEGORY_ICON = { Warranty: Shield, Receipt: Receipt, Manual: BookOpen, Invoice: FileText, "Maintenance Invoice": Wrench, Label: Tag };
+const CATEGORY_LABEL = { Receipt: "Receipts", Manual: "Manuals", Invoice: "Invoices", "Maintenance Invoice": "Maintenance Invoices", Label: "Label photos" };
+const CATEGORY_ORDER = ["Warranty", "Receipt", "Manual", "Invoice", "Maintenance Invoice", "Label"];
+
+// Which of the page's categories a document is listed under.
+const categoryOf = (d) => (CATEGORY_ORDER.includes(d.type) ? d.type : "Other");
 
 // Second page of Documents, reached by tapping a system (or "General") on
 // the first page. Shows that bucket's document categories first (Warranty,
@@ -21,16 +24,33 @@ const CATEGORY_ORDER = ["Warranty", "Receipt", "Manual", "Invoice", "Maintenance
 // Edit button on that viewer, not inline on the list. Manuals open straight
 // in the browser (so never reach the viewer), which means they carry their
 // own trash button on the list, with an inline "Delete this manual?" confirm.
-export default function SystemDocsScreen({ title, documents, onBack, onEdit, onDelete }) {
+//
+// `initialDocId` opens the page already on one document (from a system's own
+// page): its category is selected, and the document opens the way tapping it
+// would - in the viewer for a photo, in the browser for a manual link.
+export default function SystemDocsScreen({ title, documents, initialDocId, onBack, onEdit, onDelete }) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
-  const [category, setCategory] = useState(null);
+  const [opened] = useState(() => {
+    const doc = initialDocId ? documents.find((d) => d.id === initialDocId) : null;
+    if (!doc) return null;
+    const type = categoryOf(doc);
+    const viewable = documents.filter((d) => categoryOf(d) === type && d.photoUrl && !opensInBrowser(d.photoUrl));
+    return { doc, type, viewable, index: viewable.findIndex((d) => d.id === doc.id) };
+  });
+  const openedInViewer = !!opened && opened.index >= 0;
+  const [category, setCategory] = useState(opened?.type || null);
   // The swipeable set behind the viewer: every doc in the current category
   // with an in-app-previewable photo (so swiping never leaves the category
   // it was opened from), plus which one is currently showing.
-  const [viewerDocs, setViewerDocs] = useState([]);
-  const [viewerIndex, setViewerIndex] = useState(0);
-  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerDocs, setViewerDocs] = useState(openedInViewer ? opened.viewable : []);
+  const [viewerIndex, setViewerIndex] = useState(openedInViewer ? opened.index : 0);
+  const [viewerOpen, setViewerOpen] = useState(openedInViewer);
+
+  useEffect(() => {
+    if (opened && opensInBrowser(opened.doc.photoUrl)) Linking.openURL(opened.doc.photoUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only: `opened` is fixed when the page opens
+  }, []);
   const [confirmingId, setConfirmingId] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -51,9 +71,7 @@ export default function SystemDocsScreen({ title, documents, onBack, onEdit, onD
       await onDelete(d.id);
       setConfirmingId(null);
       // Deleting a category's last document leaves nothing to list, so go back.
-      const stillInCategory = documents.some(
-        (x) => x.id !== d.id && (category === "Other" ? !CATEGORY_ORDER.includes(x.type) : x.type === category)
-      );
+      const stillInCategory = documents.some((x) => x.id !== d.id && categoryOf(x) === category);
       if (!stillInCategory) setCategory(null);
     } catch {
       setDeleteError("Couldn't delete. Try again.");

@@ -353,9 +353,14 @@ export async function checkPasswordReuse(password) {
   return data;
 }
 
-export async function scanSystemLabel(photoUrl) {
+// Reads one label photo (a URL) or several (an array) as a single scan, since
+// the model and serial numbers are often on different parts of the unit. The
+// first photo is also sent as `photoUrl`, so a deployment of the function that
+// only reads one photo still reads that one rather than rejecting the request.
+export async function scanSystemLabel(photos) {
+  const photoUrls = (Array.isArray(photos) ? photos : [photos]).filter(Boolean);
   const { data, error } = await supabase.functions.invoke("scan-system-label", {
-    body: { photoUrl },
+    body: { photoUrl: photoUrls[0], photoUrls },
   });
   if (error) throw error;
   return data;

@@ -7,7 +7,7 @@ import ItemFormScreen from "../../../../screens/ItemFormScreen.js";
 export default function EditSystem() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
-  const { systems, systemById, updateSystem, deleteSystem, attachManualDocument, addDocument, documents, warranties, addWarranty, deleteWarranty } = useAppData();
+  const { systems, systemById, updateSystem, deleteSystem, attachManualDocument, addDocument, documents, tasks, warranties, addWarranty, deleteWarranty } = useAppData();
   const found = systemById(id);
 
   // Once the system is removed from the list, this page would turn into
@@ -42,18 +42,24 @@ export default function EditSystem() {
           throw err;
         }
         router.back();
-        // The system itself is gone; any document that couldn't be removed is
-        // still safe, filed under General in Docs.
+        // The system itself is gone; anything that couldn't be removed with it
+        // is still safe, filed under General (documents in Docs, tasks in Tasks).
         if (result?.failedDocuments > 0) {
           Alert.alert(
             "Some documents weren't deleted",
             `The system was deleted, but ${result.failedDocuments} of its documents couldn't be removed. They're still in Documents under General - you can delete them from there.`
+          );
+        } else if (result?.failedTasks > 0) {
+          Alert.alert(
+            "Some tasks weren't deleted",
+            `The system was deleted, but ${result.failedTasks} of its tasks couldn't be removed. They're still in Tasks under General - you can delete them from there.`
           );
         }
       }}
       onAttachManual={attachManualDocument}
       onAddDocument={addDocument}
       linkedDocuments={documents.filter((d) => d.systemId === sys.id)}
+      linkedTasks={tasks.filter((t) => t.systemId === sys.id && !t.completed)}
       warranties={warranties.filter((w) => w.systemId === sys.id)}
       onAddWarranty={addWarranty}
       onDeleteWarranty={deleteWarranty}
