@@ -157,7 +157,12 @@ function UpcomingTasksList({ tasks, systemById, onComplete, onPressTask }) {
   return (
     <View className="mb-5">
       <View className="flex-row items-center justify-between mb-2">
-        <Text className="text-[15px] font-bold text-stone-900">Upcoming tasks</Text>
+        <View className="flex-1 min-w-0">
+          <Text className="text-[15px] font-bold text-stone-900">Upcoming tasks</Text>
+          {/* What "upcoming" means here, so nobody has to guess (is it the next
+              3 days? the next week?): everything due in the current month. */}
+          <Text className="text-[11.5px] text-stone-400">Due this month</Text>
+        </View>
         <Text className="text-[13px] text-stone-400">{tasks.length}</Text>
       </View>
       {tasks.length === 0 && (
@@ -166,10 +171,12 @@ function UpcomingTasksList({ tasks, systemById, onComplete, onPressTask }) {
         </View>
       )}
       <View className="gap-2">
-        {tasks.map((t, i) => {
+        {tasks.map((t) => {
           const sys = systemById(t.systemId);
-          const days = daysUntil(t.dueDate);
-          const barColor = days < 0 ? STATUS_COLOR.red : i === 1 ? "#7FB7B0" : "#D8D5CB";
+          // One colour for every upcoming task. (The second row used to be a
+          // teal "green" for no reason, which read as a status that was never
+          // explained.) Overdue ones are red, and live in their own list below.
+          const barColor = daysUntil(t.dueDate) < 0 ? STATUS_COLOR.red : "#D8D5CB";
           return (
             <View key={t.id} className="rounded-xl bg-white flex-row overflow-hidden" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
               <View style={{ width: 4, backgroundColor: barColor }} />

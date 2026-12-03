@@ -152,11 +152,35 @@ async function executeTool(
   }
 }
 
+// The user's own calendar day for a moment in time, not the server's (UTC):
+// something logged at 8 PM US time is already "tomorrow" in UTC, which is how
+// relative dates like "yesterday" ended up wrong. `utcOffsetMinutes` is what
+// the app sends - JavaScript's getTimezoneOffset(), i.e. how many minutes the
+// phone's clock is *behind* UTC (300 for US Eastern in winter).
+function localDay(when: Date, utcOffsetMinutes: number): string {
+  return new Date(when.getTime() - utcOffsetMinutes * 60000).toISOString().slice(0, 10);
+}
+
+// "today" / "yesterday" / "3 days ago" for a YYYY-MM-DD day, worked out here
+// so the model reads it instead of doing date arithmetic itself.
+function daysAgoText(day: string, today: string): string {
+  const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86400000);
+  if (Number.isNaN(days) || days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  return `${days} days ago`;
+}
+
 // `problems` and `completedTasks` are this one system's rows only (grouped
 // by buildHomeContext below) — past problem reports and finished maintenance
 // work, so the assistant has history the next time the user brings this
 // system up, instead of starting from zero every conversation.
-function describeSystem(s: Record<string, unknown>, problems: Record<string, unknown>[], completedTasks: Record<string, unknown>[]) {
+function describeSystem(
+  s: Record<string, unknown>,
+  problems: Record<string, unknown>[],
+  completedTasks: Record<string, unknown>[],
+  today: string,
+  utcOffsetMinutes: number
+) {
   // The id is included so the add_task tool can be told exactly which
   // system a new task belongs to — see its description above.
   const parts = [`${s.brand || "Unknown brand"} ${s.model || ""}`.trim(), `id: ${s.id}`, `category: ${s.category}`];
@@ -169,12 +193,19 @@ function describeSystem(s: Record<string, unknown>, problems: Record<string, unk
   let line = `- ${parts.join(", ")}`;
   if (problems.length) {
     line += `\n  Reported problems (${problems.length}): ${problems
-      .map((p) => `"${p.description}"${p.created_at ? ` (${String(p.created_at).slice(0, 10)})` : ""}`)
+      .map((p) => {
+        const when = p.created_at ? new Date(String(p.created_at)) : null;
+        const day = when && !Number.isNaN(when.getTime()) ? localDay(when, utcOffsetMinutes) : null;
+        return `"${p.description}"${day ? ` (reported ${day}, ${daysAgoText(day, today)})` : ""}`;
+      })
       .join("; ")}`;
   }
   if (completedTasks.length) {
     line += `\n  Completed maintenance: ${completedTasks
-      .map((t) => `${t.title}${t.completed_date ? ` (${t.completed_date})` : ""}`)
+      .map((t) => {
+        const day = typeof t.completed_date === "string" ? t.completed_date.slice(0, 10) : "";
+        return `${t.title}${/^\d{4}-\d{2}-\d{2}$/.test(day) ? ` (${day}, ${daysAgoText(day, today)})` : ""}`;
+      })
       .join("; ")}`;
   }
   return line;
@@ -184,7 +215,8 @@ function buildHomeContext(
   profile: Record<string, unknown> | null,
   systems: Record<string, unknown>[],
   tasks: Record<string, unknown>[],
-  systemProblems: Record<string, unknown>[]
+  systemProblems: Record<string, unknown>[],
+  utcOffsetMinutes: number
 ) {
   const lines: string[] = [];
   // Overdue/upcoming is computed here, not left for the model to work out —
@@ -192,7 +224,8 @@ function buildHomeContext(
   // otherwise guess from training data), so without this every open task
   // just got lumped under "Upcoming tasks" regardless of its due date,
   // making overdue ones invisible to questions like "what's overdue?".
-  const today = new Date().toISOString().slice(0, 10);
+  // "Today" is the user's own day (see localDay), not the server's.
+  const today = localDay(new Date(), utcOffsetMinutes);
   lines.push(`Today's date: ${today}`);
 
   if (profile) {
@@ -234,7 +267,9 @@ function buildHomeContext(
   lines.push(
     systems.length
       ? `\nSystems (${systems.length}):\n${systems
-          .map((s) => describeSystem(s, problemsBySystem.get(String(s.id)) || [], completedBySystem.get(String(s.id)) || []))
+          .map((s) =>
+            describeSystem(s, problemsBySystem.get(String(s.id)) || [], completedBySystem.get(String(s.id)) || [], today, utcOffsetMinutes)
+          )
           .join("\n")}`
       : "\nNo systems logged yet."
   );
@@ -288,7 +323,11 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { messages } = await req.json();
+    const { messages, utcOffsetMinutes: rawOffset } = await req.json();
+    // The phone's offset from UTC, so dates are the user's own (see localDay).
+    // Older app versions don't send it, and anything implausible is ignored:
+    // both fall back to plain UTC, which is what this always used.
+    const utcOffsetMinutes = typeof rawOffset === "number" && Number.isFinite(rawOffset) && Math.abs(rawOffset) <= 14 * 60 ? Math.round(rawOffset) : 0;
     if (!Array.isArray(messages) || messages.length === 0) {
       return new Response(JSON.stringify({ error: "messages is required" }), {
         status: 400,
@@ -323,10 +362,12 @@ Deno.serve(async (req) => {
       supabaseAuthed.from("system_problems").select("*").order("created_at", { ascending: true }),
     ]);
 
-    const homeContext = buildHomeContext(profile, systems || [], tasks || [], systemProblems || []);
+    const homeContext = buildHomeContext(profile, systems || [], tasks || [], systemProblems || [], utcOffsetMinutes);
     const systemPrompt = `You are the in-app assistant for MyHouse OS, a home-maintenance tracking app. Answer the user's question helpfully and concisely (2-4 sentences unless they ask for more detail), grounded in their actual home data below when relevant. If something isn't in their data, say so rather than guessing specifics about their property, and suggest they log it in the app if that would help. You can also answer general home-maintenance questions not tied to their specific data.
 
 You can also act on their behalf with the add_system and add_task tools, when they explicitly ask you to add a system or a task/reminder — see each tool's own description for exactly when to use it and what it needs. Only call a tool once you actually have what it needs; ask one short clarifying question first if something required is missing or ambiguous, rather than guessing. After a tool call succeeds, briefly confirm what you added; if it fails, explain why in plain terms instead of retrying blindly.
+
+Problem reports: a system's "Reported problems" list below is the only record of problems the user has reported. Only say a problem was already reported or logged if it appears in that list, and when you give its date use the "reported ... (N days ago)" wording shown there instead of working it out yourself. Never treat when a system was added or installed as a problem report. The app's "Report a problem" form logs the problem a moment before it opens this chat with it, so an entry dated today that matches what the user just described is one they are reporting right now: tell them it has been logged, not that it was already reported earlier.
 
 Their home:
 ${homeContext}`;

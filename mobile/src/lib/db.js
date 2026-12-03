@@ -441,9 +441,13 @@ export async function loadAiUsage() {
 // the server when it's non-empty, since those tools write to the database
 // directly here, bypassing the usual add/update functions that keep local
 // state in sync.
+//
+// `utcOffsetMinutes` tells the function which calendar day it is for this user
+// (it runs in UTC), so "today"/"yesterday" in the assistant's answers match
+// the user's own.
 export async function askAssistant(messages) {
   const { data, error } = await supabase.functions.invoke("ask-assistant", {
-    body: { messages },
+    body: { messages, utcOffsetMinutes: new Date().getTimezoneOffset() },
   });
   if (error) throw await describeFunctionError(error);
   return { reply: data.reply, actionsPerformed: data.actionsPerformed || [] };

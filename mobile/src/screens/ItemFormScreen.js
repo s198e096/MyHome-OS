@@ -14,6 +14,8 @@ const TODAY_KEY = TODAY.toISOString().slice(0, 10);
 
 export default function ItemFormScreen({
   kind, item, hint, systems, replacesSystem, onBack,
+  // Optional: where to go once a save succeeds (default: onBack, i.e. one step back).
+  onSaved,
   // Optional: where to go once a delete is confirmed (default: onBack).
   onDeleted,
   onAddTask, onUpdateTask, onDeleteTask,
@@ -203,7 +205,8 @@ export default function ItemFormScreen({
           }
         }
       }
-      onBack();
+      if (onSaved) onSaved();
+      else onBack();
     } catch (err) {
       setError(
         err?.message?.includes("schema cache")

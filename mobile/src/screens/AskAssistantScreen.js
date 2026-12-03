@@ -255,7 +255,9 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
         >
           <Bubble role="assistant" content={greetingFor(name)} />
 
-          {messages.length === 0 && (
+          {/* Not offered once the free questions are used up: tapping one would
+              do nothing. */}
+          {messages.length === 0 && !chatLocked && (
             <View className="mt-1">
               <Text className="text-[13px] text-stone-500 mb-3">
                 Ask about your home&apos;s systems, upcoming maintenance, or anything else — I can see your logged data.
@@ -291,7 +293,7 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
         {chatLocked && (
           <View
             className="px-4"
-            style={{ paddingTop: 12, paddingBottom: insets.bottom + 12, borderTopWidth: 1, borderTopColor: "#E0E8D3" }}
+            style={{ paddingTop: 12, paddingBottom: 4, borderTopWidth: 1, borderTopColor: "#E0E8D3" }}
           >
             <View className="rounded-2xl p-3.5" style={{ backgroundColor: ACCENT_YELLOW }}>
               <Text className="text-[13.5px] font-semibold mb-1" style={{ color: PRIMARY }}>
@@ -313,31 +315,38 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
           </Text>
         )}
 
-        {!chatLocked && (
-          <View
-            className="flex-row items-center gap-2 px-4"
-            style={{ paddingTop: 8, paddingBottom: insets.bottom + 10, borderTopWidth: 1, borderTopColor: "#E0E8D3" }}
+        {/* Always on screen, whatever the chat history or app restart: when the
+            free questions are used up it stays visible but disabled, with the
+            upgrade card above it explaining why. It used to be swapped out for
+            that card, which left a chat with no way to type into at all. */}
+        <View
+          className="flex-row items-center gap-2 px-4"
+          style={{
+            paddingTop: 8,
+            paddingBottom: insets.bottom + 10,
+            borderTopWidth: chatLocked ? 0 : 1,
+            borderTopColor: "#E0E8D3",
+          }}
+        >
+          <TextInput
+            value={input}
+            onChangeText={setInput}
+            placeholder={chatLocked ? "No free questions left today" : "Ask anything..."}
+            className="flex-1 px-3.5 py-2.5 rounded-full text-[13.5px]"
+            style={{ borderWidth: 1, borderColor: "#E0E8D3", backgroundColor: chatLocked ? "#F0F0EA" : "white" }}
+            returnKeyType="send"
+            onSubmitEditing={() => send(input)}
+            editable={!sending && !chatLocked}
+          />
+          <Pressable
+            onPress={() => send(input)}
+            disabled={sending || chatLocked || !input.trim()}
+            className="rounded-full items-center justify-center"
+            style={{ width: 40, height: 40, backgroundColor: PRIMARY, opacity: sending || chatLocked || !input.trim() ? 0.5 : 1 }}
           >
-            <TextInput
-              value={input}
-              onChangeText={setInput}
-              placeholder="Ask anything..."
-              className="flex-1 px-3.5 py-2.5 rounded-full text-[13.5px]"
-              style={{ borderWidth: 1, borderColor: "#E0E8D3", backgroundColor: "white" }}
-              returnKeyType="send"
-              onSubmitEditing={() => send(input)}
-              editable={!sending}
-            />
-            <Pressable
-              onPress={() => send(input)}
-              disabled={sending || !input.trim()}
-              className="rounded-full items-center justify-center"
-              style={{ width: 40, height: 40, backgroundColor: PRIMARY, opacity: sending || !input.trim() ? 0.5 : 1 }}
-            >
-              <Send size={17} color="white" />
-            </Pressable>
-          </View>
-        )}
+            <Send size={17} color="white" />
+          </Pressable>
+        </View>
       </View>
     </KeyboardAvoidingView>
   );

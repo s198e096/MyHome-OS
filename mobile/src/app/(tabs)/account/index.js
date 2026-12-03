@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useAppData } from "../../../lib/app-data-context.js";
 import { useSession } from "../../../lib/auth-context.js";
+import { getReminderHour, setReminderHour, syncTaskNotifications } from "../../../lib/notifications.js";
+import { DEFAULT_REMINDER_HOUR } from "../../../lib/reminder-time.js";
 import { useTutorial } from "../../../lib/tutorial-context.js";
 import { REPORT_CATALOG } from "../../../lib/reports/catalog.js";
 import { createReportPdf, shareReportPdf } from "../../../lib/reports/generate.js";
@@ -19,6 +21,29 @@ export default function Account() {
   } = useAppData();
   const { signOut } = useSession();
   const tutorial = useTutorial();
+
+  // What time of day task reminders go off (kept on this phone, see
+  // notifications.js). Changing it reschedules every pending reminder.
+  const [reminderHour, setReminderHourState] = useState(DEFAULT_REMINDER_HOUR);
+  useEffect(() => {
+    let cancelled = false;
+    getReminderHour().then((hour) => {
+      if (!cancelled) setReminderHourState(hour);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleChangeReminderHour(hour) {
+    setReminderHourState(hour);
+    try {
+      await setReminderHour(hour);
+      await syncTaskNotifications(tasks);
+    } catch (err) {
+      console.error("Failed to update the reminder time:", err);
+    }
+  }
 
   // Per-report screen state: { busy, status, error, paymentPending }
   const [ui, setUi] = useState({});
@@ -102,6 +127,8 @@ export default function Account() {
         onSignOut={signOut}
         onDeleteAccount={() => router.push("/account/delete")}
         onChangeAvatar={(type) => saveProfile({ avatarType: type })}
+        reminderHour={reminderHour}
+        onChangeReminderHour={handleChangeReminderHour}
         tutorial={tutorial?.step === 4 ? tutorial : null}
       />
     </AnimatedTabScreen>

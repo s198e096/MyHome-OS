@@ -6,13 +6,26 @@ import ItemFormScreen from "../../../screens/ItemFormScreen.js";
 export default function NewSystem() {
   const router = useRouter();
   const { replaces } = useLocalSearchParams();
-  const { systems, systemById, addSystem, archiveSystem, attachManualDocument, addDocument, addWarranty } = useAppData();
+  const { systems, systemById, addSystem, updateSystem, archiveSystem, attachManualDocument, addDocument, addWarranty } = useAppData();
   const replacesSystem = replaces ? systemById(replaces) : null;
 
   async function handleAddSystem(payload) {
-    const created = await addSystem(payload);
-    if (replacesSystem) await archiveSystem(replacesSystem.id);
-    return created;
+    if (!replacesSystem) return addSystem(payload);
+
+    // An upgrade is a swap, so the old system is archived *first*. The Free
+    // plan's 10-system limit is enforced by the database when a system is
+    // inserted, and the system being replaced still counts against it until
+    // it's archived - so adding the new one first failed for anyone sitting at
+    // the limit, even though the swap leaves the count unchanged.
+    await archiveSystem(replacesSystem.id);
+    try {
+      return await addSystem(payload);
+    } catch (err) {
+      // The new system didn't save: put the old one back, so a failed upgrade
+      // never leaves the user with nothing.
+      await updateSystem(replacesSystem.id, { archived: false }).catch(() => {});
+      throw err;
+    }
   }
 
   return (

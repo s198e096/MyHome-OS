@@ -6,7 +6,9 @@ import { PRIMARY, STATUS_COLOR, PLANS, AVATAR_TYPES } from "../lib/constants.js"
 import { money } from "../lib/forecast.js";
 import { fmtAddress, fmtPropertyName } from "../lib/address-format.js";
 import { buildFeatureSummary } from "../lib/propertyFeatures.js";
+import { REMINDER_HOUR_OPTIONS, reminderHourLabel } from "../lib/reminder-time.js";
 import LedgerRow from "../components/LedgerRow.js";
+import SelectModal from "../components/SelectModal.js";
 import ReportsSection from "../components/ReportsSection.js";
 import Avatar from "../components/Avatar.js";
 import TutorialTip, { Spotlight } from "../components/TutorialTip.js";
@@ -15,11 +17,13 @@ const AVATAR_LABEL = { initials: "Initials", man: "Man", woman: "Woman" };
 
 export default function AccountScreen({
   profile, reports, onBuyReport, onGenerateReport, onRecheckReport, onEdit, onManagePlan, onSignOut, onDeleteAccount, onChangeAvatar, tutorial,
+  reminderHour, onChangeReminderHour,
 }) {
   const planName = PLANS.find((p) => p.id === profile.plan)?.name || "Free";
   const insets = useSafeAreaInsets();
   const featureChips = buildFeatureSummary(profile);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [reminderPickerOpen, setReminderPickerOpen] = useState(false);
   const avatarType = profile.avatarType || "initials";
   const scrollRef = useRef(null);
 
@@ -123,6 +127,31 @@ export default function AccountScreen({
           </View>
         </Pressable>
       </View>
+
+      <Text className="text-[12px] font-semibold text-stone-500 mb-1">Notifications</Text>
+      <View className="rounded-xl bg-white px-3 mb-4" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
+        <Pressable onPress={() => setReminderPickerOpen(true)} className="flex-row items-center justify-between py-2.5">
+          <View className="flex-1 min-w-0 pr-2">
+            <Text className="text-[13.5px] text-stone-800">Task reminders</Text>
+            <Text className="text-[11.5px] text-stone-400">A week before a task is due, and again on the day</Text>
+          </View>
+          <View className="flex-row items-center gap-1">
+            <Text className="text-[13.5px] font-semibold" style={{ color: PRIMARY }}>{reminderHourLabel(reminderHour)}</Text>
+            <ChevronRight size={15} color="#B8B4A8" />
+          </View>
+        </Pressable>
+      </View>
+      <SelectModal
+        visible={reminderPickerOpen}
+        title="Send reminders at"
+        options={REMINDER_HOUR_OPTIONS}
+        selectedValue={reminderHour}
+        onSelect={(hour) => {
+          setReminderPickerOpen(false);
+          onChangeReminderHour(hour);
+        }}
+        onClose={() => setReminderPickerOpen(false)}
+      />
 
       {featureChips.length > 0 && (
         <>

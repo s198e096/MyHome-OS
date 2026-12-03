@@ -1,8 +1,11 @@
 import * as Notifications from "expo-notifications";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
+import { planReminders, validReminderHour, DEFAULT_REMINDER_HOUR } from "./reminder-time.js";
 
-// Local-only (no push server): a reminder notification per open task, fired
-// on-device at 9am on its due date.
+// Local-only (no push server): reminder notifications per open task, fired
+// on-device - a heads-up a week ahead and another on the due date, at the hour
+// the user chose (see reminder-time.js).
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
@@ -13,8 +16,22 @@ Notifications.setNotificationHandler({
 });
 
 const CHANNEL_ID = "task-reminders";
-const DUE_HOUR = 9;
 const NOTIFICATION_TYPE = "task-due";
+const REMINDER_HOUR_KEY = "task_reminder_hour";
+
+// The hour of day reminders go off. Kept on this phone (not the account),
+// since the reminders themselves are scheduled on this phone only.
+export async function getReminderHour() {
+  try {
+    return validReminderHour(await AsyncStorage.getItem(REMINDER_HOUR_KEY));
+  } catch {
+    return DEFAULT_REMINDER_HOUR;
+  }
+}
+
+export async function setReminderHour(hour) {
+  await AsyncStorage.setItem(REMINDER_HOUR_KEY, String(validReminderHour(hour)));
+}
 
 let channelReady = false;
 
@@ -52,40 +69,50 @@ async function cancelOurs() {
   await Promise.all(ours.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
 }
 
-// Keeps the device's scheduled "task due" notifications in sync with the
-// current open-tasks list: cancels every one of ours, then reschedules
-// fresh for each open task due today or later. Reconciling from scratch
-// (rather than tracking an id per task) is simpler and self-healing — no
-// stale notification can survive a task being edited, completed, or
-// deleted, and it needs no server-side state.
-export async function syncTaskNotifications(tasks) {
+async function runSync(tasks) {
   await ensureChannel();
   await cancelOurs();
   // Permission denied: nothing can be scheduled. Any reminders left over from
   // when it was allowed were just cleared above, so none fire unexpectedly.
   if (!(await notificationsAllowed())) return;
 
-  const now = new Date();
-  for (const t of tasks) {
-    if (t.completed || !t.dueDate) continue;
-    const fireAt = new Date(`${t.dueDate}T00:00:00`);
-    fireAt.setHours(DUE_HOUR, 0, 0, 0);
-    if (fireAt <= now) continue;
+  const hour = await getReminderHour();
+  for (const r of planReminders(tasks, hour)) {
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: "Task due today",
-        body: t.title,
-        data: { type: NOTIFICATION_TYPE, taskId: t.id },
+        title: r.title,
+        body: r.body,
+        data: { type: NOTIFICATION_TYPE, kind: r.kind, taskId: r.taskId },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: fireAt,
+        date: r.at,
         channelId: CHANNEL_ID,
       },
     });
   }
 }
 
-export async function clearTaskNotifications() {
-  await cancelOurs();
+// Syncs run one at a time: a task change and a reminder-time change can land
+// together, and two overlapping syncs would each cancel and then schedule, so
+// some reminders would end up scheduled twice. The chain is neutralized on
+// each link so one failed sync doesn't break the later ones.
+let syncChain = Promise.resolve();
+
+// Keeps the device's scheduled reminders in sync with the current open-tasks
+// list: cancels every one of ours, then reschedules fresh (a heads-up a week
+// ahead and a due-day reminder per open task, see planReminders). Reconciling
+// from scratch (rather than tracking an id per task) is simpler and
+// self-healing — no stale notification can survive a task being edited,
+// completed, or deleted, and it needs no server-side state.
+export function syncTaskNotifications(tasks) {
+  const turn = syncChain.then(() => runSync(tasks));
+  syncChain = turn.catch(() => {});
+  return turn;
+}
+
+export function clearTaskNotifications() {
+  const turn = syncChain.then(cancelOurs);
+  syncChain = turn.catch(() => {});
+  return turn;
 }
