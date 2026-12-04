@@ -54,7 +54,6 @@ export default function AccountScreen({
         </Pressable>
         <Text className="text-[15px] font-semibold text-stone-900">{profile.name}</Text>
         <Text className="text-[12.5px] text-stone-400">{profile.email}</Text>
-        {!!profile.phone && <Text className="text-[12.5px] text-stone-400">{profile.phone}</Text>}
       </View>
 
       <Modal transparent visible={avatarPickerOpen} animationType="fade" onRequestClose={() => setAvatarPickerOpen(false)}>
@@ -98,14 +97,8 @@ export default function AccountScreen({
           <Text className="text-[13.5px] text-stone-800">Address</Text>
           <Text className="text-[12px] text-stone-500 mt-0.5">{fmtAddress(profile.address)}</Text>
         </View>
-        {(profile.bedrooms != null || profile.yearBuilt != null) && (
-          <LedgerRow
-            label="Details"
-            value={[profile.bedrooms != null ? `${profile.bedrooms} bed` : null, profile.yearBuilt != null ? `Built ${profile.yearBuilt}` : null]
-              .filter(Boolean)
-              .join(" · ")}
-          />
-        )}
+        {/* Bedrooms are listed under Property features below, so only the year built is here. */}
+        {profile.yearBuilt != null && <LedgerRow label="Year built" value={String(profile.yearBuilt)} />}
         {profile.purchasePrice != null && <LedgerRow label="Purchase price" value={money(profile.purchasePrice)} />}
         {profile.propertyValue != null && (
           <LedgerRow

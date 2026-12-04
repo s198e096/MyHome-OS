@@ -3,6 +3,7 @@
 // profile — same field names either way).
 export function buildFeatureSummary(d) {
   const chips = [];
+  if (d.bedrooms != null) chips.push(`${d.bedrooms} bed`);
   if (d.bathrooms != null) chips.push(`${d.bathrooms} bath`);
   if (d.squareFootage != null) chips.push(`${d.squareFootage.toLocaleString()} sqft`);
   if (d.lotSize != null) chips.push(`${d.lotSize.toLocaleString()} sqft lot`);

@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { View, Text, TextInput, Pressable, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
-import { Home, ChevronDown } from "lucide-react-native";
+import { Home } from "lucide-react-native";
 import * as Linking from "expo-linking";
 import { PRIMARY, STATUS_COLOR } from "../../lib/constants.js";
 import { supabase } from "../../lib/supabase.js";
 import { checkSignupAvailability } from "../../lib/db.js";
-import { COUNTRY_CODES, findCountry, isValidPhoneNumber } from "../../lib/country-codes.js";
+import { isValidPhoneNumber, joinPhone } from "../../lib/country-codes.js";
 import { passwordIsStrong } from "../../lib/password-rules.js";
 import { readSignupEmail, rememberSignupEmail } from "../../lib/pending-signup.js";
-import SelectModal from "../../components/SelectModal.js";
+import PhoneField from "../../components/PhoneField.js";
 import PasswordField from "../../components/PasswordField.js";
 import PasswordRequirements from "../../components/PasswordRequirements.js";
 
@@ -31,7 +31,6 @@ export default function SignIn() {
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [countryIso2, setCountryIso2] = useState("US");
-  const [countryPickerOpen, setCountryPickerOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
@@ -82,9 +81,7 @@ export default function SignIn() {
   }
 
   function fullPhoneNumber() {
-    const digits = phoneDigits();
-    if (!digits) return "";
-    return `${findCountry(countryIso2).dial}${digits}`;
+    return joinPhone(countryIso2, phone);
   }
 
   async function handleSubmit() {
@@ -236,30 +233,7 @@ export default function SignIn() {
             style={{ borderWidth: 1, borderColor: "#E0E8D3" }}
           />
           {mode === "signup" && (
-            <>
-              <Text className="text-[11px] text-stone-500 mb-1">Phone number</Text>
-              <View className="flex-row gap-2 mb-2">
-                <Pressable
-                  onPress={() => setCountryPickerOpen(true)}
-                  className="flex-row items-center gap-1 px-3 rounded-lg"
-                  style={{ borderWidth: 1, borderColor: "#E0E8D3" }}
-                >
-                  <Text className="text-[13.5px]">
-                    {findCountry(countryIso2).flag} {findCountry(countryIso2).dial}
-                  </Text>
-                  <ChevronDown size={14} color="#78716c" />
-                </Pressable>
-                <TextInput
-                  value={phone}
-                  onChangeText={setPhone}
-                  placeholder="Phone number"
-                  keyboardType="phone-pad"
-                  textContentType="telephoneNumber"
-                  className="flex-1 px-3 py-2.5 rounded-lg text-[13.5px]"
-                  style={{ borderWidth: 1, borderColor: "#E0E8D3" }}
-                />
-              </View>
-            </>
+            <PhoneField value={phone} onChangeText={setPhone} countryIso2={countryIso2} onChangeCountry={setCountryIso2} />
           )}
           {mode !== "forgot" && (
             <>
@@ -325,18 +299,6 @@ export default function SignIn() {
           )}
         </View>
       </ScrollView>
-
-      <SelectModal
-        visible={countryPickerOpen}
-        title="Country"
-        options={COUNTRY_CODES.map((c) => ({ value: c.iso2, label: `${c.flag} ${c.name} (${c.dial})` }))}
-        selectedValue={countryIso2}
-        onSelect={(value) => {
-          setCountryIso2(value);
-          setCountryPickerOpen(false);
-        }}
-        onClose={() => setCountryPickerOpen(false)}
-      />
     </KeyboardAvoidingView>
   );
 }

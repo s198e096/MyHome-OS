@@ -162,3 +162,25 @@ export function isValidPhoneNumber(digits, iso2) {
   if (findCountry(iso2).dial === "+1") return /^[2-9]\d{2}[2-9]\d{6}$/.test(digits);
   return digits.length >= 4 && digits.length <= 14;
 }
+
+// The shape every saved phone number takes: the country's dial code followed
+// by the digits the person typed, e.g. "+15551234567". Empty when no digits.
+export function joinPhone(iso2, digits) {
+  const clean = String(digits || "").replace(/\D/g, "");
+  return clean ? `${findCountry(iso2).dial}${clean}` : "";
+}
+
+// The reverse of joinPhone, for filling a form from a saved number: which
+// country it belongs to and the digits without the dial code. The longest
+// matching dial code wins (+353 before +3...), and "+1" lands on the United
+// States, which is listed first. A number with no "+" (an older, free-form one)
+// is kept whole under the United States rather than guessed at.
+const BY_DIAL_LENGTH = [...COUNTRY_CODES].sort((a, b) => b.dial.length - a.dial.length);
+export function splitPhone(stored) {
+  const text = String(stored || "").trim();
+  const digits = text.replace(/\D/g, "");
+  if (!text.startsWith("+")) return { iso2: "US", digits };
+  const country = BY_DIAL_LENGTH.find((c) => digits.startsWith(c.dial.slice(1)));
+  if (!country) return { iso2: "US", digits };
+  return { iso2: country.iso2, digits: digits.slice(country.dial.length - 1) };
+}
