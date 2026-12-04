@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Plus, ChevronRight, ChevronDown, Info, X } from "lucide-react-native";
 import Svg, { Path, Circle } from "react-native-svg";
 import { PRIMARY, systemShortName } from "../lib/constants.js";
-import { CURRENT_YEAR, ALL_YEARS, money, yearOf, expenseYears, expensesBySystemForYear, timeSpentBySystemForYear } from "../lib/forecast.js";
+import { CURRENT_YEAR, ALL_YEARS, money, yearOf, expenseYears, resolveExpenseYear, expensesBySystemForYear, timeSpentBySystemForYear } from "../lib/forecast.js";
 import SelectModal from "../components/SelectModal.js";
 import TutorialTip, { Spotlight } from "../components/TutorialTip.js";
 
@@ -210,13 +210,15 @@ export default function CostsScreen({
   // switches: if it first mounted before any expenses existed, a one-time
   // initializer would be stuck on "no years" forever, reading every count
   // here (including the expense log's, below) as zero even once expenses
-  // are added.
+  // are added. A pick that no longer has any expenses (its last one was
+  // deleted or re-dated) is dropped the same way, rather than leaving the
+  // page on an empty year.
   const [selectedYear, setSelectedYear] = useState(null);
   const [yearDropdownOpen, setYearDropdownOpen] = useState(false);
   const [next12moExplainOpen, setNext12moExplainOpen] = useState(false);
   const [reserveExplainOpen, setReserveExplainOpen] = useState(false);
 
-  const effectiveYear = selectedYear ?? (years.includes(CURRENT_YEAR) ? CURRENT_YEAR : years[0]);
+  const effectiveYear = resolveExpenseYear(selectedYear, years);
   const isAllYears = effectiveYear === ALL_YEARS;
 
   const labelFor = (key) => (key === "general" ? "General" : systemShortName(systemById(key)));

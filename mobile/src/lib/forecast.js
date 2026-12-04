@@ -152,7 +152,39 @@ export function systemStatus(sys, tasks) {
 // Years that have at least one expense, newest first — populates the year
 // picker above the per-system breakdown charts.
 export function expenseYears(expenses) {
-  return [...new Set(expenses.map((e) => yearOf(e.date)))].sort((a, b) => b - a);
+  return [...new Set(expenses.map((e) => yearOf(e.date)))].filter((y) => y != null).sort((a, b) => b - a);
+}
+
+// "All years" total, or one of `years`; whichever the Costs page should be
+// showing. A year the user picked only counts while it's still one of the years
+// that have expenses (it stops being one if its last expense is deleted or
+// re-dated), and otherwise - nothing picked yet, or the pick has gone - the
+// page falls back to this year, or the newest year there is. Worked out afresh
+// on every render, so the first expense a person logs shows up straight away
+// instead of the page staying on an old "nothing yet" answer. Undefined when
+// there are no expenses at all.
+export function resolveExpenseYear(selectedYear, years) {
+  if (selectedYear === ALL_YEARS || years.includes(selectedYear)) return selectedYear;
+  return years.includes(CURRENT_YEAR) ? CURRENT_YEAR : years[0];
+}
+
+// Expenses split into one group per calendar year, newest year first (any
+// without a readable date, as `year: null`, last), each with its total and its
+// entries newest first. The expense log shows these as yearly sections.
+export function groupExpensesByYear(expenses) {
+  const groups = new Map();
+  for (const e of expenses) {
+    const year = yearOf(e.date) ?? null;
+    if (!groups.has(year)) groups.set(year, []);
+    groups.get(year).push(e);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : b - a))
+    .map(([year, entries]) => ({
+      year,
+      total: entries.reduce((sum, e) => sum + e.amount, 0),
+      entries: entries.slice().sort((a, b) => (b.date || "").localeCompare(a.date || "")),
+    }));
 }
 
 // Pass as the `year` below to total every year's expenses together.

@@ -303,8 +303,18 @@ export function AppDataProvider({ children }) {
     await toggleTask(id);
   }
 
-  async function addExpense(amount, category, note, systemId, date) {
-    const created = await db.expenses.add({ amount, category, note, systemId, date: date || TODAY.toISOString().slice(0, 10) });
+  // `timeSpentHours` is the owner's own time on the job, when they logged any;
+  // that makes it a do-it-yourself job, the same as one completed from a task.
+  async function addExpense(amount, category, note, systemId, date, timeSpentHours) {
+    const created = await db.expenses.add({
+      amount,
+      category,
+      note,
+      systemId,
+      date: date || TODAY.toISOString().slice(0, 10),
+      timeSpentHours: timeSpentHours || null,
+      diy: timeSpentHours ? true : null,
+    });
     setExpenses((es) => [...es, created]);
     return created;
   }

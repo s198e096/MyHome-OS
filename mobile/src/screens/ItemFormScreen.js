@@ -9,6 +9,7 @@ import { TODAY } from "../lib/forecast.js";
 import { checkExpense } from "../lib/expense-check.js";
 import { checkLifeYears } from "../lib/life-check.js";
 import { newSystemProblem } from "../lib/system-info.js";
+import { toHours, fromHours } from "../lib/task-completion.js";
 
 const KIND_NOUNS = { task: "task", expense: "expense", system: "system", doc: "document", furniture: "furniture item" };
 const TODAY_KEY = TODAY.toISOString().slice(0, 10);
@@ -60,6 +61,13 @@ function ItemForm({
   const [dueDate, setDueDate] = useState(item?.dueDate || TODAY_KEY);
   // When the expense happened: today for a new one, editable (e.g. to log an older receipt).
   const [expenseDate, setExpenseDate] = useState(item?.date || TODAY_KEY);
+  // The owner's own time on the job, entered in whatever unit suits (saved as
+  // hours). A job someone was hired for (logged by completing a task) keeps the
+  // hours the vendor took as they are, so the field isn't offered for those; and
+  // household bills have no time to log.
+  const savedExpenseTime = fromHours(kind === "expense" ? item?.timeSpentHours : null);
+  const [expenseTime, setExpenseTime] = useState(savedExpenseTime.value);
+  const [expenseTimeUnit, setExpenseTimeUnit] = useState(savedExpenseTime.unit);
   const [recurrence, setRecurrence] = useState(item?.recurrence || "");
   const [amount, setAmount] = useState(
     kind === "furniture"
@@ -129,6 +137,9 @@ function ItemForm({
         })
       : null;
 
+  const expenseTimeApplies = kind === "expense" && item?.diy !== false;
+  const showExpenseTime = expenseTimeApplies && !isBillCategory(category);
+
   // Same for a system's expected life, judged against the usual life for its type.
   const lifeCheck =
     kind === "system"
@@ -159,8 +170,12 @@ function ItemForm({
         if (!amount || isNaN(num) || num <= 0) return setError("Enter an amount.");
         if (amountCheck?.level === "blocked") return setError(amountCheck.message);
         const note = title.trim() || category;
-        if (isEdit) await onUpdateExpense(item.id, { amount: num, category, note, systemId: finalSystemId, date: expenseDate });
-        else await onAddExpense(num, category, note, finalSystemId, expenseDate);
+        // Time logged here is the owner's own, so it counts as a do-it-yourself job.
+        const timeHours = showExpenseTime ? toHours(expenseTime, expenseTimeUnit) : null;
+        if (isEdit) {
+          const timePatch = expenseTimeApplies ? { timeSpentHours: timeHours, diy: timeHours ? true : item.diy ?? null } : {};
+          await onUpdateExpense(item.id, { amount: num, category, note, systemId: finalSystemId, date: expenseDate, ...timePatch });
+        } else await onAddExpense(num, category, note, finalSystemId, expenseDate, timeHours);
         // A photo of the receipt, if one was taken — filed under its own
         // "Maintenance Invoices" document category, same as the one
         // attachable when completing a task.
@@ -370,6 +385,9 @@ function ItemForm({
         amount={amount} setAmount={setAmount}
         amountCheck={amountCheck}
         expenseDate={expenseDate} setExpenseDate={setExpenseDate}
+        showExpenseTime={showExpenseTime}
+        expenseTime={expenseTime} setExpenseTime={setExpenseTime}
+        expenseTimeUnit={expenseTimeUnit} setExpenseTimeUnit={setExpenseTimeUnit}
         category={category} setCategory={setCategory}
         systemId={systemId} setSystemId={setSystemId}
         docType={docType} setDocType={setDocType}

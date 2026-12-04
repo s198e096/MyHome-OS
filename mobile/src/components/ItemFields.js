@@ -17,6 +17,7 @@ import MultiPhotoPicker from "./MultiPhotoPicker.js";
 import SelectModal from "./SelectModal.js";
 import CurrencyInput from "./CurrencyInput.js";
 import FieldWarning from "./FieldWarning.js";
+import TimeSpentField from "./TimeSpentField.js";
 
 const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
 const pickerBoxStyle = { borderWidth: 1, borderColor: "#E0E8D3", borderRadius: 8, overflow: "hidden" };
@@ -159,6 +160,8 @@ export default function ItemFields({
   amount, setAmount,
   amountCheck,
   expenseDate, setExpenseDate,
+  // The owner's time on the job (hidden for household bills and hired jobs).
+  showExpenseTime, expenseTime, setExpenseTime, expenseTimeUnit, setExpenseTimeUnit,
   category, setCategory,
   systemId, setSystemId,
   docType, setDocType,
@@ -484,6 +487,16 @@ export default function ItemFields({
             className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
             style={fieldStyle}
           />
+          {showExpenseTime && (
+            <TimeSpentField
+              label="Time you spent (optional)"
+              hint="Adds to the time-spent chart on the Costs page."
+              value={expenseTime}
+              onChangeText={setExpenseTime}
+              unit={expenseTimeUnit}
+              onChangeUnit={setExpenseTimeUnit}
+            />
+          )}
 
           <Text className="text-[11px] text-stone-500 mb-1">Receipt photo (optional)</Text>
           <PhotoPicker photoUrl={expenseReceiptUrl} onChange={setExpenseReceiptUrl} />

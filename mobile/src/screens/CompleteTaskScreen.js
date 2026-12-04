@@ -1,55 +1,18 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, View, Text, Pressable, TextInput, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronDown } from "lucide-react-native";
 import { PRIMARY, STATUS_COLOR, systemName } from "../lib/constants.js";
 import { TODAY, money } from "../lib/forecast.js";
 import { checkExpense } from "../lib/expense-check.js";
 import { toHours, completionCostTotal, costDetailsProblem } from "../lib/task-completion.js";
-import SelectModal from "../components/SelectModal.js";
 import FieldWarning from "../components/FieldWarning.js";
+import TimeSpentField from "../components/TimeSpentField.js";
 import { DateField } from "../components/ItemFields.js";
 import BackButton from "../components/BackButton.js";
 import PhotoPicker from "../components/PhotoPicker.js";
 import CurrencyInput from "../components/CurrencyInput.js";
 
 const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
-
-const TIME_UNITS = [
-  { value: "minutes", label: "Minutes" },
-  { value: "hours", label: "Hours" },
-  { value: "days", label: "Days" },
-];
-
-// Shared by the "No cost", "I did it myself" and "I hired someone" branches —
-// logging time doesn't depend on there being a cost to go with it, and for a
-// hired job it's how long the work took.
-function TimeSpentField({ label = "Time spent (optional)", hint, value, onChangeText, unit, onOpenUnitPicker }) {
-  return (
-    <View className="mb-4">
-      <Text className="text-[11px] text-stone-500 mb-1">{label}</Text>
-      <View className="flex-row gap-2">
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          placeholder="e.g. 2"
-          inputMode="decimal"
-          className="flex-1 px-3 py-2 rounded-lg text-[13.5px]"
-          style={fieldStyle}
-        />
-        <Pressable
-          onPress={onOpenUnitPicker}
-          className="flex-row items-center justify-between px-3 py-2 rounded-lg"
-          style={[fieldStyle, { width: 120 }]}
-        >
-          <Text className="text-[13.5px] text-stone-800">{TIME_UNITS.find((u) => u.value === unit)?.label}</Text>
-          <ChevronDown size={14} color="#78716c" />
-        </Pressable>
-      </View>
-      {!!hint && <Text className="text-[11px] text-stone-400 mt-1">{hint}</Text>}
-    </View>
-  );
-}
 
 function ChoicePressable({ label, active, onPress, disabled }) {
   return (
@@ -80,7 +43,6 @@ export default function CompleteTaskScreen({ task, sys, onBack, onComplete }) {
   const [laborCost, setLaborCost] = useState("");
   const [timeSpent, setTimeSpent] = useState("");
   const [timeUnit, setTimeUnit] = useState("hours");
-  const [timeUnitDropdownOpen, setTimeUnitDropdownOpen] = useState(false);
   const [vendor, setVendor] = useState("");
   const [receiptPhotoUrl, setReceiptPhotoUrl] = useState("");
   const [saving, setSaving] = useState(false);
@@ -173,7 +135,7 @@ export default function CompleteTaskScreen({ task, sys, onBack, onComplete }) {
               value={timeSpent}
               onChangeText={changeCost(setTimeSpent)}
               unit={timeUnit}
-              onOpenUnitPicker={() => setTimeUnitDropdownOpen(true)}
+              onChangeUnit={setTimeUnit}
             />
 
             {!!error && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
@@ -226,7 +188,7 @@ export default function CompleteTaskScreen({ task, sys, onBack, onComplete }) {
                   value={timeSpent}
                   onChangeText={setTimeSpent}
                   unit={timeUnit}
-                  onOpenUnitPicker={() => setTimeUnitDropdownOpen(true)}
+                  onChangeUnit={setTimeUnit}
                 />
 
                 <View className="mb-4">
@@ -273,18 +235,6 @@ export default function CompleteTaskScreen({ task, sys, onBack, onComplete }) {
             )}
           </>
         )}
-
-        <SelectModal
-          visible={timeUnitDropdownOpen}
-          title="Time unit"
-          options={TIME_UNITS}
-          selectedValue={timeUnit}
-          onSelect={(value) => {
-            setTimeUnit(value);
-            setTimeUnitDropdownOpen(false);
-          }}
-          onClose={() => setTimeUnitDropdownOpen(false)}
-        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
