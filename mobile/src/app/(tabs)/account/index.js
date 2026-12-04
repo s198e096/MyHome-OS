@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
+import { openStripePage } from "../../../lib/stripe-browser.js";
 import { useAppData } from "../../../lib/app-data-context.js";
 import { useSession } from "../../../lib/auth-context.js";
 import { getReminderHour, setReminderHour, syncTaskNotifications } from "../../../lib/notifications.js";
@@ -45,7 +45,8 @@ export default function Account() {
     }
   }
 
-  // Per-report screen state: { busy, status, error, paymentPending }
+  // Per-report screen state: { busy, status, error, notice, paymentPending }
+  // (`error` is something that went wrong, shown in red; `notice` is neutral.)
   const [ui, setUi] = useState({});
   const patch = (type, next) => setUi((u) => ({ ...u, [type]: { ...u[type], ...next } }));
 
@@ -53,28 +54,48 @@ export default function Account() {
 
   // The webhook records a purchase a moment after Stripe confirms payment, so
   // look for it a few times before telling the user it hasn't arrived.
-  async function waitForPurchase(type) {
-    for (let attempt = 0; attempt < 8; attempt++) {
+  async function waitForPurchase(type, attempts = 8) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
       const list = await refreshReportPurchases();
       if (list.some((p) => p.reportType === type && new Date(p.expiresAt).getTime() > Date.now())) return true;
-      await sleep(1500);
+      if (attempt < attempts - 1) await sleep(1500);
     }
     return false;
   }
 
   async function handleBuy(type) {
-    patch(type, { busy: true, status: "Opening checkout…", error: "", paymentPending: false });
+    patch(type, { busy: true, status: "Opening checkout…", error: "", notice: "", paymentPending: false });
     try {
       const url = await buyReport(type);
-      // Resolves when the user closes the checkout page, paid or not.
-      await WebBrowser.openBrowserAsync(url);
-      patch(type, { status: "Confirming your payment…" });
-      const paid = await waitForPurchase(type);
+      // Resolves when the checkout page closes: "success" or "cancel" when
+      // Stripe sent the browser back to the app, or null when the person just
+      // closed it (paid or not - the app can't tell).
+      const outcome = await openStripePage(url);
+      if (outcome === "cancel") {
+        patch(type, { notice: "Payment not completed.", paymentPending: false });
+        return;
+      }
+      if (outcome === "success") {
+        // Paid: the webhook records the purchase a moment later, so wait for it.
+        patch(type, { status: "Confirming your payment…" });
+        const paid = await waitForPurchase(type);
+        patch(
+          type,
+          paid
+            ? { notice: "", paymentPending: false }
+            : { notice: "Your payment went through, but the report isn't unlocked yet. It can take a minute.", paymentPending: true }
+        );
+        return;
+      }
+      // Closed without being sent back: look briefly, and don't claim to be
+      // confirming a payment that may never have happened.
+      patch(type, { status: "Checking…" });
+      const paid = await waitForPurchase(type, 2);
       patch(
         type,
         paid
-          ? { error: "", paymentPending: false }
-          : { error: "We haven't received your payment yet. If you completed it, it can take a minute to arrive.", paymentPending: true }
+          ? { notice: "", paymentPending: false }
+          : { notice: "Payment not completed. If you did pay, it can take a minute to show up.", paymentPending: true }
       );
     } catch (err) {
       // Surfaces the server's actual reason (e.g. "This report isn't
@@ -87,10 +108,10 @@ export default function Account() {
   }
 
   async function handleRecheck(type) {
-    patch(type, { busy: true, status: "Checking…", error: "" });
+    patch(type, { busy: true, status: "Checking…", error: "", notice: "" });
     try {
       const paid = await waitForPurchase(type);
-      patch(type, paid ? { paymentPending: false } : { error: "Still nothing yet. Give it a minute and try again.", paymentPending: true });
+      patch(type, paid ? { paymentPending: false } : { notice: "Still nothing yet. Give it a minute and try again.", paymentPending: true });
     } catch {
       patch(type, { error: "Couldn't check. Try again." });
     } finally {

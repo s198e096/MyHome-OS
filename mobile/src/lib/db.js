@@ -458,8 +458,13 @@ export async function askAssistant(messages) {
   return { reply: data.reply, actionsPerformed: data.actionsPerformed || [] };
 }
 
+// The origin sent with each Stripe request is the app screen to come back to
+// when Stripe finishes: supabase/functions/checkout-redirect redirects the
+// browser there (adding `checkout=success|cancel`), so a plan checkout and the
+// billing portal land on the plan screen and a report purchase on the Account
+// tab, rather than on whatever screen the app opens by default.
 export async function createCheckoutSession(planId) {
-  const origin = Linking.createURL("/");
+  const origin = Linking.createURL("/account/plan");
   const { data, error } = await supabase.functions.invoke("create-checkout-session", {
     body: { planId, origin },
   });
@@ -471,7 +476,7 @@ export async function createCheckoutSession(planId) {
 // Returns the Stripe Checkout URL; the purchase is recorded by the Stripe
 // webhook once payment completes, not by the app.
 export async function createReportCheckoutSession(reportType) {
-  const origin = Linking.createURL("/");
+  const origin = Linking.createURL("/account");
   const { data, error } = await supabase.functions.invoke("create-checkout-session", {
     body: { reportType, origin },
   });
@@ -509,7 +514,7 @@ export async function deleteAccount() {
 }
 
 export async function createPortalSession() {
-  const origin = Linking.createURL("/");
+  const origin = Linking.createURL("/account/plan");
   const { data, error } = await supabase.functions.invoke("create-portal-session", {
     body: { origin },
   });

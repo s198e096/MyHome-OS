@@ -2,7 +2,7 @@
 // (or one-time purchase) a plan — or to buy a one-time PDF report ("home_sale"
 // or "insurance_inventory", sent as `reportType`) — and returns the URL to
 // redirect them to.
-// Deploy: `supabase functions deploy create-checkout-session`.
+// Deploy: `supabase functions deploy create-checkout-session --no-verify-jwt`.
 // Requires the STRIPE_SECRET_KEY secret to be set on the project, plus one
 // secret per report holding its one-time Stripe price id:
 //   STRIPE_PRICE_HOME_SALE            ($14.99)
@@ -18,6 +18,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
+import { billingDetails, fillMissingBillingDetails } from "../_shared/billing-details.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -99,18 +100,23 @@ Deno.serve(async (req) => {
 
     const { data: profile } = await adminClient
       .from("profiles")
-      .select("stripe_customer_id")
+      .select("stripe_customer_id, name, phone")
       .eq("user_id", user.id)
       .maybeSingle();
 
+    // The customer carries the name and phone from the profile, which Stripe's
+    // forms then pre-fill (see _shared/billing-details.ts).
     let customerId = profile?.stripe_customer_id;
     if (!customerId) {
       const customer = await stripe.customers.create({
         email: user.email,
+        ...billingDetails(profile),
         metadata: { supabase_user_id: user.id },
       });
       customerId = customer.id;
       await adminClient.from("profiles").update({ stripe_customer_id: customerId }).eq("user_id", user.id);
+    } else {
+      await fillMissingBillingDetails(stripe, customerId, profile);
     }
 
     // Stripe requires success_url/cancel_url to be real http(s) URLs — it
@@ -121,6 +127,9 @@ Deno.serve(async (req) => {
     const appUrlParam = `appUrl=${encodeURIComponent(origin)}`;
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
+      // Keeps the name and billing address entered here on the customer, so the
+      // next checkout and the billing portal come up already filled in.
+      customer_update: { name: "auto", address: "auto" },
       mode: plan.mode,
       line_items: [{ price: plan.price, quantity: 1 }],
       success_url: `${redirectBase}?status=success&${appUrlParam}`,

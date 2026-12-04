@@ -9,7 +9,7 @@ const expiryLabel = (iso) => new Date(iso).toLocaleDateString("en-US", { month: 
 
 function ReportCard({ report, onBuy, onGenerate, onRecheck }) {
   const Icon = ICONS[report.type] || Home;
-  const { purchase, busy, status, error, paymentPending } = report;
+  const { purchase, busy, status, error, notice, paymentPending } = report;
 
   return (
     <View className="rounded-xl bg-white p-3" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
@@ -57,6 +57,7 @@ function ReportCard({ report, onBuy, onGenerate, onRecheck }) {
         </Text>
       )}
       {!!error && <Text className="text-[12px] mt-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+      {!!notice && !busy && <Text className="text-[12px] mt-2 text-stone-500">{notice}</Text>}
       {paymentPending && !busy && (
         <Pressable onPress={onRecheck} className="self-start mt-1.5" hitSlop={8}>
           <Text className="text-[12px] font-semibold" style={{ color: PRIMARY }}>I&apos;ve paid — check again</Text>

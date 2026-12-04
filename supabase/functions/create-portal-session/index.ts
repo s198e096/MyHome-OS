@@ -1,6 +1,6 @@
 // Creates a Stripe Billing Portal session so the signed-in user can update
 // their payment method, view invoices, or cancel their subscription.
-// Deploy: `supabase functions deploy create-portal-session`.
+// Deploy: `supabase functions deploy create-portal-session --no-verify-jwt`.
 // Requires the STRIPE_SECRET_KEY secret to be set on the project.
 //
 // "Enforce JWT Verification" must be turned OFF for this function - see
@@ -8,6 +8,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Stripe from "npm:stripe@17";
+import { fillMissingBillingDetails } from "../_shared/billing-details.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -48,7 +49,7 @@ Deno.serve(async (req) => {
     );
     const { data: profile } = await adminClient
       .from("profiles")
-      .select("stripe_customer_id")
+      .select("stripe_customer_id, name, phone")
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -60,6 +61,9 @@ Deno.serve(async (req) => {
     }
 
     const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!);
+    // So the portal's "add a payment method" form comes up with the name and
+    // phone already filled in (see _shared/billing-details.ts).
+    await fillMissingBillingDetails(stripe, profile.stripe_customer_id, profile);
     // Stripe requires return_url to be a real http(s) URL — it rejects the
     // app's own custom scheme (what `origin` actually is here, e.g.
     // myhomeos:///) outright. Send the browser to our own landing page

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScrollView, View, Text, Pressable, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check } from "lucide-react-native";
@@ -31,6 +31,13 @@ export default function PlanScreen({ currentPlan, onBack, onSelectPlan, onManage
   const [info, setInfo] = useState("");
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const insets = useSafeAreaInsets();
+  const scrollRef = useRef(null);
+
+  // The result of cancelling (or an error) is shown at the top, so bring the
+  // top into view - the buttons that trigger it are further down the list.
+  useEffect(() => {
+    if (info || error) scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, [info, error]);
 
   function handleSelect(planId) {
     setError("");
@@ -87,11 +94,23 @@ export default function PlanScreen({ currentPlan, onBack, onSelectPlan, onManage
   }
 
   return (
-    <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={scrollRef} className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
       <BackButton onPress={onBack} className="mb-3" />
 
       <Text className="text-[17px] font-semibold text-stone-900 mb-1">Choose your plan</Text>
       <Text className="text-[12.5px] text-stone-500 mb-4">Switch or cancel anytime.</Text>
+
+      {!!info && (
+        <View className="flex-row items-start gap-2 rounded-xl px-3 py-2.5 mb-4" style={{ backgroundColor: "#EAF3DE", borderWidth: 1, borderColor: "#CFE3B8" }}>
+          <Check size={15} color={STATUS_COLOR.green} style={{ marginTop: 1 }} />
+          <Text className="flex-1 text-[12.5px]" style={{ color: "#2F5A0E" }}>{info}</Text>
+        </View>
+      )}
+      {!!error && (
+        <View className="rounded-xl px-3 py-2.5 mb-4" style={{ backgroundColor: "#FBEAEA", borderWidth: 1, borderColor: "#F1CACA" }}>
+          <Text className="text-[12.5px]" style={{ color: STATUS_COLOR.red }}>{error}</Text>
+        </View>
+      )}
 
       <View className="flex-col gap-3">
         {PLANS.map((plan) => {
@@ -118,7 +137,7 @@ export default function PlanScreen({ currentPlan, onBack, onSelectPlan, onManage
 
               <View className="flex-row items-baseline gap-1 mb-2">
                 <Text className="text-[22px] font-bold" style={{ color: PRIMARY }}>{plan.price}</Text>
-                {plan.period && <Text className="text-[12px] text-stone-500">{plan.period}</Text>}
+                {!!plan.period && <Text className="text-[12px] text-stone-500">{plan.period}</Text>}
               </View>
 
               <View className="flex-col gap-1 mb-3">
@@ -148,17 +167,6 @@ export default function PlanScreen({ currentPlan, onBack, onSelectPlan, onManage
           );
         })}
       </View>
-
-      {error && (
-        <Text className="text-[12px] text-center mt-3" style={{ color: STATUS_COLOR.red }}>
-          {error}
-        </Text>
-      )}
-      {info && (
-        <Text className="text-[12px] text-center mt-3" style={{ color: STATUS_COLOR.green }}>
-          {info}
-        </Text>
-      )}
 
       {currentPlan !== "free" && (
         <Pressable onPress={handleManageBilling} disabled={loadingPlanId !== null} className="w-full mt-4 items-center">
