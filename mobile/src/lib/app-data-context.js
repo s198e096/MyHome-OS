@@ -222,8 +222,9 @@ export function AppDataProvider({ children }) {
   // logs a linked expense first (so it's in the expense log with its own
   // parts/labor/time-or-vendor breakdown), then completes the task as
   // usual. `vendor` means different things depending on `diy` (where the
-  // parts were bought vs. who was hired), but it's the same column either
-  // way since `diy` already disambiguates it.
+  // parts were bought vs. who was hired), and `timeSpentHours` is the owner's
+  // own time for a DIY job but how long the work took for a hired one - it's
+  // the same column either way since `diy` already disambiguates it.
   async function completeTaskWithCost(id, cost, completedDate) {
     const t = tasks.find((x) => x.id === id);
     const date = completedDate || TODAY.toISOString().slice(0, 10);
@@ -240,7 +241,7 @@ export function AppDataProvider({ children }) {
         partsCost,
         laborCost,
         diy: cost.diy,
-        timeSpentHours: cost.diy && cost.timeSpentHours ? Number(cost.timeSpentHours) : null,
+        timeSpentHours: cost.timeSpentHours ? Number(cost.timeSpentHours) : null,
         vendor: cost.vendor ? cost.vendor.trim() : null,
       });
       setExpenses((es) => [...es, created]);

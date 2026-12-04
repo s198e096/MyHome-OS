@@ -173,11 +173,13 @@ export function expensesBySystemForYear(expenses, year) {
     .sort((a, b) => b.value - a.value);
 }
 
-// Same breakdown, but DIY hours logged on completed tasks instead of $.
+// Same breakdown, but DIY hours logged on completed tasks instead of $. (A
+// hired job's logged hours are how long the vendor took, not the owner's time,
+// so they're left out.)
 export function timeSpentBySystemForYear(expenses, year) {
   const totals = {};
   for (const e of expenses) {
-    if (!e.timeSpentHours || !inYear(e, year)) continue;
+    if (!e.diy || !e.timeSpentHours || !inYear(e, year)) continue;
     const key = e.systemId || "general";
     totals[key] = (totals[key] || 0) + e.timeSpentHours;
   }
