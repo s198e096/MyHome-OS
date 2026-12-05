@@ -8,6 +8,8 @@ import { checkSignupAvailability } from "../lib/db.js";
 import CurrencyInput from "../components/CurrencyInput.js";
 import PhoneField from "../components/PhoneField.js";
 import BackButton from "../components/BackButton.js";
+import { formSnapshot, formChanged } from "../lib/form-changes.js";
+import { useLeaveGuard } from "../lib/use-leave-guard.js";
 
 const MIN_YEAR_BUILT = CURRENT_YEAR - 150;
 
@@ -39,6 +41,12 @@ export default function EditProfileScreen({ profile, onBack, onSave }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const insets = useSafeAreaInsets();
+  // Back asks "Continue without saving?" once anything has been changed.
+  const currentSnapshot = formSnapshot({
+    firstName, lastName, phone, countryIso2, propertyName, address, propertyValue, bedrooms, bathrooms, yearBuilt, purchasePrice,
+  });
+  const [openedSnapshot] = useState(currentSnapshot);
+  const { guard: guardLeave, dialog: leaveDialog } = useLeaveGuard(formChanged(openedSnapshot, currentSnapshot));
   // RentCast's own estimate is the source of truth while it has one — only
   // once RentCast couldn't find a value (or a user already overrode one
   // before this lock existed) does it become a plain user-entered number.
@@ -121,7 +129,7 @@ export default function EditProfileScreen({ profile, onBack, onSave }) {
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
-      <BackButton onPress={onBack} className="mb-3" />
+      <BackButton onPress={guardLeave(onBack)} disabled={saving} className="mb-3" />
 
       <Text className="text-[17px] font-semibold text-stone-900 mb-4">Edit profile</Text>
 
@@ -240,11 +248,13 @@ export default function EditProfileScreen({ profile, onBack, onSave }) {
       <Pressable
         onPress={handleSubmit}
         disabled={saving}
-        className="w-full py-2.5 rounded-lg items-center"
-        style={{ backgroundColor: PRIMARY, opacity: saving ? 0.6 : 1 }}
+        className="w-full py-2.5 rounded-lg items-center active:opacity-60"
+        style={{ backgroundColor: PRIMARY, opacity: saving ? 0.6 : undefined }}
       >
         <Text className="text-[13.5px] font-semibold text-white">{saving ? "Saving..." : "Save changes"}</Text>
       </Pressable>
+
+      {leaveDialog}
     </ScrollView>
     </KeyboardAvoidingView>
   );

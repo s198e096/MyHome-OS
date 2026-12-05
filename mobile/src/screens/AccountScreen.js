@@ -42,14 +42,19 @@ export default function AccountScreen({
     <ScrollView ref={scrollRef} className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
       <View className="flex-row items-center justify-between mb-4">
         <Text className="text-[17px] font-semibold text-stone-900">Account</Text>
-        <Pressable onPress={onEdit} className="flex-row items-center gap-1">
-          <Pencil size={14} color={PRIMARY} />
+        <Pressable
+          onPress={onEdit}
+          accessibilityRole="button"
+          className="flex-row items-center gap-1.5 px-3 py-1.5 rounded-full bg-white active:opacity-60"
+          style={{ borderWidth: 1, borderColor: "#E0E8D3" }}
+        >
+          <Pencil size={13} color={PRIMARY} />
           <Text className="text-[13px] font-semibold" style={{ color: PRIMARY }}>Edit</Text>
         </Pressable>
       </View>
 
       <View className="items-center mb-5">
-        <Pressable onPress={() => setAvatarPickerOpen(true)} accessibilityLabel="Change avatar" className="mb-2">
+        <Pressable onPress={() => setAvatarPickerOpen(true)} accessibilityLabel="Change avatar" className="mb-2 active:opacity-60">
           <Avatar profile={profile} size={64} />
         </Pressable>
         <Text className="text-[15px] font-semibold text-stone-900">{profile.name}</Text>
@@ -71,7 +76,7 @@ export default function AccountScreen({
               {AVATAR_TYPES.map(({ key }) => {
                 const selected = key === avatarType;
                 return (
-                  <Pressable key={key} onPress={() => selectAvatarType(key)} className="items-center gap-1.5">
+                  <Pressable key={key} onPress={() => selectAvatarType(key)} className="items-center gap-1.5 active:opacity-60">
                     <View
                       className="rounded-full items-center justify-center"
                       style={{ width: 56, height: 56, borderWidth: selected ? 3 : 0, borderColor: PRIMARY }}
@@ -112,7 +117,7 @@ export default function AccountScreen({
             value={money(profile.propertyValue)}
           />
         )}
-        <Pressable onPress={onManagePlan} className="flex-row items-center justify-between py-2.5">
+        <Pressable onPress={onManagePlan} className="flex-row items-center justify-between py-2.5 active:opacity-60">
           <Text className="text-[13.5px] text-stone-800">Plan</Text>
           <View className="flex-row items-center gap-1">
             <Text className="text-[13.5px] font-semibold" style={{ color: PRIMARY }}>{planName}</Text>
@@ -123,7 +128,7 @@ export default function AccountScreen({
 
       <Text className="text-[12px] font-semibold text-stone-500 mb-1">Notifications</Text>
       <View className="rounded-xl bg-white px-3 mb-4" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
-        <Pressable onPress={() => setReminderPickerOpen(true)} className="flex-row items-center justify-between py-2.5">
+        <Pressable onPress={() => setReminderPickerOpen(true)} className="flex-row items-center justify-between py-2.5 active:opacity-60">
           <View className="flex-1 min-w-0 pr-2">
             <Text className="text-[13.5px] text-stone-800">Task reminders</Text>
             <Text className="text-[11.5px] text-stone-400">A week before a task is due, and again on the day</Text>
@@ -170,13 +175,13 @@ export default function AccountScreen({
         />
       )}
 
-      <Pressable onPress={onSignOut} className="w-full py-2.5 rounded-lg items-center mb-2" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
+      <Pressable onPress={onSignOut} className="w-full py-2.5 rounded-lg items-center mb-2 active:opacity-60" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
         <Text className="text-[13.5px] font-semibold" style={{ color: STATUS_COLOR.red }}>Sign out</Text>
       </Pressable>
 
       {/* Deliberately quiet: leads to a screen that explains what is lost and
           asks for a typed confirmation, so there's no accidental path to it. */}
-      <Pressable onPress={onDeleteAccount} hitSlop={6} className="w-full py-2.5 items-center mb-6">
+      <Pressable onPress={onDeleteAccount} hitSlop={6} className="w-full py-2.5 items-center mb-6 active:opacity-60">
         <Text className="text-[12.5px]" style={{ color: "#9C978C" }}>Delete account</Text>
       </Pressable>
     </ScrollView>

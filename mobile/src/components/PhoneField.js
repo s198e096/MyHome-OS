@@ -28,7 +28,7 @@ export default function PhoneField({
         <Pressable
           onPress={() => setPickerOpen(true)}
           accessibilityLabel="Country code"
-          className="flex-row items-center gap-1 px-3 rounded-lg"
+          className="flex-row items-center gap-1 px-3 rounded-lg active:opacity-60"
           style={fieldStyle}
         >
           <Text className="text-[13.5px]">

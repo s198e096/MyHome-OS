@@ -36,10 +36,10 @@ export default function TutorialTip({ step, total, text, onNext, onSkip, classNa
           ))}
         </View>
         <View className="flex-row items-center gap-3">
-          <Pressable onPress={onSkip} hitSlop={8}>
+          <Pressable className="active:opacity-60" onPress={onSkip} hitSlop={8}>
             <Text className="text-[11.5px] font-semibold" style={{ color: "rgba(255,255,255,0.7)" }}>Skip Tutorial</Text>
           </Pressable>
-          <Pressable onPress={onNext} className="rounded-full px-3 py-1.5" style={{ backgroundColor: "white" }}>
+          <Pressable onPress={onNext} className="rounded-full px-3 py-1.5 active:opacity-60" style={{ backgroundColor: "white" }}>
             <Text className="text-[11.5px] font-semibold" style={{ color: PRIMARY }}>{isLast ? "Done" : "Next"}</Text>
           </Pressable>
         </View>

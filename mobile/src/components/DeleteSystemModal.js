@@ -42,8 +42,8 @@ function CheckRow({ checked, onPress, disabled, title, detail }) {
       disabled={disabled}
       accessibilityRole="checkbox"
       accessibilityState={{ checked, disabled }}
-      className="flex-row items-start gap-3 rounded-lg px-3 py-2.5 mb-2"
-      style={{ borderWidth: 1, borderColor: checked ? "#F0C9C9" : "#E0E8D3", backgroundColor: checked ? "#FDF4F4" : "white", opacity: disabled ? 0.5 : 1 }}
+      className="flex-row items-start gap-3 rounded-lg px-3 py-2.5 mb-2 active:opacity-60"
+      style={{ borderWidth: 1, borderColor: checked ? "#F0C9C9" : "#E0E8D3", backgroundColor: checked ? "#FDF4F4" : "white", opacity: disabled ? 0.5 : undefined }}
     >
       <View
         className="items-center justify-center rounded"
@@ -153,8 +153,8 @@ export default function DeleteSystemModal({ visible, name, documents, tasks = []
             <Pressable
               onPress={choose}
               disabled={busy}
-              className="w-full rounded-lg px-3 py-2.5 mb-1"
-              style={{ backgroundColor: STATUS_COLOR.red, opacity: busy ? 0.5 : 1 }}
+              className="w-full rounded-lg px-3 py-2.5 mb-1 active:opacity-60"
+              style={{ backgroundColor: STATUS_COLOR.red, opacity: busy ? 0.5 : undefined }}
             >
               <Text className="text-[13.5px] font-semibold text-white text-center">
                 {deleteButtonLabel({ deleteTasks: hasTasks && deleteTasks, deleteDocuments: hasDocs && deleteDocuments })}
@@ -163,7 +163,7 @@ export default function DeleteSystemModal({ visible, name, documents, tasks = []
 
             {!!error && <Text className="text-[12px] mt-1 mb-1 text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
 
-            <Pressable onPress={close} disabled={busy} className="w-full py-2 items-center flex-row justify-center gap-2 mt-1">
+            <Pressable onPress={close} disabled={busy} className="w-full py-2 items-center flex-row justify-center gap-2 mt-1 active:opacity-60">
               {busy && <ActivityIndicator size="small" color="#78716c" />}
               <Text className="text-[13px] text-stone-500">{busy ? "Deleting..." : "Cancel"}</Text>
             </Pressable>

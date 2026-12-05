@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight } from "lucide-react-native";
 import { PRIMARY, CATEGORY_META, systemShortName, systemIcon } from "../lib/constants.js";
 import BackButton from "../components/BackButton.js";
+import { useLeaveGuard } from "../lib/use-leave-guard.js";
 
 const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
 
@@ -15,6 +16,9 @@ export default function ReportProblemScreen({ systems, onBack, onSubmit }) {
   const [selected, setSelected] = useState(null);
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // Leaving with a described problem that hasn't been sent asks first. (Going
+  // back from the description to the system list keeps what was typed.)
+  const { guard: guardLeave, dialog: leaveDialog } = useLeaveGuard(description.trim() !== "");
 
   async function handleSubmit() {
     if (!description.trim() || submitting) return;
@@ -29,7 +33,7 @@ export default function ReportProblemScreen({ systems, onBack, onSubmit }) {
   if (!selected) {
     return (
       <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
-        <BackButton onPress={onBack} className="mb-3" />
+        <BackButton onPress={guardLeave(onBack)} className="mb-3" />
         <Text className="text-[17px] font-semibold text-stone-900 mb-1">Report a problem</Text>
         <Text className="text-[12.5px] text-stone-500 mb-4">Which system is it?</Text>
 
@@ -42,7 +46,7 @@ export default function ReportProblemScreen({ systems, onBack, onSubmit }) {
               <Pressable
                 key={s.id}
                 onPress={() => setSelected(s)}
-                className="flex-row items-center justify-between py-3"
+                className="flex-row items-center justify-between py-3 active:opacity-60"
                 style={{ borderBottomWidth: i < systems.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
               >
                 <View className="flex-row items-center gap-3 flex-1 min-w-0">
@@ -59,6 +63,7 @@ export default function ReportProblemScreen({ systems, onBack, onSubmit }) {
             );
           })}
         </View>
+        {leaveDialog}
       </ScrollView>
     );
   }
@@ -99,8 +104,8 @@ export default function ReportProblemScreen({ systems, onBack, onSubmit }) {
         <Pressable
           onPress={handleSubmit}
           disabled={!description.trim() || submitting}
-          className="w-full py-3 rounded-lg items-center"
-          style={{ backgroundColor: PRIMARY, opacity: !description.trim() || submitting ? 0.5 : 1 }}
+          className="w-full py-3 rounded-lg items-center active:opacity-60"
+          style={{ backgroundColor: PRIMARY, opacity: !description.trim() || submitting ? 0.5 : undefined }}
         >
           <Text className="text-white text-[13.5px] font-semibold">{submitting ? "Submitting..." : "Submit and chat with AI"}</Text>
         </Pressable>

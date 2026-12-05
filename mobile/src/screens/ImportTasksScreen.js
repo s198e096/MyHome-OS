@@ -44,7 +44,7 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
               <Pressable
                 key={s.id}
                 onPress={() => setSys(s)}
-                className="flex-row items-center gap-3 py-2.5"
+                className="flex-row items-center gap-3 py-2.5 active:opacity-60"
                 style={{ borderBottomWidth: i < systems.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
               >
                 <View className="rounded-lg p-2 bg-[#F5F8F0]">
@@ -94,7 +94,7 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
                 <Pressable
                   key={def.title}
                   onPress={() => toggle(def.title)}
-                  className="flex-row items-center justify-between py-2.5"
+                  className="flex-row items-center justify-between py-2.5 active:opacity-60"
                   style={{ borderBottomWidth: i < suggestions.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
                 >
                   <View className="flex-row items-center gap-2.5 flex-1 min-w-0">
@@ -117,8 +117,8 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
           <Pressable
             onPress={handleImport}
             disabled={selected.size === 0 || !startDate || importing}
-            className="w-full py-2.5 rounded-lg items-center mb-6"
-            style={{ backgroundColor: PRIMARY, opacity: selected.size === 0 || !startDate || importing ? 0.5 : 1 }}
+            className="w-full py-2.5 rounded-lg items-center mb-6 active:opacity-60"
+            style={{ backgroundColor: PRIMARY, opacity: selected.size === 0 || !startDate || importing ? 0.5 : undefined }}
           >
             <Text className="text-[13.5px] font-semibold text-white">
               {importing ? "Importing..." : `Import ${selected.size} task${selected.size === 1 ? "" : "s"}`}

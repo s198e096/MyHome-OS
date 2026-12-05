@@ -11,6 +11,8 @@ import { DateField } from "../components/ItemFields.js";
 import BackButton from "../components/BackButton.js";
 import PhotoPicker from "../components/PhotoPicker.js";
 import CurrencyInput from "../components/CurrencyInput.js";
+import { formSnapshot, formChanged } from "../lib/form-changes.js";
+import { useLeaveGuard } from "../lib/use-leave-guard.js";
 
 const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
 
@@ -19,7 +21,7 @@ function ChoicePressable({ label, active, onPress, disabled }) {
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      className="flex-1 py-2.5 rounded-lg items-center"
+      className="flex-1 py-2.5 rounded-lg items-center active:opacity-60"
       style={{ backgroundColor: active ? PRIMARY : "white", borderWidth: 1, borderColor: active ? PRIMARY : "#E0E8D3" }}
     >
       <Text className="text-[13px] font-semibold" style={{ color: active ? "white" : "#5F5B50" }}>{label}</Text>
@@ -47,6 +49,13 @@ export default function CompleteTaskScreen({ task, sys, onBack, onComplete }) {
   const [receiptPhotoUrl, setReceiptPhotoUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  // Back asks "Continue without saving?" once anything has been filled in.
+  const currentSnapshot = formSnapshot({
+    completedDate, hasCost, diy, partsCost, laborCost, timeSpent, timeUnit, vendor, receiptPhotoUrl,
+  });
+  const [openedSnapshot] = useState(currentSnapshot);
+  const { guard: guardLeave, dialog: leaveDialog } = useLeaveGuard(formChanged(openedSnapshot, currentSnapshot));
 
   // Any change to the form clears a message left over from the last attempt.
   function chooseHasCost(value) {
@@ -113,7 +122,7 @@ export default function CompleteTaskScreen({ task, sys, onBack, onComplete }) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <BackButton onPress={onBack} className="mb-3" />
+        <BackButton onPress={guardLeave(onBack)} disabled={saving} className="mb-3" />
 
         <Text className="text-[17px] font-semibold text-stone-900 mb-1">Complete task</Text>
         <Text className="text-[12.5px] text-stone-500 mb-4" numberOfLines={1}>
@@ -143,8 +152,8 @@ export default function CompleteTaskScreen({ task, sys, onBack, onComplete }) {
             <Pressable
               onPress={() => finish(noCostTimeHours ? { diy: true, timeSpentHours: noCostTimeHours, partsCost: null, laborCost: null, vendor: null } : null)}
               disabled={saving}
-              className="w-full py-2.5 rounded-lg items-center mb-6"
-              style={{ backgroundColor: PRIMARY, opacity: saving ? 0.6 : 1 }}
+              className="w-full py-2.5 rounded-lg items-center mb-6 active:opacity-60"
+              style={{ backgroundColor: PRIMARY, opacity: saving ? 0.6 : undefined }}
             >
               <Text className="text-[13.5px] font-semibold text-white">
                 {saving ? "Saving..." : noCostTimeHours ? "Complete task" : "Complete without details"}
@@ -224,8 +233,8 @@ export default function CompleteTaskScreen({ task, sys, onBack, onComplete }) {
                     finish({ partsCost, laborCost: diy ? "" : laborCost, diy, timeSpentHours: toHours(timeSpent, timeUnit), vendor, receiptPhotoUrl });
                   }}
                   disabled={saving}
-                  className="w-full py-2.5 rounded-lg items-center mb-6"
-                  style={{ backgroundColor: PRIMARY, opacity: saving ? 0.6 : 1 }}
+                  className="w-full py-2.5 rounded-lg items-center mb-6 active:opacity-60"
+                  style={{ backgroundColor: PRIMARY, opacity: saving ? 0.6 : undefined }}
                 >
                   <Text className="text-[13.5px] font-semibold text-white">
                     {saving ? "Saving..." : costCheck && costCheck.level !== "blocked" ? "Complete anyway" : "Complete task"}
@@ -235,6 +244,8 @@ export default function CompleteTaskScreen({ task, sys, onBack, onComplete }) {
             )}
           </>
         )}
+
+        {leaveDialog}
       </ScrollView>
     </KeyboardAvoidingView>
   );

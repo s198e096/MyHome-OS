@@ -152,11 +152,12 @@ export default function PlanScreen({ currentPlan, onBack, onSelectPlan, onManage
               <Pressable
                 onPress={() => handleSelect(plan.id)}
                 disabled={isCurrent || loadingPlanId !== null}
-                className="w-full py-2 rounded-lg items-center"
+                accessibilityRole="button"
+                className={`w-full py-2 rounded-lg items-center ${isCurrent ? "" : "active:opacity-60"}`}
                 style={
                   isCurrent
                     ? { backgroundColor: "#EFEDE6" }
-                    : { backgroundColor: PRIMARY, opacity: loadingPlanId && !isLoading ? 0.6 : 1 }
+                    : { backgroundColor: PRIMARY, opacity: loadingPlanId && !isLoading ? 0.6 : undefined }
                 }
               >
                 <Text className="text-[13px] font-semibold" style={{ color: isCurrent ? "#9C978C" : "white" }}>
@@ -169,8 +170,14 @@ export default function PlanScreen({ currentPlan, onBack, onSelectPlan, onManage
       </View>
 
       {currentPlan !== "free" && (
-        <Pressable onPress={handleManageBilling} disabled={loadingPlanId !== null} className="w-full mt-4 items-center">
-          <Text className="text-[12.5px]" style={{ color: PRIMARY }}>
+        <Pressable
+          onPress={handleManageBilling}
+          disabled={loadingPlanId !== null}
+          accessibilityRole="button"
+          className="w-full mt-4 py-2.5 rounded-lg items-center bg-white active:opacity-60"
+          style={{ borderWidth: 1, borderColor: PRIMARY, opacity: loadingPlanId !== null && loadingPlanId !== "manage" ? 0.6 : undefined }}
+        >
+          <Text className="text-[13px] font-semibold" style={{ color: PRIMARY }}>
             {loadingPlanId === "manage" ? "Redirecting..." : "Manage billing"}
           </Text>
         </Pressable>

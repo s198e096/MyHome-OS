@@ -10,6 +10,8 @@ import { checkExpense } from "../lib/expense-check.js";
 import { checkLifeYears } from "../lib/life-check.js";
 import { newSystemProblem } from "../lib/system-info.js";
 import { toHours, fromHours } from "../lib/task-completion.js";
+import { formSnapshot, formChanged, newSystemTypeValues } from "../lib/form-changes.js";
+import { useLeaveGuard } from "../lib/use-leave-guard.js";
 
 const KIND_NOUNS = { task: "task", expense: "expense", system: "system", doc: "document", furniture: "furniture item" };
 const TODAY_KEY = TODAY.toISOString().slice(0, 10);
@@ -146,6 +148,24 @@ function ItemForm({
       ? checkLifeYears({ value: sysLifeYears, typicalYears: defaultExpectedLifeYears(sysCategory, sysBrand) })
       : null;
   const flagged = amountCheck || lifeCheck;
+
+  // Back asks "Continue without saving?" once anything has been changed from
+  // how the form opened. (A new system's type, picked on the page before this
+  // form, and the usual life filled in from it don't count as changes.)
+  const formValues = {
+    title, dueDate, expenseDate, expenseTime, expenseTimeUnit, recurrence, amount, category, systemId, docType,
+    photoUrl, labelPhotoUrls, expenseReceiptUrl,
+    sysBrand, sysModel, sysSerial, sysCategory, sysLocation, sysPurchaseDate, sysPurchasePrice, sysLifeYears,
+    sysReplacementCost, sysWarranty, sysFilterSize, sysWarrantyRegistered, sysManualUrl,
+    receiptPhotoUrls, warrantyPhotoUrls, warrantyList,
+  };
+  const currentSnapshot = formSnapshot(
+    kind === "system" && !isEdit
+      ? { ...formValues, ...newSystemTypeValues({ lifeYears: sysLifeYears, usualLifeYears: defaultExpectedLifeYears(sysCategory, sysBrand) }) }
+      : formValues
+  );
+  const [openedSnapshot] = useState(currentSnapshot);
+  const { guard: guardLeave, dialog: leaveDialog } = useLeaveGuard(formChanged(openedSnapshot, currentSnapshot));
 
   const titles = {
     task: isEdit ? "Edit task" : "Add task",
@@ -320,7 +340,7 @@ function ItemForm({
     const options = Object.entries(CATEGORY_META).filter(([key]) => key !== "hvac");
     return (
       <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
-        <BackButton onPress={onBack} className="mb-3" />
+        <BackButton onPress={guardLeave(onBack)} className="mb-3" />
         <Text className="text-[17px] font-semibold text-stone-900 mb-1">What type of system is this?</Text>
         <Text className="text-[12.5px] text-stone-500 mb-4">We&apos;ll tailor the next page to what you&apos;re adding.</Text>
         <View className="flex-row flex-wrap gap-2 mb-6">
@@ -338,7 +358,7 @@ function ItemForm({
                   if (fallback != null) setSysLifeYears(String(fallback));
                   setCategoryChosen(true);
                 }}
-                className="items-center justify-center rounded-xl py-3 px-2"
+                className="items-center justify-center rounded-xl py-3 px-2 active:opacity-60"
                 style={{ flexBasis: "31%", flexGrow: 1, backgroundColor: "white", borderWidth: 1, borderColor: "#E0E8D3" }}
               >
                 <Icon size={20} color="#5F5B50" />
@@ -349,6 +369,7 @@ function ItemForm({
             );
           })}
         </View>
+        {leaveDialog}
       </ScrollView>
     );
   }
@@ -365,7 +386,7 @@ function ItemForm({
           shows the type page again, so nothing typed or uploaded here is still
           there for the next system. ("Change type" below keeps what's entered.) */}
       <BackButton
-        onPress={() => (kind === "system" && !isEdit ? onDiscardDraft() : onBack())}
+        onPress={guardLeave(() => (kind === "system" && !isEdit ? onDiscardDraft() : onBack()))}
         className="mb-3"
       />
 
@@ -419,7 +440,7 @@ function ItemForm({
 
       <Pressable
         onPress={handleSubmit}
-        className="w-full py-2.5 rounded-lg items-center"
+        className="w-full py-2.5 rounded-lg items-center active:opacity-60"
         style={{ backgroundColor: PRIMARY }}
       >
         <Text className="text-[13.5px] font-semibold text-white">
@@ -430,7 +451,7 @@ function ItemForm({
       {isEdit && (
         <Pressable
           onPress={handleDelete}
-          className="w-full py-2.5 rounded-lg mt-2 items-center"
+          className="w-full py-2.5 rounded-lg mt-2 items-center active:opacity-60"
           style={{
             borderWidth: 1,
             borderColor: "#F0C9C9",
@@ -457,6 +478,8 @@ function ItemForm({
           }}
         />
       )}
+
+      {leaveDialog}
 
       <View style={{ height: 24 }} />
     </ScrollView>

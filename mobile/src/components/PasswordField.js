@@ -20,7 +20,7 @@ export default function PasswordField({ value, onChangeText, placeholder, textCo
         textContentType={textContentType}
         className="flex-1 px-3 py-2.5 text-[13.5px]"
       />
-      <Pressable onPress={() => setVisible((v) => !v)} hitSlop={8} style={{ paddingHorizontal: 10 }}>
+      <Pressable className="active:opacity-60" onPress={() => setVisible((v) => !v)} hitSlop={8} style={{ paddingHorizontal: 10 }}>
         {visible ? <EyeOff size={17} color="#78716c" /> : <Eye size={17} color="#78716c" />}
       </Pressable>
     </View>

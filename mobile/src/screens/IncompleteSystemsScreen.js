@@ -34,7 +34,7 @@ export default function IncompleteSystemsScreen({ systems, onSelect, onBack }) {
               <Pressable
                 key={sys.id}
                 onPress={() => onSelect(sys)}
-                className="flex-row items-center justify-between py-3"
+                className="flex-row items-center justify-between py-3 active:opacity-60"
                 style={{ borderBottomWidth: i < incomplete.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
               >
                 <View className="flex-row items-center gap-3 flex-1">

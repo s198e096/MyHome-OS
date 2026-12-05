@@ -13,7 +13,7 @@ export default function SkipButton({ onPress, disabled, label = "Skip", classNam
       disabled={disabled}
       hitSlop={8}
       className={`flex-row items-center gap-1 px-3 py-1.5 rounded-full bg-white active:opacity-60 ${className}`}
-      style={{ borderWidth: 1, borderColor: "#E0E8D3", opacity: disabled ? 0.6 : 1 }}
+      style={{ borderWidth: 1, borderColor: "#E0E8D3", opacity: disabled ? 0.6 : undefined }}
     >
       <Text className="text-[13px] text-stone-500">{label}</Text>
       <ChevronRight size={16} color="#78716c" />

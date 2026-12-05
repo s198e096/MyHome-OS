@@ -46,7 +46,7 @@ export default function ExpenseLogScreen({ expenses, systemById, filterSystemId,
       {hasFilter && (
         <Pressable
           onPress={onClearFilter}
-          className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5 mb-3"
+          className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5 mb-3 active:opacity-60"
           style={{ backgroundColor: "white", borderWidth: 1, borderColor: "#E0E8D3" }}
         >
           <Text className="text-[12.5px] font-semibold text-stone-700">{filterLabel}</Text>

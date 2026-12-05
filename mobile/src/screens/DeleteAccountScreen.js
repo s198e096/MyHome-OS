@@ -131,8 +131,8 @@ export default function DeleteAccountScreen({ email, plan, counts, onBack, onDel
         <Pressable
           onPress={handleDelete}
           disabled={!confirmed || deleting}
-          className="w-full py-3 rounded-lg items-center justify-center flex-row gap-2 mb-2"
-          style={{ backgroundColor: STATUS_COLOR.red, opacity: confirmed && !deleting ? 1 : 0.4 }}
+          className="w-full py-3 rounded-lg items-center justify-center flex-row gap-2 mb-2 active:opacity-60"
+          style={{ backgroundColor: STATUS_COLOR.red, opacity: confirmed && !deleting ? undefined : 0.4 }}
         >
           {deleting && <ActivityIndicator size="small" color="white" />}
           <Text className="text-[13.5px] font-semibold text-white">{deleting ? "Deleting..." : "Permanently delete my account"}</Text>
@@ -141,8 +141,8 @@ export default function DeleteAccountScreen({ email, plan, counts, onBack, onDel
         <Pressable
           onPress={onBack}
           disabled={deleting}
-          className="w-full py-3 rounded-lg items-center mb-6"
-          style={{ borderWidth: 1, borderColor: "#E0E8D3", backgroundColor: "white", opacity: deleting ? 0.4 : 1 }}
+          className="w-full py-3 rounded-lg items-center mb-6 active:opacity-60"
+          style={{ borderWidth: 1, borderColor: "#E0E8D3", backgroundColor: "white", opacity: deleting ? 0.4 : undefined }}
         >
           <Text className="text-[13.5px] font-semibold" style={{ color: PRIMARY }}>Keep my account</Text>
         </Pressable>

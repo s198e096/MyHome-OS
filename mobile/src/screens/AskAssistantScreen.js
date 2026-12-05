@@ -78,13 +78,13 @@ function ConversationDrawer({ visible, conversations, activeId, onSelect, onNew,
         <View className="bg-[#F5F8F0]" style={{ width: "80%", maxWidth: 320, paddingTop: insets.top + 16 }}>
           <View className="flex-row items-center justify-between px-4 mb-3">
             <Text className="text-[15px] font-semibold text-stone-900">Conversations</Text>
-            <Pressable onPress={onClose} hitSlop={8}>
+            <Pressable className="active:opacity-60" onPress={onClose} hitSlop={8}>
               <X size={18} color="#78716c" />
             </Pressable>
           </View>
           <Pressable
             onPress={onNew}
-            className="flex-row items-center gap-2 mx-4 mb-3 px-3 py-2.5 rounded-lg"
+            className="flex-row items-center gap-2 mx-4 mb-3 px-3 py-2.5 rounded-lg active:opacity-60"
             style={{ backgroundColor: PRIMARY }}
           >
             <SquarePen size={15} color="white" />
@@ -98,7 +98,7 @@ function ConversationDrawer({ visible, conversations, activeId, onSelect, onNew,
                 <Pressable
                   key={c.id}
                   onPress={() => onSelect(c.id)}
-                  className="flex-row items-center justify-between gap-2 px-3 py-2.5 rounded-lg mb-1"
+                  className="flex-row items-center justify-between gap-2 px-3 py-2.5 rounded-lg mb-1 active:opacity-60"
                   style={{ backgroundColor: selected ? "#E7EEDB" : "transparent" }}
                 >
                   <Text
@@ -108,7 +108,7 @@ function ConversationDrawer({ visible, conversations, activeId, onSelect, onNew,
                   >
                     {c.title}
                   </Text>
-                  <Pressable onPress={() => onDelete(c.id)} hitSlop={8}>
+                  <Pressable className="active:opacity-60" onPress={() => onDelete(c.id)} hitSlop={8}>
                     <Trash2 size={14} color="#B8B4A8" />
                   </Pressable>
                 </Pressable>
@@ -233,11 +233,11 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
             {/* Pointless on a chat that's already new/empty — only shown once
                 there's an actual conversation to start fresh from. */}
             {messages.length > 0 && (
-              <Pressable onPress={handleNewConversation} hitSlop={8}>
+              <Pressable className="active:opacity-60" onPress={handleNewConversation} hitSlop={8}>
                 <SquarePen size={18} color="#78716c" />
               </Pressable>
             )}
-            <Pressable onPress={() => setDrawerOpen(true)} hitSlop={8}>
+            <Pressable className="active:opacity-60" onPress={() => setDrawerOpen(true)} hitSlop={8}>
               <Menu size={18} color="#78716c" />
             </Pressable>
           </View>
@@ -273,7 +273,7 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
                 <Pressable
                   key={q}
                   onPress={() => send(q)}
-                  className="rounded-xl px-3.5 py-2.5 mb-2"
+                  className="rounded-xl px-3.5 py-2.5 mb-2 active:opacity-60"
                   style={{ backgroundColor: ACCENT_YELLOW }}
                 >
                   <Text className="text-[13px] font-medium" style={{ color: PRIMARY }}>{q}</Text>
@@ -309,7 +309,7 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
               <Text className="text-[12.5px] mb-3" style={{ color: PRIMARY, lineHeight: 18 }}>
                 You can ask again {resetsInText(limitResetsAt)}, or upgrade for unlimited questions.
               </Text>
-              <Pressable onPress={onUpgrade} className="self-start rounded-full px-4 py-2" style={{ backgroundColor: PRIMARY }}>
+              <Pressable onPress={onUpgrade} className="self-start rounded-full px-4 py-2 active:opacity-60" style={{ backgroundColor: PRIMARY }}>
                 <Text className="text-[12.5px] font-semibold text-white">See plans</Text>
               </Pressable>
             </View>
@@ -348,8 +348,8 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
           <Pressable
             onPress={() => send(input)}
             disabled={sending || chatLocked || !input.trim()}
-            className="rounded-full items-center justify-center"
-            style={{ width: 40, height: 40, backgroundColor: PRIMARY, opacity: sending || chatLocked || !input.trim() ? 0.5 : 1 }}
+            className="rounded-full items-center justify-center active:opacity-60"
+            style={{ width: 40, height: 40, backgroundColor: PRIMARY, opacity: sending || chatLocked || !input.trim() ? 0.5 : undefined }}
           >
             <Send size={17} color="white" />
           </Pressable>

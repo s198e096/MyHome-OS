@@ -1,5 +1,5 @@
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
-import { Home, ShieldCheck, Check } from "lucide-react-native";
+import { Home, ShieldCheck, Check, RefreshCw } from "lucide-react-native";
 import { PRIMARY, STATUS_COLOR } from "../lib/constants.js";
 import { priceLabel, REPORT_ACCESS_DAYS } from "../lib/reports/catalog.js";
 
@@ -42,8 +42,8 @@ function ReportCard({ report, onBuy, onGenerate, onRecheck }) {
       <Pressable
         onPress={purchase ? onGenerate : onBuy}
         disabled={busy}
-        className="w-full py-2.5 rounded-lg items-center justify-center flex-row gap-2 mt-3"
-        style={{ backgroundColor: PRIMARY, opacity: busy ? 0.7 : 1 }}
+        className="w-full py-2.5 rounded-lg items-center justify-center flex-row gap-2 mt-3 active:opacity-60"
+        style={{ backgroundColor: PRIMARY, opacity: busy ? 0.7 : undefined }}
       >
         {busy && <ActivityIndicator size="small" color="white" />}
         <Text className="text-[13.5px] font-semibold text-white">
@@ -59,7 +59,15 @@ function ReportCard({ report, onBuy, onGenerate, onRecheck }) {
       {!!error && <Text className="text-[12px] mt-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
       {!!notice && !busy && <Text className="text-[12px] mt-2 text-stone-500">{notice}</Text>}
       {paymentPending && !busy && (
-        <Pressable onPress={onRecheck} className="self-start mt-1.5" hitSlop={8}>
+        // A real button (bordered, with an icon) rather than a line of text,
+        // so it reads as something to tap.
+        <Pressable
+          onPress={onRecheck}
+          accessibilityRole="button"
+          className="flex-row items-center self-start gap-1.5 mt-2 px-3 py-1.5 rounded-full bg-white active:opacity-60"
+          style={{ borderWidth: 1, borderColor: PRIMARY }}
+        >
+          <RefreshCw size={12} color={PRIMARY} />
           <Text className="text-[12px] font-semibold" style={{ color: PRIMARY }}>I&apos;ve paid — check again</Text>
         </Pressable>
       )}

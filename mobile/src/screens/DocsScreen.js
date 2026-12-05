@@ -21,7 +21,7 @@ export default function DocsScreen({ documents, systems, onSelectSystem, onSelec
       <View className="flex-row items-center justify-between mb-3">
         <Text className="text-[17px] font-semibold text-stone-900">Documents</Text>
         <Spotlight active={!!tutorial}>
-          <Pressable onPress={onAdd} className="rounded-full p-1.5" style={{ backgroundColor: PRIMARY }}>
+          <Pressable onPress={onAdd} className="rounded-full p-1.5 active:opacity-60" style={{ backgroundColor: PRIMARY }}>
             <Plus size={16} color="white" />
           </Pressable>
         </Spotlight>
@@ -45,7 +45,7 @@ export default function DocsScreen({ documents, systems, onSelectSystem, onSelec
             <Pressable
               key={sys.id}
               onPress={() => onSelectSystem(sys)}
-              className="flex-row items-center justify-between py-2.5"
+              className="flex-row items-center justify-between py-2.5 active:opacity-60"
               style={{ borderBottomWidth: i < groups.length - 1 || generalCount > 0 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
             >
               <View className="flex-row items-center gap-3 flex-1 min-w-0">
@@ -62,7 +62,7 @@ export default function DocsScreen({ documents, systems, onSelectSystem, onSelec
           );
         })}
         {generalCount > 0 && (
-          <Pressable onPress={onSelectGeneral} className="flex-row items-center justify-between py-2.5">
+          <Pressable onPress={onSelectGeneral} className="flex-row items-center justify-between py-2.5 active:opacity-60">
             <View className="flex-row items-center gap-3 flex-1 min-w-0">
               <View className="rounded-lg p-2 bg-[#F5F8F0]">
                 <FileText size={17} color="#5F5B50" />

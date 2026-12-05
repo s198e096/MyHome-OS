@@ -161,7 +161,7 @@ export default function IntroScreen({ onDone }) {
             </View>
             <Text className="text-[15px] font-bold" style={{ color: PRIMARY }}>MyHouse OS</Text>
           </View>
-          <Pressable onPress={onDone} hitSlop={8}>
+          <Pressable className="active:opacity-60" onPress={onDone} hitSlop={8}>
             <Text className="text-[13px] font-semibold" style={{ color: "#3B5169" }}>Skip</Text>
           </Pressable>
         </View>
@@ -202,7 +202,7 @@ export default function IntroScreen({ onDone }) {
         <View className="px-5">
           <Pressable
             onPress={() => (index < SLIDES.length - 1 ? goTo(index + 1) : onDone())}
-            className="w-full py-3.5 rounded-2xl items-center"
+            className="w-full py-3.5 rounded-2xl items-center active:opacity-60"
             style={{ backgroundColor: PRIMARY }}
           >
             <Text className="text-white text-[14.5px] font-semibold">

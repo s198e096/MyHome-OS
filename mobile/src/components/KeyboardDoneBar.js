@@ -45,7 +45,7 @@ export default function KeyboardDoneBar() {
           borderTopColor: "#E0E8D3",
         }}
       >
-        <Pressable onPress={() => Keyboard.dismiss()} hitSlop={8} style={{ padding: 6 }}>
+        <Pressable className="active:opacity-60" onPress={() => Keyboard.dismiss()} hitSlop={8} style={{ padding: 6 }}>
           <ChevronDown size={22} color={PRIMARY} />
         </Pressable>
       </View>

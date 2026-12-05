@@ -88,14 +88,14 @@ export default function SelectModal({
                   onSubmitEditing={confirmCustom}
                 />
                 <View className="flex-row gap-2">
-                  <Pressable onPress={() => setCustomDraft(null)} className="flex-1 py-2.5 rounded-lg items-center" style={fieldStyle}>
+                  <Pressable onPress={() => setCustomDraft(null)} className="flex-1 py-2.5 rounded-lg items-center active:opacity-60" style={fieldStyle}>
                     <Text className="text-[13px] font-semibold text-stone-600">Back</Text>
                   </Pressable>
                   <Pressable
                     onPress={confirmCustom}
                     disabled={!customDraft.trim()}
-                    className="flex-1 py-2.5 rounded-lg items-center"
-                    style={{ backgroundColor: PRIMARY, opacity: customDraft.trim() ? 1 : 0.5 }}
+                    className="flex-1 py-2.5 rounded-lg items-center active:opacity-60"
+                    style={{ backgroundColor: PRIMARY, opacity: customDraft.trim() ? undefined : 0.5 }}
                   >
                     <Text className="text-[13px] font-semibold text-white">Use this</Text>
                   </Pressable>
@@ -114,7 +114,7 @@ export default function SelectModal({
                       <Pressable
                         key={opt.value}
                         onPress={() => handleSelect(opt.value)}
-                        className="flex-row items-center justify-between py-2.5 px-3 rounded-lg mb-1"
+                        className="flex-row items-center justify-between py-2.5 px-3 rounded-lg mb-1 active:opacity-60"
                         style={{ backgroundColor: selected ? "#F0F5E8" : "transparent" }}
                       >
                         <Text className="text-[13.5px]" style={{ color: selected ? PRIMARY : "#44403c", fontWeight: selected ? "600" : "400" }}>
@@ -126,7 +126,7 @@ export default function SelectModal({
                   })}
                 </ScrollView>
                 {allowCustom && (
-                  <Pressable onPress={() => setCustomDraft("")} className="flex-row items-center gap-1.5 py-2.5 px-3 mt-1">
+                  <Pressable onPress={() => setCustomDraft("")} className="flex-row items-center gap-1.5 py-2.5 px-3 mt-1 active:opacity-60">
                     <Plus size={14} color={PRIMARY} />
                     <Text className="text-[13.5px] font-semibold" style={{ color: PRIMARY }}>{customLabel}</Text>
                   </Pressable>

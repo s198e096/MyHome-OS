@@ -52,7 +52,7 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
             {fmtPropertyName(profile.propertyName) || "Home"}
           </Text>
         </View>
-        <Pressable onPress={onOpenAccount}>
+        <Pressable className="active:opacity-60" onPress={onOpenAccount}>
           <Avatar profile={profile} size={32} />
         </Pressable>
       </View>
@@ -74,7 +74,7 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
 
       <View className="items-center mb-4" style={{ paddingHorizontal: 16, width: "100%" }}>
         <Spotlight active={!!tutorial}>
-          <Pressable onPress={() => setActionsOpen(true)} className="flex-row items-center justify-center gap-2 bg-white rounded-2xl px-5 py-3">
+          <Pressable onPress={() => setActionsOpen(true)} className="flex-row items-center justify-center gap-2 bg-white rounded-2xl px-5 py-3 active:opacity-60">
             <Text className="text-[15.5px] font-semibold" style={{ color: PRIMARY }}>What would you like to do?</Text>
             <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: "#F472B6" }} />
           </Pressable>
@@ -105,7 +105,7 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
               </Text>
               <Pressable
                 onPress={() => setRequestServiceOpen(false)}
-                className="w-full py-2.5 rounded-lg items-center"
+                className="w-full py-2.5 rounded-lg items-center active:opacity-60"
                 style={{ backgroundColor: PRIMARY }}
               >
                 <Text className="text-[13px] font-semibold text-white">Got it</Text>
@@ -135,7 +135,7 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
             <Pressable
               key={s.label}
               onPress={() => onNavigate(s.tab)}
-              className="flex-1 items-center py-3"
+              className="flex-1 items-center py-3 active:opacity-60"
               style={{ borderRightWidth: i < 2 ? 1 : 0, borderRightColor: "#F0F0EA" }}
             >
               <Text className="text-[18px] font-bold" style={{ color: PRIMARY }}>{s.value}</Text>
@@ -180,13 +180,13 @@ function UpcomingTasksList({ tasks, systemById, onComplete, onPressTask }) {
           return (
             <View key={t.id} className="rounded-xl bg-white flex-row overflow-hidden" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
               <View style={{ width: 4, backgroundColor: barColor }} />
-              <Pressable onPress={() => onPressTask(t)} className="flex-1 px-3 py-2.5">
+              <Pressable onPress={() => onPressTask(t)} className="flex-1 px-3 py-2.5 active:opacity-60">
                 <View className="flex-row items-center gap-2.5">
                   <Pressable
                     onPress={() => onComplete(t)}
                     hitSlop={8}
                     accessibilityLabel="Mark complete"
-                    className="rounded-full items-center justify-center"
+                    className="rounded-full items-center justify-center active:opacity-60"
                     style={{ width: 26, height: 26, backgroundColor: "#EAF1E3" }}
                   >
                     <CheckCircle2 size={17} color={STATUS_COLOR.green} />
@@ -238,12 +238,12 @@ function OverdueTasksList({ tasks, systemById, onComplete, onPressTask }) {
           return (
             <View key={t.id} className="rounded-xl bg-white flex-row overflow-hidden" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
               <View style={{ width: 4, backgroundColor: STATUS_COLOR.red }} />
-              <Pressable onPress={() => onPressTask(t)} className="flex-1 flex-row items-center gap-2.5 px-3 py-2.5">
+              <Pressable onPress={() => onPressTask(t)} className="flex-1 flex-row items-center gap-2.5 px-3 py-2.5 active:opacity-60">
                 <Pressable
                   onPress={() => onComplete(t)}
                   hitSlop={8}
                   accessibilityLabel="Mark complete"
-                  className="rounded-full items-center justify-center"
+                  className="rounded-full items-center justify-center active:opacity-60"
                   style={{ width: 26, height: 26, backgroundColor: "#EAF1E3" }}
                 >
                   <CheckCircle2 size={17} color={STATUS_COLOR.green} />

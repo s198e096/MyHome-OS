@@ -71,8 +71,8 @@ export default function ResetPassword() {
           <Pressable
             onPress={handleSubmit}
             disabled={loading}
-            className="w-full py-3 rounded-lg items-center"
-            style={{ backgroundColor: PRIMARY, opacity: loading ? 0.6 : 1 }}
+            className="w-full py-3 rounded-lg items-center active:opacity-60"
+            style={{ backgroundColor: PRIMARY, opacity: loading ? 0.6 : undefined }}
           >
             <Text className="text-white text-[13.5px] font-semibold">{loading ? "Saving..." : "Save new password"}</Text>
           </Pressable>

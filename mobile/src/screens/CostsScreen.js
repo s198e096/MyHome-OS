@@ -125,7 +125,7 @@ function PieChart({ rows, labelFor, formatValue, emptyText, onSlicePress }) {
             <Row
               key={i}
               onPress={s.key != null ? () => handlePress(s.key) : undefined}
-              className="flex-row items-center gap-1.5 mb-1.5 px-1.5 py-0.5 -mx-1.5 rounded-md"
+              className={`flex-row items-center gap-1.5 mb-1.5 px-1.5 py-0.5 -mx-1.5 rounded-md ${s.key != null ? "active:opacity-60" : ""}`}
               style={{ backgroundColor: selected ? `${s.color}26` : "transparent" }}
             >
               <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: s.color }} />
@@ -137,6 +137,9 @@ function PieChart({ rows, labelFor, formatValue, emptyText, onSlicePress }) {
                 {s.label}
               </Text>
               <Text className="text-[11.5px] font-semibold text-stone-800">{formatValue(s.value)}</Text>
+              {/* A row that opens that system's expenses shows a chevron; "Other"
+                  (several systems folded together) has nowhere to go, so it has none. */}
+              {s.key != null && <ChevronRight size={12} color="#B8B4A8" />}
             </Row>
           );
         })}
@@ -232,7 +235,7 @@ export default function CostsScreen({
     <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
       <View className="flex-row items-center justify-between mb-3">
         <Text className="text-[17px] font-semibold text-stone-900">Costs</Text>
-        <Pressable onPress={onAdd} className="rounded-full p-1.5" style={{ backgroundColor: PRIMARY }}>
+        <Pressable onPress={onAdd} className="rounded-full p-1.5 active:opacity-60" style={{ backgroundColor: PRIMARY }}>
           <Plus size={16} color="white" />
         </Pressable>
       </View>
@@ -243,15 +246,18 @@ export default function CostsScreen({
           <View className="flex-row gap-2 mb-2">
             <Pressable
               onPress={() => onViewLog({ year: CURRENT_YEAR })}
-              className="flex-1 rounded-xl bg-white p-3"
+              className="flex-1 rounded-xl bg-white p-3 active:opacity-60"
               style={{ borderWidth: 1, borderColor: "#E0E8D3" }}
             >
-              <Text className="text-[11px] text-stone-400">Spent this year</Text>
+              <View className="flex-row items-center gap-1">
+                <Text className="text-[11px] text-stone-400">Spent this year</Text>
+                <ChevronRight size={11} color="#B8B4A8" />
+              </View>
               <Text className="text-[18px] font-semibold text-stone-900">{money(spentThisYear)}</Text>
             </Pressable>
             <Pressable
               onPress={() => setNext12moExplainOpen(true)}
-              className="flex-1 rounded-xl bg-white p-3"
+              className="flex-1 rounded-xl bg-white p-3 active:opacity-60"
               style={{ borderWidth: 1, borderColor: "#E0E8D3" }}
             >
               <View className="flex-row items-center gap-1">
@@ -263,7 +269,7 @@ export default function CostsScreen({
           </View>
           <Pressable
             onPress={() => setReserveExplainOpen(true)}
-            className="rounded-xl bg-white p-3 mb-4"
+            className="rounded-xl bg-white p-3 mb-4 active:opacity-60"
             style={{ borderWidth: 1, borderColor: "#E0E8D3" }}
           >
             <View className="flex-row items-center gap-1">
@@ -290,7 +296,7 @@ export default function CostsScreen({
         <>
           <Pressable
             onPress={() => setYearDropdownOpen(true)}
-            className="flex-row items-center justify-between px-3 py-2 rounded-lg mb-3 self-start"
+            className="flex-row items-center justify-between px-3 py-2 rounded-lg mb-3 self-start active:opacity-60"
             style={{ borderWidth: 1, borderColor: "#E0E8D3", backgroundColor: "white", minWidth: 100 }}
           >
             <Text className="text-[13.5px] font-semibold text-stone-800 mr-2">{isAllYears ? "All years" : effectiveYear}</Text>
@@ -336,7 +342,7 @@ export default function CostsScreen({
 
       <Pressable
         onPress={() => onViewLog(effectiveYear != null && !isAllYears ? { year: effectiveYear } : null)}
-        className="rounded-xl bg-white p-3 mb-6 flex-row items-center justify-between"
+        className="rounded-xl bg-white p-3 mb-6 flex-row items-center justify-between active:opacity-60"
         style={{ borderWidth: 1, borderColor: "#E0E8D3" }}
       >
         <View>
@@ -361,7 +367,7 @@ export default function CostsScreen({
           >
             <View className="flex-row items-center justify-between mb-2">
               <Text className="text-[15px] font-semibold text-stone-900">Next 12 months</Text>
-              <Pressable onPress={() => setNext12moExplainOpen(false)} hitSlop={8}>
+              <Pressable className="active:opacity-60" onPress={() => setNext12moExplainOpen(false)} hitSlop={8}>
                 <X size={18} color="#78716c" />
               </Pressable>
             </View>
@@ -377,7 +383,7 @@ export default function CostsScreen({
             )}
             <Pressable
               onPress={() => setNext12moExplainOpen(false)}
-              className="w-full py-2.5 rounded-lg items-center mt-1"
+              className="w-full py-2.5 rounded-lg items-center mt-1 active:opacity-60"
               style={{ backgroundColor: PRIMARY }}
             >
               <Text className="text-[13px] font-semibold text-white">Got it</Text>
@@ -398,7 +404,7 @@ export default function CostsScreen({
           >
             <View className="flex-row items-center justify-between mb-2">
               <Text className="text-[15px] font-semibold text-stone-900">Monthly reserve</Text>
-              <Pressable onPress={() => setReserveExplainOpen(false)} hitSlop={8}>
+              <Pressable className="active:opacity-60" onPress={() => setReserveExplainOpen(false)} hitSlop={8}>
                 <X size={18} color="#78716c" />
               </Pressable>
             </View>
@@ -423,7 +429,7 @@ export default function CostsScreen({
             )}
             <Pressable
               onPress={() => setReserveExplainOpen(false)}
-              className="w-full py-2.5 rounded-lg items-center"
+              className="w-full py-2.5 rounded-lg items-center active:opacity-60"
               style={{ backgroundColor: PRIMARY }}
             >
               <Text className="text-[13px] font-semibold text-white">Got it</Text>

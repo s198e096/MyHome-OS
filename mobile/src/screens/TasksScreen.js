@@ -39,7 +39,7 @@ function groupBySystem(tasks, systemById) {
 
 function RowButton({ icon: Icon, label, color, onPress }) {
   return (
-    <Pressable onPress={onPress} className="flex-row items-center gap-1 rounded-lg px-2.5 py-1.5" style={{ backgroundColor: "#F5F8F0" }}>
+    <Pressable onPress={onPress} className="flex-row items-center gap-1 rounded-lg px-2.5 py-1.5 active:opacity-60" style={{ backgroundColor: "#F5F8F0" }}>
       <Icon size={12} color={color || "#5F5B50"} />
       <Text className="text-[11.5px] font-semibold" style={{ color: color || "#5F5B50" }}>{label}</Text>
     </Pressable>
@@ -78,7 +78,7 @@ export default function TasksScreen({ tasks, completed, systemById, onRemoveComp
       <View className="flex-row items-center justify-between mb-3">
         <Text className="text-[17px] font-semibold text-stone-900">Tasks</Text>
         <Spotlight active={!!tutorial}>
-          <Pressable onPress={() => setAddMenuOpen(true)} className="rounded-full p-1.5" style={{ backgroundColor: PRIMARY }}>
+          <Pressable onPress={() => setAddMenuOpen(true)} className="rounded-full p-1.5 active:opacity-60" style={{ backgroundColor: PRIMARY }}>
             <Plus size={16} color="white" />
           </Pressable>
         </Spotlight>
@@ -109,7 +109,9 @@ export default function TasksScreen({ tasks, completed, systemById, onRemoveComp
           <Pressable
             key={t.key}
             onPress={() => setTab(t.key)}
-            className="flex-1 items-center py-2 rounded-lg"
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === t.key }}
+            className="flex-1 items-center py-2 rounded-lg active:opacity-60"
             style={{ backgroundColor: tab === t.key ? PRIMARY : "transparent" }}
           >
             <Text className="text-[13px] font-semibold" style={{ color: tab === t.key ? "white" : "#78716c" }}>{t.label}</Text>

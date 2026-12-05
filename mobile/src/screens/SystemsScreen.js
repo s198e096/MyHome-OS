@@ -11,7 +11,7 @@ export default function SystemsScreen({ systems, tasks, onSelect, onAdd, atLimit
     <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
       <View className="flex-row items-center justify-between mb-3">
         <Text className="text-[17px] font-semibold text-stone-900">Systems</Text>
-        <Pressable onPress={onAdd} className="rounded-full p-1.5" style={{ backgroundColor: PRIMARY }}>
+        <Pressable onPress={onAdd} className="rounded-full p-1.5 active:opacity-60" style={{ backgroundColor: PRIMARY }}>
           <Plus size={16} color="white" />
         </Pressable>
       </View>
@@ -33,7 +33,7 @@ export default function SystemsScreen({ systems, tasks, onSelect, onAdd, atLimit
             <Pressable
               key={s.id}
               onPress={() => onSelect(s)}
-              className="flex-row items-center justify-between py-3"
+              className="flex-row items-center justify-between py-3 active:opacity-60"
               style={{ borderBottomWidth: i < systems.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
             >
               <View className="flex-row items-center gap-3 flex-1 min-w-0">

@@ -18,7 +18,7 @@ function FailTaskAction({ title, taskExists, onCreate }) {
     return <Text className="text-[11px] mt-1.5" style={{ color: STATUS_COLOR.green }}>Task added: {title}</Text>;
   }
   return (
-    <Pressable onPress={onCreate}>
+    <Pressable className="active:opacity-60" onPress={onCreate}>
       <Text className="text-[11px] font-semibold mt-1.5" style={{ color: PRIMARY }}>+ Add task: {title}</Text>
     </Pressable>
   );
@@ -67,7 +67,7 @@ export default function EnergyAuditScreen({ systems, energyChecks, tasks, onBack
           const failTitle = FAIL_TASK_TITLES[c.key];
           return (
             <View key={c.id} className="py-2.5" style={{ borderBottomWidth: i < energyChecks.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}>
-              <Pressable onPress={() => onUpdateCheck(c.id, STATUS_CYCLE[c.status])} className="flex-row items-center justify-between gap-2">
+              <Pressable onPress={() => onUpdateCheck(c.id, STATUS_CYCLE[c.status])} className="flex-row items-center justify-between gap-2 active:opacity-60">
                 <Text className="text-[13.5px] text-stone-800">{c.label}</Text>
                 <StatusIcon status={c.status} />
               </Pressable>

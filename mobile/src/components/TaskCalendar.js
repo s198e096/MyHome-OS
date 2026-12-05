@@ -70,16 +70,16 @@ export default function TaskCalendar({ tasks, systemById, onEditTask }) {
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Go to today"
-            className="rounded-full px-2.5 py-1 mr-2"
+            className="rounded-full px-2.5 py-1 mr-2 active:opacity-60"
             style={{ backgroundColor: "#EAF1E3" }}
           >
             <Text className="text-[12px] font-semibold" style={{ color: PRIMARY }}>Today</Text>
           </Pressable>
         )}
-        <Pressable onPress={() => changeMonth(-1)} hitSlop={8} className="p-1">
+        <Pressable onPress={() => changeMonth(-1)} hitSlop={8} className="p-1 active:opacity-60">
           <ChevronLeft size={18} color="#78716c" />
         </Pressable>
-        <Pressable onPress={() => changeMonth(1)} hitSlop={8} className="p-1 ml-1">
+        <Pressable onPress={() => changeMonth(1)} hitSlop={8} className="p-1 ml-1 active:opacity-60">
           <ChevronRight size={18} color="#78716c" />
         </Pressable>
       </View>
@@ -110,7 +110,7 @@ export default function TaskCalendar({ tasks, systemById, onEditTask }) {
               disabled={!inMonth}
               onPress={() => setSelectedDate(dateKey)}
               style={{ width: `${100 / 7}%`, aspectRatio: 1 }}
-              className="items-center justify-center"
+              className="items-center justify-center active:opacity-60"
             >
               {inMonth && (
                 <View
@@ -173,7 +173,7 @@ export default function TaskCalendar({ tasks, systemById, onEditTask }) {
             <Pressable
               key={`${t.id}-${selectedDate}`}
               onPress={() => onEditTask(t)}
-              className="flex-row items-center justify-between py-2.5"
+              className="flex-row items-center justify-between py-2.5 active:opacity-60"
               style={{ borderBottomWidth: 1, borderBottomColor: "#E7EEDB" }}
             >
               <View className="flex-1 min-w-0">

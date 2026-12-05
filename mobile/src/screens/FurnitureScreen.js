@@ -13,7 +13,7 @@ export default function FurnitureScreen({ furniture, onEdit, onAdd }) {
     <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
       <View className="flex-row items-center justify-between mb-3">
         <Text className="text-[17px] font-semibold text-stone-900">Furniture</Text>
-        <Pressable onPress={onAdd} className="rounded-full p-1.5" style={{ backgroundColor: PRIMARY }}>
+        <Pressable onPress={onAdd} className="rounded-full p-1.5 active:opacity-60" style={{ backgroundColor: PRIMARY }}>
           <Plus size={16} color="white" />
         </Pressable>
       </View>
@@ -39,7 +39,7 @@ export default function FurnitureScreen({ furniture, onEdit, onAdd }) {
                 <Pressable
                   key={f.id}
                   onPress={() => onEdit(f)}
-                  className="flex-row items-center gap-3 py-2.5"
+                  className="flex-row items-center gap-3 py-2.5 active:opacity-60"
                   style={{ borderBottomWidth: i < items.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
                 >
                   {f.photoUrl ? (

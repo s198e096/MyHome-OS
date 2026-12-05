@@ -92,7 +92,7 @@ export default function SystemDocsScreen({ title, documents, initialDocId, onBac
               <Pressable
                 key={type}
                 onPress={() => setCategory(type)}
-                className="flex-row items-center justify-between py-2.5"
+                className="flex-row items-center justify-between py-2.5 active:opacity-60"
                 style={{ borderBottomWidth: i < groups.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
               >
                 <View className="flex-row items-center gap-3 flex-1 min-w-0">
@@ -151,7 +151,7 @@ export default function SystemDocsScreen({ title, documents, initialDocId, onBac
               <View className="flex-row items-center">
                 <Pressable
                   onPress={() => handlePress(d)}
-                  className="flex-row items-center justify-between gap-3 py-2.5 flex-1 min-w-0"
+                  className="flex-row items-center justify-between gap-3 py-2.5 flex-1 min-w-0 active:opacity-60"
                 >
                   <View className="flex-row items-center gap-3 flex-1 min-w-0">
                     {d.photoUrl && !linksOut ? (
@@ -168,7 +168,7 @@ export default function SystemDocsScreen({ title, documents, initialDocId, onBac
                     onPress={() => askDelete(d.id)}
                     hitSlop={8}
                     accessibilityLabel={`Delete ${d.label}`}
-                    className="pl-3 py-2.5"
+                    className="pl-3 py-2.5 active:opacity-60"
                   >
                     <Trash2 size={16} color="#9C978C" />
                   </Pressable>
@@ -184,16 +184,16 @@ export default function SystemDocsScreen({ title, documents, initialDocId, onBac
                     <Pressable
                       onPress={() => setConfirmingId(null)}
                       disabled={deleting}
-                      className="rounded-full px-3 py-1.5"
-                      style={{ borderWidth: 1, borderColor: "#D8D5CB", opacity: deleting ? 0.5 : 1 }}
+                      className="rounded-full px-3 py-1.5 active:opacity-60"
+                      style={{ borderWidth: 1, borderColor: "#D8D5CB", opacity: deleting ? 0.5 : undefined }}
                     >
                       <Text className="text-[12px] font-semibold text-stone-700">Cancel</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => confirmDelete(d)}
                       disabled={deleting}
-                      className="rounded-full px-3 py-1.5"
-                      style={{ backgroundColor: STATUS_COLOR.red, opacity: deleting ? 0.6 : 1 }}
+                      className="rounded-full px-3 py-1.5 active:opacity-60"
+                      style={{ backgroundColor: STATUS_COLOR.red, opacity: deleting ? 0.6 : undefined }}
                     >
                       <Text className="text-[12px] font-semibold text-white">{deleting ? "Deleting..." : "Delete"}</Text>
                     </Pressable>
@@ -219,7 +219,7 @@ export default function SystemDocsScreen({ title, documents, initialDocId, onBac
             getItemLayout={(_, index) => ({ length: screenWidth, offset: screenWidth * index, index })}
             onMomentumScrollEnd={(e) => setViewerIndex(Math.round(e.nativeEvent.contentOffset.x / screenWidth))}
             renderItem={({ item }) => (
-              <Pressable
+              <Pressable className="active:opacity-60"
                 onPress={() => setViewerOpen(false)}
                 style={{ width: screenWidth, alignItems: "center", justifyContent: "center" }}
               >
@@ -227,7 +227,7 @@ export default function SystemDocsScreen({ title, documents, initialDocId, onBac
               </Pressable>
             )}
           />
-          <Pressable onPress={() => setViewerOpen(false)} hitSlop={10} style={{ position: "absolute", top: insets.top + 16, right: 20 }}>
+          <Pressable className="active:opacity-60" onPress={() => setViewerOpen(false)} hitSlop={10} style={{ position: "absolute", top: insets.top + 16, right: 20 }}>
             <X size={24} color="white" />
           </Pressable>
           <Pressable
@@ -237,7 +237,7 @@ export default function SystemDocsScreen({ title, documents, initialDocId, onBac
               if (d) onEdit(d);
             }}
             hitSlop={10}
-            className="flex-row items-center gap-1"
+            className="flex-row items-center gap-1 active:opacity-60"
             style={{ position: "absolute", top: insets.top + 16, left: 20 }}
           >
             <Pencil size={16} color="white" />

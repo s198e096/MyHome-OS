@@ -29,7 +29,7 @@ export default function UpgradeSystemScreen({ systems, onBack, onPickNew, onPick
               <Pressable
                 key={s.id}
                 onPress={() => onPickReplacement(s)}
-                className="flex-row items-center justify-between py-2.5"
+                className="flex-row items-center justify-between py-2.5 active:opacity-60"
                 style={{ borderBottomWidth: i < activeSystems.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
               >
                 <View className="flex-row items-center gap-3 flex-1 min-w-0">
@@ -58,12 +58,12 @@ export default function UpgradeSystemScreen({ systems, onBack, onPickNew, onPick
       <Text className="text-[17px] font-semibold text-stone-900 mb-1">Upgrade a system</Text>
       <Text className="text-[12.5px] text-stone-500 mb-4">Is this replacing a system you already track here?</Text>
 
-      <Pressable onPress={() => setChoosingReplacement(true)} className="rounded-xl bg-white p-4 mb-3" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
+      <Pressable onPress={() => setChoosingReplacement(true)} className="rounded-xl bg-white p-4 mb-3 active:opacity-60" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
         <Text className="text-[14px] font-semibold text-stone-900 mb-1">Yes, replacing one I track</Text>
         <Text className="text-[12px] text-stone-500">Pick which one — it&apos;ll be archived once the new one is saved.</Text>
       </Pressable>
 
-      <Pressable onPress={onPickNew} className="rounded-xl bg-white p-4 mb-3" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
+      <Pressable onPress={onPickNew} className="rounded-xl bg-white p-4 mb-3 active:opacity-60" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
         <Text className="text-[14px] font-semibold text-stone-900 mb-1">No, it&apos;s a new system</Text>
         <Text className="text-[12px] text-stone-500">Nothing to retire — adds it like any other system.</Text>
       </Pressable>

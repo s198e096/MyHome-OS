@@ -26,7 +26,7 @@ export default function TimeSpentField({ label = "Time spent (optional)", hint, 
         />
         <Pressable
           onPress={() => setPickerOpen(true)}
-          className="flex-row items-center justify-between px-3 py-2 rounded-lg"
+          className="flex-row items-center justify-between px-3 py-2 rounded-lg active:opacity-60"
           style={[fieldStyle, { width: 120 }]}
         >
           <Text className="text-[13.5px] text-stone-800">{TIME_UNITS.find((u) => u.value === unit)?.label}</Text>

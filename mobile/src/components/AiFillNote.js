@@ -38,7 +38,7 @@ export default function AiFillNote({ limitHit, onUpgrade }) {
         You&apos;ve used all {FREE_AI_FILL_LIMIT} free AI auto-fills. Fill in the details yourself, or upgrade for unlimited auto-fill.
       </Text>
       {onUpgrade && (
-        <Pressable onPress={onUpgrade} className="self-start rounded-full px-3.5 py-1.5 mt-2" style={{ backgroundColor: PRIMARY }}>
+        <Pressable onPress={onUpgrade} className="self-start rounded-full px-3.5 py-1.5 mt-2 active:opacity-60" style={{ backgroundColor: PRIMARY }}>
           <Text className="text-[12px] font-semibold text-white">See plans</Text>
         </Pressable>
       )}

@@ -112,7 +112,7 @@ export function DateField({ label, value, onChange, optional, maxDate }) {
     return (
       <View className="mb-2">
         {label && <Text className="text-[11px] text-stone-500 mb-1">{label}</Text>}
-        <Pressable onPress={() => onChange(dateKey(new Date()))} className="w-full px-3 py-2 rounded-lg" style={fieldStyle}>
+        <Pressable onPress={() => onChange(dateKey(new Date()))} className="w-full px-3 py-2 rounded-lg active:opacity-60" style={fieldStyle}>
           <Text className="text-[13.5px]" style={{ color: "#9C978C" }}>Not set — tap to add a date</Text>
         </Pressable>
       </View>
@@ -125,14 +125,14 @@ export function DateField({ label, value, onChange, optional, maxDate }) {
         <View className="flex-row items-center justify-between mb-1">
           <Text className="text-[11px] text-stone-500">{label}</Text>
           {optional && (
-            <Pressable onPress={handleClear} hitSlop={8}>
+            <Pressable className="active:opacity-60" onPress={handleClear} hitSlop={8}>
               <Text className="text-[11px] font-semibold" style={{ color: STATUS_COLOR.red }}>Clear</Text>
             </Pressable>
           )}
         </View>
       )}
       {Platform.OS === "android" && (
-        <Pressable onPress={() => setAndroidOpen(true)} className="w-full px-3 py-2 rounded-lg" style={fieldStyle}>
+        <Pressable onPress={() => setAndroidOpen(true)} className="w-full px-3 py-2 rounded-lg active:opacity-60" style={fieldStyle}>
           <Text className="text-[13.5px] text-stone-800">
             {value ? dateObj.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Select date"}
           </Text>
@@ -431,7 +431,7 @@ export default function ItemFields({
           <Text className="text-[11px] text-stone-500 mb-1">Repeat</Text>
           <Pressable
             onPress={() => setRecurrenceDropdownOpen(true)}
-            className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg"
+            className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
             style={fieldStyle}
           >
             <Text className="text-[13.5px] text-stone-800">
@@ -461,7 +461,7 @@ export default function ItemFields({
           <Text className="text-[11px] text-stone-500 mb-1">Category</Text>
           <Pressable
             onPress={() => setExpenseCategoryDropdownOpen(true)}
-            className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg"
+            className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
             style={fieldStyle}
           >
             <Text className="text-[13.5px] text-stone-800">{category}</Text>
@@ -510,7 +510,7 @@ export default function ItemFields({
         <>
           <Pressable
             onPress={() => setDocTypeDropdownOpen(true)}
-            className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg"
+            className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
             style={fieldStyle}
           >
             <Text className="text-[13.5px] text-stone-800">{docType}</Text>
@@ -538,7 +538,7 @@ export default function ItemFields({
           <Text className="text-[11px] text-stone-500 mb-1">System</Text>
           <Pressable
             onPress={() => setSystemDropdownOpen(true)}
-            className="w-full mb-3 flex-row items-center justify-between px-3 py-2.5 rounded-lg"
+            className="w-full mb-3 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
             style={fieldStyle}
           >
             <Text className="text-[13.5px] text-stone-800">
@@ -579,8 +579,8 @@ export default function ItemFields({
                 <Pressable
                   onPress={handleScan}
                   disabled={scanning || fillBlocked}
-                  className="w-full mb-3 flex-row items-center justify-center gap-1.5 py-2 rounded-lg"
-                  style={{ backgroundColor: ACCENT_YELLOW, opacity: scanning || fillBlocked ? 0.6 : 1 }}
+                  className="w-full mb-3 flex-row items-center justify-center gap-1.5 py-2 rounded-lg active:opacity-60"
+                  style={{ backgroundColor: ACCENT_YELLOW, opacity: scanning || fillBlocked ? 0.6 : undefined }}
                 >
                   <Sparkles size={15} color={PRIMARY} />
                   <Text className="text-[12.5px] font-semibold" style={{ color: PRIMARY }}>
@@ -613,7 +613,7 @@ export default function ItemFields({
               <Text className="text-[11px] text-stone-500 mb-1">System</Text>
               <Pressable
                 onPress={() => setCategoryDropdownOpen(true)}
-                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg"
+                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
                 style={fieldStyle}
               >
                 <Text className="text-[13.5px] text-stone-800">{CATEGORY_META[sysCategory]?.label || "Select type"}</Text>
@@ -639,7 +639,7 @@ export default function ItemFields({
               <Text className="text-[11px] text-stone-500 mb-1">System</Text>
               <Pressable
                 onPress={onChangeSystemType}
-                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg"
+                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
                 style={fieldStyle}
               >
                 <Text className="text-[13.5px] text-stone-800">{CATEGORY_META[sysCategory]?.label || "Select type"}</Text>
@@ -686,7 +686,7 @@ export default function ItemFields({
                     <Pressable
                       key={f.key}
                       onPress={() => setSysFilterSize(f.key)}
-                      className="rounded-full px-3 py-1.5"
+                      className="rounded-full px-3 py-1.5 active:opacity-60"
                       style={{
                         backgroundColor: selected ? PRIMARY : "white",
                         borderWidth: selected ? 0 : 1,
@@ -700,7 +700,7 @@ export default function ItemFields({
                   );
                 })}
               </View>
-              {sysFilterSize && (
+              {!!sysFilterSize && (
                 <View className="rounded-lg px-3 py-2 flex-row items-start gap-2" style={{ backgroundColor: "#EAF1F8" }}>
                   <Calculator size={15} color="#3B5169" style={{ marginTop: 2 }} />
                   <Text className="text-[12px] flex-1" style={{ color: "#3B5169" }}>
@@ -730,8 +730,8 @@ export default function ItemFields({
                 <Pressable
                   onPress={handleScanWarrantyDocs}
                   disabled={scanningWarranty || fillBlocked}
-                  className="w-full mb-2 flex-row items-center justify-center gap-1.5 py-2 rounded-lg"
-                  style={{ backgroundColor: ACCENT_YELLOW, opacity: scanningWarranty || fillBlocked ? 0.6 : 1 }}
+                  className="w-full mb-2 flex-row items-center justify-center gap-1.5 py-2 rounded-lg active:opacity-60"
+                  style={{ backgroundColor: ACCENT_YELLOW, opacity: scanningWarranty || fillBlocked ? 0.6 : undefined }}
                 >
                   <Sparkles size={15} color={PRIMARY} />
                   <Text className="text-[12.5px] font-semibold" style={{ color: PRIMARY }}>
@@ -750,10 +750,10 @@ export default function ItemFields({
                     No warranty info found on your documents, but this product typically carries about a {formatDuration(warrantyEstimate.durationMonths)} warranty — estimated to expire {formatMonthYear(warrantyEstimate.expirationDate)}.
                   </Text>
                   <View className="flex-row gap-2">
-                    <Pressable onPress={acceptWarrantyEstimate} className="flex-1 py-1.5 rounded-lg items-center" style={{ backgroundColor: PRIMARY }}>
+                    <Pressable onPress={acceptWarrantyEstimate} className="flex-1 py-1.5 rounded-lg items-center active:opacity-60" style={{ backgroundColor: PRIMARY }}>
                       <Text className="text-[12px] font-semibold text-white">Use this date</Text>
                     </Pressable>
-                    <Pressable onPress={() => setWarrantyEstimate(null)} className="flex-1 py-1.5 rounded-lg items-center" style={fieldStyle}>
+                    <Pressable onPress={() => setWarrantyEstimate(null)} className="flex-1 py-1.5 rounded-lg items-center active:opacity-60" style={fieldStyle}>
                       <Text className="text-[12px] font-semibold text-stone-700">Dismiss</Text>
                     </Pressable>
                   </View>
@@ -795,13 +795,13 @@ export default function ItemFields({
                 <View className="flex-row items-center justify-between mb-2">
                   <Pressable
                     onPress={() => setWarrantyTypeDropdownIndex(i)}
-                    className="flex-1 flex-row items-center justify-between px-3 py-2 rounded-lg"
+                    className="flex-1 flex-row items-center justify-between px-3 py-2 rounded-lg active:opacity-60"
                     style={fieldStyle}
                   >
                     <Text className="text-[13px] text-stone-800">{w.type || "Select type"}</Text>
                     <ChevronDown size={14} color="#78716c" />
                   </Pressable>
-                  <Pressable onPress={() => removeWarrantyRow(i)} hitSlop={8} className="pl-2">
+                  <Pressable onPress={() => removeWarrantyRow(i)} hitSlop={8} className="pl-2 active:opacity-60">
                     <X size={16} color="#B8B4A8" />
                   </Pressable>
                 </View>
@@ -821,7 +821,7 @@ export default function ItemFields({
                         <Pressable
                           key={u}
                           onPress={() => updateWarrantyRow(i, { durationUnit: u })}
-                          className="rounded-full px-2.5 py-1.5"
+                          className="rounded-full px-2.5 py-1.5 active:opacity-60"
                           style={{ backgroundColor: selected ? PRIMARY : "white", borderWidth: selected ? 0 : 1, borderColor: "#D8D5CB" }}
                         >
                           <Text className="text-[11.5px] font-semibold" style={{ color: selected ? "white" : "#5F5B50" }}>
@@ -841,7 +841,7 @@ export default function ItemFields({
                 </Text>
               </View>
             ))}
-            <Pressable onPress={addWarrantyRow} className="flex-row items-center gap-1" hitSlop={6}>
+            <Pressable onPress={addWarrantyRow} className="flex-row items-center gap-1 active:opacity-60" hitSlop={6}>
               <Plus size={13} color={PRIMARY} />
               <Text className="text-[12px] font-semibold" style={{ color: PRIMARY }}>Add warranty</Text>
             </Pressable>
@@ -864,7 +864,7 @@ export default function ItemFields({
                       <Pressable
                         key={label}
                         onPress={() => setSysWarrantyRegistered(value)}
-                        className="rounded-full px-5 py-1.5"
+                        className="rounded-full px-5 py-1.5 active:opacity-60"
                         style={{ backgroundColor: selected ? PRIMARY : "white", borderWidth: selected ? 0 : 1, borderColor: "#D8D5CB" }}
                       >
                         <Text className="text-[12.5px] font-semibold" style={{ color: selected ? "white" : "#5F5B50" }}>{label}</Text>

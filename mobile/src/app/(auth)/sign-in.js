@@ -262,7 +262,7 @@ export default function SignIn() {
           )}
 
           {mode === "signin" && (
-            <Pressable onPress={() => switchMode("forgot")} className="mb-3 -mt-1">
+            <Pressable onPress={() => switchMode("forgot")} className="mb-3 -mt-1 active:opacity-60">
               <Text className="text-right text-[12px]" style={{ color: PRIMARY }}>
                 Forgot password?
               </Text>
@@ -280,18 +280,18 @@ export default function SignIn() {
           <Pressable
             onPress={handleSubmit}
             disabled={loading}
-            className="w-full py-3 rounded-lg mb-3 items-center"
-            style={{ backgroundColor: PRIMARY, opacity: loading ? 0.6 : 1 }}
+            className="w-full py-3 rounded-lg mb-3 items-center active:opacity-60"
+            style={{ backgroundColor: PRIMARY, opacity: loading ? 0.6 : undefined }}
           >
             <Text className="text-white text-[13.5px] font-semibold">{loading ? "Please wait..." : submitLabels[mode]}</Text>
           </Pressable>
 
           {mode === "forgot" ? (
-            <Pressable onPress={() => switchMode("signin")}>
+            <Pressable className="active:opacity-60" onPress={() => switchMode("signin")}>
               <Text className="text-center text-[12.5px] text-stone-500">Back to sign in</Text>
             </Pressable>
           ) : (
-            <Pressable onPress={() => switchMode(mode === "signin" ? "signup" : "signin")}>
+            <Pressable className="active:opacity-60" onPress={() => switchMode(mode === "signin" ? "signup" : "signin")}>
               <Text className="text-center text-[12.5px] text-stone-500">
                 {mode === "signin" ? "Need an account? Sign up" : "Have an account? Sign in"}
               </Text>

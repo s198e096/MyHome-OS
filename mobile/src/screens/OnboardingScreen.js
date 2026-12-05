@@ -762,7 +762,7 @@ function SystemDetailsStep({ system, onDone }) {
                 : "We'll automatically read the brand, model, and other details from it."}
           </Text>
 
-          <PhotoPicker photoUrl={photoUrl} onChange={handlePhotoChange} onRemove={() => handlePhotoChange("")} />
+          <PhotoPicker photoUrl={photoUrl} onChange={handlePhotoChange} />
 
           {!isStructure && <AiFillNote />}
 

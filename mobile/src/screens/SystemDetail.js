@@ -60,7 +60,7 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
     <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
       <View className="flex-row items-center justify-between mb-3">
         <BackButton onPress={onBack} />
-        <Pressable onPress={onEdit} className="flex-row items-center gap-1">
+        <Pressable onPress={onEdit} className="flex-row items-center gap-1 active:opacity-60">
           <Pencil size={14} color={PRIMARY} />
           <Text className="text-[13px] font-semibold" style={{ color: PRIMARY }}>Edit</Text>
         </Pressable>
@@ -85,7 +85,7 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
           {showPhoto && (
             <Pressable
               onPress={() => setPhotoViewerOpen(true)}
-              className="flex-row items-center justify-between px-4 py-2.5"
+              className="flex-row items-center justify-between px-4 py-2.5 active:opacity-60"
               style={{ borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.08)" }}
             >
               <View className="flex-row items-center gap-2">
@@ -262,7 +262,7 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
             style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.92)", alignItems: "center", justifyContent: "center" }}
           >
             <Image source={{ uri: sys.photoUrl }} style={{ width: "92%", height: "70%" }} resizeMode="contain" />
-            <Pressable
+            <Pressable className="active:opacity-60"
               onPress={() => setPhotoViewerOpen(false)}
               hitSlop={10}
               style={{ position: "absolute", top: insets.top + 16, right: 20 }}
