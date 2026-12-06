@@ -34,9 +34,6 @@ export default function SignIn() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
-  // True when `error` is "there's no account for this email" - that one comes
-  // with a link straight to sign-up, since it's the likely next step.
-  const [noAccount, setNoAccount] = useState(false);
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -56,7 +53,6 @@ export default function SignIn() {
   function switchMode(next) {
     setMode(next);
     setError("");
-    setNoAccount(false);
     setNotice("");
   }
 
@@ -86,7 +82,6 @@ export default function SignIn() {
 
   async function handleSubmit() {
     setError("");
-    setNoAccount(false);
     setNotice("");
     if (!email.trim()) return setError("Enter your email.");
 
@@ -98,7 +93,6 @@ export default function SignIn() {
       // unavailable, fall through and send the reset as before.
       if ((await accountExists(email.trim())) === false) {
         setLoading(false);
-        setNoAccount(true);
         return setError("We couldn't find an account with that email.");
       }
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -162,7 +156,6 @@ export default function SignIn() {
       const exists = await accountExists(email.trim());
       setLoading(false);
       if (exists === false) {
-        setNoAccount(true);
         return setError("No account found with this email.");
       }
       return setError(exists ? "Incorrect password. Try again, or tap Forgot password." : "Incorrect email or password.");
@@ -270,11 +263,6 @@ export default function SignIn() {
           )}
 
           {error ? <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text> : null}
-          {noAccount ? (
-            <Pressable onPress={() => switchMode("signup")} className="mb-2 -mt-1 self-start active:opacity-60" hitSlop={8}>
-              <Text className="text-[12px] font-semibold" style={{ color: PRIMARY }}>Create an account</Text>
-            </Pressable>
-          ) : null}
           {notice ? <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.green }}>{notice}</Text> : null}
 
           <Pressable
