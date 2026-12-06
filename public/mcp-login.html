@@ -1,0 +1,94 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sign in to MyHouse OS</title>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; background: #F7F8F2; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 16px; box-sizing: border-box; }
+  .card { background: #fff; border: 1px solid #E0E8D3; border-radius: 16px; padding: 32px; width: 100%; max-width: 360px; }
+  h1 { font-size: 18px; margin: 0 0 4px; color: #1c1917; }
+  p.sub { font-size: 13px; color: #78716c; margin: 0 0 20px; }
+  label { display: block; font-size: 13px; color: #44403c; margin-bottom: 6px; margin-top: 14px; }
+  input[type=email], input[type=password] { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #E0E8D3; border-radius: 10px; font-size: 14px; }
+  button { width: 100%; margin-top: 20px; padding: 12px; border: none; border-radius: 10px; background: #3F6212; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: 0.6; cursor: default; }
+  .error { background: #FEF2F2; color: #B91C1C; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-top: 16px; }
+  .missing { color: #78716c; font-size: 13px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Sign in to MyHouse OS</h1>
+    <p class="sub">claude.ai is requesting access to your home data.</p>
+    <form id="login-form">
+      <label for="email">Email</label>
+      <input type="email" id="email" name="email" required autofocus />
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" required />
+      <button type="submit" id="submit-btn">Sign in &amp; connect</button>
+      <div id="error-box" class="error" hidden></div>
+    </form>
+    <p id="missing-params" class="missing" hidden>This page needs to be reached from claude.ai's "Connect" flow — some required details are missing.</p>
+  </div>
+  <script>
+    var AUTHORIZE_URL = "https://caatcieczlfisnqckfdq.supabase.co/functions/v1/mcp-oauth/authorize";
+    var params = new URLSearchParams(window.location.search);
+    var oauthFields = ["client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method"];
+    var required = ["client_id", "redirect_uri", "code_challenge"];
+    var form = document.getElementById("login-form");
+    var errorBox = document.getElementById("error-box");
+
+    if (required.some(function (k) { return !params.get(k); })) {
+      form.hidden = true;
+      document.getElementById("missing-params").hidden = false;
+    } else {
+      var initialError = params.get("error");
+      if (initialError) {
+        errorBox.textContent = initialError;
+        errorBox.hidden = false;
+      }
+
+      // A plain cross-origin form POST here (a top-level navigation from
+      // this page's domain to the Supabase function's domain) gets
+      // silently blocked inside claude.ai desktop's restricted OAuth
+      // browser view, which only allows top-level navigation within the
+      // original domain and the final redirect_uri's domain. A background
+      // fetch() isn't a top-level navigation, so it isn't subject to that
+      // restriction — only the final window.location.href assignment
+      // below is, and that one goes straight to the allowed redirect_uri.
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var submitBtn = document.getElementById("submit-btn");
+        submitBtn.disabled = true;
+        errorBox.hidden = true;
+
+        var payload = { email: document.getElementById("email").value, password: document.getElementById("password").value };
+        oauthFields.forEach(function (k) { payload[k] = params.get(k) || ""; });
+        if (!payload.code_challenge_method) payload.code_challenge_method = "S256";
+
+        fetch(AUTHORIZE_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            if (data.redirect_to) {
+              window.location.href = data.redirect_to;
+            } else {
+              errorBox.textContent = data.error_description || "Something went wrong. Please try again.";
+              errorBox.hidden = false;
+              submitBtn.disabled = false;
+            }
+          })
+          .catch(function () {
+            errorBox.textContent = "Could not reach MyHouse OS. Please try again.";
+            errorBox.hidden = false;
+            submitBtn.disabled = false;
+          });
+      });
+    }
+  </script>
+</body>
+</html>
