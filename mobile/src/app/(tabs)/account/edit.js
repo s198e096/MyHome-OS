@@ -14,6 +14,7 @@ export default function EditProfile() {
         await saveProfile(next);
         router.back();
       }}
+      onChangeEmail={() => router.push("/account/change-email")}
     />
   );
 }
