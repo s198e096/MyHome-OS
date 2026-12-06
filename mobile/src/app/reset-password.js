@@ -17,7 +17,7 @@ export default function ResetPassword() {
 
   async function handleSubmit() {
     setError("");
-    if (!passwordIsStrong(password)) return setError("Choose a stronger password - it needs everything on the list below.");
+    if (!passwordIsStrong(password)) return setError("Choose a stronger password - password does not meet requirements");
     if (password !== confirm) return setError("Passwords don't match.");
 
     setLoading(true);

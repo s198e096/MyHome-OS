@@ -110,7 +110,7 @@ export default function SignIn() {
       if (!lastName.trim()) return setError("Enter your last name.");
       if (!phone.trim()) return setError("Enter your phone number.");
       if (!isValidPhoneNumber(phoneDigits(), countryIso2)) return setError("Enter a valid phone number.");
-      if (!passwordIsStrong(password)) return setError("Choose a stronger password - it needs everything on the list below.");
+      if (!passwordIsStrong(password)) return setError("Choose a stronger password - password does not meet requirements");
       if (password !== confirmPassword) return setError("Passwords don't match.");
     }
 
