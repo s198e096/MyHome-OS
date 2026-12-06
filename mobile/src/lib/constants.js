@@ -213,6 +213,7 @@ export const COMMON_SYSTEM_TASKS = {
   plumbing: [
     { title: "Inspect for leaks", recurrence: "semiannually" },
     { title: "Check water pressure", recurrence: "annually" },
+    { title: "Remove and clean the faucet aerators", recurrence: "semiannually" },
   ],
   toilet: [
     { title: "Check for leaks & running water", recurrence: "semiannually" },
