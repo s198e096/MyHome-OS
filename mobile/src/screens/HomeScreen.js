@@ -34,7 +34,7 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
     setActionsOpen(false);
     if (value === "problem") onNavigate("/report-problem");
     else if (value === "expense") onNavigate("/costs/new");
-    else if (value === "upgrade") onNavigate("/systems/upgrade");
+    else if (value === "upgrade") onNavigate("/upgrade-system");
     else if (value === "request-service") setRequestServiceOpen(true);
     else onOpenAssistant();
   }

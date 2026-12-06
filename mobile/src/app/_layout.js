@@ -39,6 +39,9 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="ask" />
         <Stack.Screen name="report-problem" />
+        <Stack.Screen name="upgrade-system" />
+        <Stack.Screen name="plan" />
+        <Stack.Screen name="new-system" />
       </Stack.Protected>
       <Stack.Protected guard={passwordRecovery}>
         <Stack.Screen name="reset-password" />
