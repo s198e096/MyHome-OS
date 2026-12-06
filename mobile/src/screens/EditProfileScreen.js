@@ -24,7 +24,7 @@ function initialNames(profile) {
   return { first, last: rest.join(" ") };
 }
 
-export default function EditProfileScreen({ profile, onBack, onSave }) {
+export default function EditProfileScreen({ profile, onBack, onSave, onChangeEmail }) {
   const names = initialNames(profile);
   const savedPhone = splitPhone(profile.phone);
   const [firstName, setFirstName] = useState(names.first);
@@ -157,13 +157,18 @@ export default function EditProfileScreen({ profile, onBack, onSave }) {
           />
         </View>
       </View>
-      {/* Not editable: the email is what this account signs in with, and it is
-          read from the sign-in session - a changed value was never saved. */}
+      {/* Not editable here directly: the email is what this account signs in
+          with, and it is read from the sign-in session - a changed value was
+          never saved. Changing it goes through its own re-authenticated flow
+          (see ChangeEmailScreen) instead of this form's plain save. */}
       <Text className="text-[11px] text-stone-500 mb-1">Email</Text>
-      <View className="w-full mb-1 px-3 py-2 rounded-lg" style={{ backgroundColor: "#F2F0EA", borderWidth: 1, borderColor: "#E0E8D3" }}>
+      <View className="w-full mb-1 px-3 py-2 rounded-lg flex-row items-center justify-between" style={{ backgroundColor: "#F2F0EA", borderWidth: 1, borderColor: "#E0E8D3" }}>
         <Text className="text-[13.5px] text-stone-500">{profile.email || "—"}</Text>
+        <Pressable onPress={guardLeave(onChangeEmail)} disabled={saving} className="active:opacity-60" hitSlop={8}>
+          <Text className="text-[12.5px] font-semibold" style={{ color: PRIMARY }}>Update email</Text>
+        </Pressable>
       </View>
-      <Text className="text-[11px] text-stone-400 mb-2">The email you sign in with. It can&apos;t be changed here.</Text>
+      <Text className="text-[11px] text-stone-400 mb-2">The email you sign in with. It can&apos;t be changed here directly.</Text>
       <PhoneField
         value={phone}
         onChangeText={setPhone}
