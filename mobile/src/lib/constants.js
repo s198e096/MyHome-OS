@@ -219,7 +219,10 @@ export const COMMON_SYSTEM_TASKS = {
     { title: "Check toilet flapper and internal hardware for rot or leaks", recurrence: "annually" },
   ],
   faucet: [{ title: "Check for drips & clean aerator", recurrence: "semiannually" }],
-  sink: [{ title: "Check for leaks under sink", recurrence: "semiannually" }],
+  sink: [
+    { title: "Check for leaks under sink", recurrence: "semiannually" },
+    { title: "Remove and clean the faucet aerators", recurrence: "semiannually" },
+  ],
   electrical: [
     { title: "Test smoke & CO detectors", recurrence: "monthly" },
     { title: "Test GFCI outlets", recurrence: "semiannually" },
