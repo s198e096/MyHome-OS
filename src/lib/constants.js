@@ -62,7 +62,6 @@ export const PLANS = [
     price: "$49.99",
     period: "/year",
     features: ["Everything in Plus", "Billed annually — about 2 months free vs. monthly"],
-    highlight: true,
   },
   {
     id: "lifetime",
@@ -70,5 +69,6 @@ export const PLANS = [
     price: "$79.99",
     period: " once",
     features: ["Everything in Premium", "One-time payment, no recurring billing"],
+    highlight: true,
   },
 ];
