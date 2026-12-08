@@ -18,6 +18,7 @@ import SelectModal from "./SelectModal.js";
 import CurrencyInput from "./CurrencyInput.js";
 import FieldWarning from "./FieldWarning.js";
 import TimeSpentField from "./TimeSpentField.js";
+import SystemTypePicker from "./SystemTypePicker.js";
 
 const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
 const pickerBoxStyle = { borderWidth: 1, borderColor: "#E0E8D3", borderRadius: 8, overflow: "hidden" };
@@ -652,6 +653,9 @@ export default function ItemFields({
               Microwave) goes in this field instead of the maker - two
               appliances from the same manufacturer would otherwise look
               identical in every list. */}
+          {!hideCategoryPicker || !!onChangeSystemType ? (
+            <SystemTypePicker category={sysCategory} brand={sysBrand} onPick={setSysBrand} />
+          ) : null}
           <Text className="text-[11px] text-stone-500 mb-1">{sysCategory === "appliance" ? "Appliance name" : "Brand"}</Text>
           <TextInput
             value={sysBrand}
