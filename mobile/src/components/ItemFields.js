@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Picker } from "@react-native-picker/picker";
 import { Sparkles, Calculator, X, Plus, ChevronDown } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, CATEGORY_META, ROOMS, FILTER_OPTIONS, RECURRENCE_OPTIONS, EXPENSE_CATEGORIES, isBillCategory, systemName } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, CATEGORY_META, ROOMS, FILTER_OPTIONS, RECURRENCE_OPTIONS, EXPENSE_CATEGORIES, isBillCategory, systemName, isHouseBuiltCategory } from "../lib/constants.js";
 import { TODAY } from "../lib/forecast.js";
 import { scanSystemLabel, scanWarrantyDocs } from "../lib/db.js";
 import { manufactureDateToInstalled, MANUFACTURE_DATE_NOTE } from "../lib/manufacture-date.js";
@@ -195,8 +195,12 @@ export default function ItemFields({
   // add/edit form tracks it here. The label-derived "Date installed", so the
   // note below the field shows only while the field still holds that date.
   labelPurchaseDate,
+  // The year the house was built (house-built systems like a chimney take it as their install date).
+  houseYearBuilt,
 }) {
   const router = useRouter();
+  // A chimney (or any house-built system): just a photo, no label/serial/warranty.
+  const houseBuilt = kind === "system" && isHouseBuiltCategory(sysCategory);
   // Free plan: 10 AI auto-fills in total, shared by both buttons below.
   const aiFill = useAiFill();
   const [fillLimitHit, setFillLimitHit] = useState(false);
@@ -565,7 +569,10 @@ export default function ItemFields({
 
       {kind === "system" && (
         <>
-          {!hidePhotoSection && (
+          {!hidePhotoSection && houseBuilt && (
+            <MultiPhotoPicker label="Photo" photoUrls={labelPhotoUrls} onChange={handleLabelPhotosChange} max={1} />
+          )}
+          {!hidePhotoSection && !houseBuilt && (
             <>
               {/* Several photos can be read together: the model number and the
                   serial number are often on different parts of the unit. The
@@ -652,6 +659,8 @@ export default function ItemFields({
               Microwave) goes in this field instead of the maker - two
               appliances from the same manufacturer would otherwise look
               identical in every list. */}
+          {!houseBuilt && (
+            <>
           <Text className="text-[11px] text-stone-500 mb-1">{sysCategory === "appliance" ? "Appliance name" : "Brand"}</Text>
           <TextInput
             value={sysBrand}
@@ -676,6 +685,8 @@ export default function ItemFields({
             className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
             style={fieldStyle}
           />
+            </>
+          )}
           {sysCategory === "hvac_indoor" && (
             <View className="rounded-xl bg-white p-3 mb-2" style={fieldStyle}>
               <Text className="text-[13px] font-semibold text-stone-800 mb-2">Filter size</Text>
@@ -720,7 +731,7 @@ export default function ItemFields({
             style={fieldStyle}
           />
 
-          {!hidePhotoSection && (
+          {!hidePhotoSection && !houseBuilt && (
             <View className="mb-2">
               <Text className="text-[13px] font-semibold text-stone-800 mb-2">Receipt & warranty (optional)</Text>
               <MultiPhotoPicker label="Receipt" photoUrls={receiptPhotoUrls} onChange={handleReceiptPhotosChange} />
@@ -762,8 +773,17 @@ export default function ItemFields({
             </View>
           )}
 
-          <DateField label="Date installed" value={sysPurchaseDate} onChange={handlePurchaseDateChange} optional />
-          {dateIsFromLabel && <Text className="text-[11px] text-stone-400 mb-2">{MANUFACTURE_DATE_NOTE}</Text>}
+          {houseBuilt ? (
+            <View className="mb-2">
+              <Text className="text-[11px] text-stone-500 mb-1">Date installed</Text>
+              <Text className="text-[13.5px] text-stone-800">
+                {houseYearBuilt ? `${houseYearBuilt} (the year the house was built)` : "Set when the house's year built is added to your profile"}
+              </Text>
+            </View>
+          ) : (
+            <DateField label="Date installed" value={sysPurchaseDate} onChange={handlePurchaseDateChange} optional />
+          )}
+          {!houseBuilt && dateIsFromLabel && <Text className="text-[11px] text-stone-400 mb-2">{MANUFACTURE_DATE_NOTE}</Text>}
 
           <Text className="text-[11px] text-stone-500 mb-1">Purchase price</Text>
           <CurrencyInput value={sysPurchasePrice} onChangeText={setSysPurchasePrice} placeholder="450" className="w-full mb-2 rounded-lg" />
@@ -785,6 +805,7 @@ export default function ItemFields({
             className="w-full mb-2 rounded-lg"
           />
 
+          {!houseBuilt && (
           <View className="mb-2">
             <Text className="text-[11px] text-stone-500 mb-1">Warranty (optional)</Text>
             {warranties.length === 0 && (
@@ -875,6 +896,7 @@ export default function ItemFields({
               </View>
             )}
           </View>
+          )}
         </>
       )}
 

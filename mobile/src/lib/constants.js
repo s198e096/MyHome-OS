@@ -58,7 +58,21 @@ export const CATEGORY_META = {
   balcony: { label: "Balcony", icon: DoorOpen },
   deck: { label: "Deck", icon: Grid2x2 },
   garden: { label: "Garden / Backyard", icon: Trees },
+  chimney: { label: "Chimney", icon: Flame },
 };
+
+// Systems that are part of the house itself (not something bought and
+// installed later): installed the year the house was built, with no
+// brand/model/serial, no AI label reading, and no warranty - just an
+// optional photo.
+export const HOUSE_BUILT_CATEGORIES = ["chimney"];
+export const isHouseBuiltCategory = (category) => HOUSE_BUILT_CATEGORIES.includes(category);
+
+// Install date for a house-built system: the year the house was built.
+export function houseBuiltInstallDate(yearBuilt) {
+  const year = parseInt(yearBuilt, 10);
+  return Number.isFinite(year) && year > 0 ? `${String(year).padStart(4, "0")}-01-01` : "";
+}
 
 // Display name for a system: what it is, then its brand - "Water heater
 // (Rheem)". The model number is no longer part of the name (it still has its
@@ -111,6 +125,7 @@ export const DEFAULT_LIFE_YEARS = {
   balcony: 20, // not in the NACHI table — using Deck's "Structural Wood" as an analog
   deck: 20, // Structural Wood: 10-30 years
   garden: 20, // not in the NACHI table — using Wood Fencing as a proxy
+  chimney: 50, // not in the NACHI table — this app's own estimate (masonry chimney, with periodic repairs)
 };
 
 // Same idea, but per-appliance-name, since "appliance" is one shared
@@ -243,6 +258,7 @@ export const COMMON_SYSTEM_TASKS = {
     { title: "Reseal/stain deck", recurrence: "annually" },
   ],
   garden: [{ title: "Trim trees & shrubs away from house", recurrence: "semiannually" }],
+  chimney: [{ title: "Inspect and clean chimney", recurrence: "annually" }],
 };
 
 export function recurrenceLabel(key) {
