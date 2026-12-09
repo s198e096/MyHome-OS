@@ -41,13 +41,50 @@ const VALID_SYSTEM_CATEGORIES = [
 ];
 const VALID_RECURRENCES = ["daily", "weekly", "monthly", "quarterly", "semiannually", "annually"];
 
+// Same table as RECURRENCE_STEP in mobile/src/lib/forecast.js — duplicated
+// for the same reason as VALID_SYSTEM_CATEGORIES above (this Deno function
+// can't import from the Expo app's bundle).
+const RECURRENCE_STEP: Record<string, { days?: number; months?: number }> = {
+  daily: { days: 1 },
+  weekly: { days: 7 },
+  monthly: { months: 1 },
+  quarterly: { months: 3 },
+  semiannually: { months: 6 },
+  annually: { months: 12 },
+};
+
+// Port of advanceDueDate in mobile/src/lib/forecast.js: the due date one
+// repeat after `dateStr`, calendar-based and clamped to the target month's
+// length (so Jan 31 + monthly lands on Feb 28, not spills into March).
+function advanceDueDate(dateStr: string, recurrence: string): string | null {
+  const step = RECURRENCE_STEP[recurrence];
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr || "");
+  if (!step || !m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]) - 1;
+  const d = Number(m[3]);
+  if (step.days) return new Date(Date.UTC(y, mo, d + step.days)).toISOString().slice(0, 10);
+
+  const total = mo + (step.months || 0);
+  const ty = y + Math.floor(total / 12);
+  const tm = ((total % 12) + 12) % 12;
+  const lastDay = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+  return `${ty}-${String(tm + 1).padStart(2, "0")}-${String(Math.min(d, lastDay)).padStart(2, "0")}`;
+}
+
+// Port of nextDueAfterCompletion in mobile/src/lib/forecast.js: normally one
+// period after the task's own due date, but if that would still be in the
+// past (the task sat overdue through several of its own periods), one
+// period after the actual completion date instead — so one real completion
+// clears every missed instance at once.
+function nextDueAfterCompletion(dueDate: string, recurrence: string, completedOn: string): string | null {
+  const next = advanceDueDate(dueDate, recurrence);
+  if (next && completedOn && next <= completedOn) return advanceDueDate(completedOn, recurrence);
+  return next;
+}
+
 // MCP's Tool shape uses "inputSchema" (camelCase) — distinct from the
-// Anthropic Messages API's "input_schema" used in ask-assistant, even
-// though these three tools are conceptually the same add_system/add_task
-// pair plus one new read-only tool: without a way to list existing
-// systems, Claude would have no way to learn a real system's id to link a
-// new task to it in this context (unlike the in-app assistant, which
-// already has the full systems list in its system prompt).
+// Anthropic Messages API's "input_schema" used in ask-assistant.
 const TOOLS = [
   {
     name: "list_systems",
@@ -95,6 +132,43 @@ const TOOLS = [
         recurrence: { type: "string", enum: VALID_RECURRENCES, description: "How often it repeats. Omit for a one-time task." },
       },
       required: ["title", "due_date"],
+    },
+  },
+  {
+    name: "list_tasks",
+    description: "Lists the user's maintenance tasks, including each one's id, title, due date, completion status, recurrence, and linked system id. Defaults to open (not yet completed) tasks, soonest due first. Call this before complete_task when the user refers to a task by name rather than id.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        include_completed: { type: "boolean", description: "Set true to also include already-completed tasks. Defaults to false (open tasks only)." },
+      },
+    },
+  },
+  {
+    name: "complete_task",
+    description: "Marks a task as done. Call this only when the user explicitly says they finished/did a task. If the task recurs, this also schedules its next occurrence as a new task, same as completing it in the app does — so no separate add_task call is needed for that. Call list_tasks first if you don't already have the task's exact id.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        task_id: { type: "string", description: "The id of the task to complete, from list_tasks." },
+        completed_date: { type: "string", description: "The date it was actually done, as YYYY-MM-DD. Defaults to today if omitted." },
+      },
+      required: ["task_id"],
+    },
+  },
+  {
+    name: "add_expense",
+    description: "Logs a home-related expense. Call this only when the user explicitly asks to log/record a cost or expense. Resolve any relative date (\"yesterday\", \"last week\") into an absolute date yourself using today's actual date. If the expense is for an existing system, call list_systems first and pass that system's exact id as system_id.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        amount: { type: "number", description: "The cost, in dollars, e.g. 149.99." },
+        date: { type: "string", description: "When it was paid/incurred, as YYYY-MM-DD. Defaults to today if omitted." },
+        category: { type: "string", description: "A short category, e.g. \"Maintenance\", \"Repair\", \"Utilities\". Omit if not given." },
+        note: { type: "string", description: "A short description, e.g. \"New HVAC filter\". Omit if not given." },
+        system_id: { type: "string", description: "The id of the system this expense is for, from list_systems. Omit for a general household expense not tied to one system." },
+      },
+      required: ["amount"],
     },
   },
 ];
@@ -169,6 +243,80 @@ async function executeTool(
         .single();
       if (error) return { ok: false, message: error.message };
       return { ok: true, message: `Added. New task id: ${data.id}, due ${data.due_date}.` };
+    }
+
+    if (name === "list_tasks") {
+      const includeCompleted = input.include_completed === true;
+      let query = admin.from("tasks").select("*").eq("user_id", userId);
+      if (!includeCompleted) query = query.eq("completed", false);
+      const { data, error } = await query.order("due_date", { ascending: true });
+      if (error) return { ok: false, message: error.message };
+      if (!data || data.length === 0) return { ok: true, message: includeCompleted ? "No tasks logged yet." : "No open tasks." };
+      const lines = data.map((t: Record<string, unknown>) => {
+        const parts = [`id: ${t.id}`, `title: ${t.title}`, `due: ${t.due_date}`, `completed: ${t.completed}`];
+        if (t.recurrence) parts.push(`recurrence: ${t.recurrence}`);
+        if (t.system_id) parts.push(`system_id: ${t.system_id}`);
+        return `- ${parts.join(", ")}`;
+      });
+      return { ok: true, message: lines.join("\n") };
+    }
+
+    if (name === "complete_task") {
+      const taskId = String(input.task_id || "").trim();
+      if (!taskId) return { ok: false, message: "task_id is required." };
+      const completedDate = input.completed_date ? String(input.completed_date) : new Date().toISOString().slice(0, 10);
+
+      const { data: task, error: fetchError } = await admin
+        .from("tasks")
+        .select("*")
+        .eq("id", taskId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (fetchError) return { ok: false, message: fetchError.message };
+      if (!task) return { ok: false, message: `No task found with id "${taskId}".` };
+
+      const { error: updateError } = await admin
+        .from("tasks")
+        .update({ completed: true, completed_date: completedDate, reopened_at: null })
+        .eq("id", taskId);
+      if (updateError) return { ok: false, message: updateError.message };
+
+      if (task.recurrence) {
+        const nextDueDate = nextDueAfterCompletion(task.due_date, task.recurrence, completedDate);
+        if (nextDueDate) {
+          const { error: insertError } = await admin.from("tasks").insert({
+            user_id: userId,
+            title: task.title,
+            due_date: nextDueDate,
+            system_id: task.system_id,
+            completed: false,
+            recurrence: task.recurrence,
+          });
+          if (insertError) return { ok: false, message: insertError.message };
+          return { ok: true, message: `Completed "${task.title}". Next occurrence scheduled for ${nextDueDate}.` };
+        }
+      }
+      return { ok: true, message: `Completed "${task.title}".` };
+    }
+
+    if (name === "add_expense") {
+      const amount = Number(input.amount);
+      if (!input.amount || Number.isNaN(amount)) return { ok: false, message: "amount is required and must be a number." };
+      const date = input.date ? String(input.date) : new Date().toISOString().slice(0, 10);
+      const { data, error } = await admin
+        .from("expenses")
+        .insert({
+          user_id: userId,
+          amount,
+          date,
+          category: input.category ? String(input.category) : null,
+          note: input.note ? String(input.note) : null,
+          system_id: input.system_id ? String(input.system_id) : null,
+        })
+        .select()
+        .single();
+      if (error) return { ok: false, message: error.message };
+      return { ok: true, message: `Logged. New expense id: ${data.id}, amount: $${data.amount}, date: ${data.date}.` };
     }
 
     return { ok: false, message: `Unknown tool "${name}".` };
