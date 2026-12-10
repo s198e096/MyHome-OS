@@ -2,7 +2,7 @@ import { useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check } from "lucide-react-native";
-import { PRIMARY, COMMON_SYSTEM_TASKS, recurrenceLabel, systemShortName, systemIcon } from "../lib/constants.js";
+import { PRIMARY, commonSystemTasks, recurrenceLabel, systemShortName, systemIcon } from "../lib/constants.js";
 import { TODAY } from "../lib/forecast.js";
 import { DateField } from "../components/ItemFields.js";
 import BackButton from "../components/BackButton.js";
@@ -61,7 +61,7 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
   }
 
   const existingTitles = new Set(tasks.filter((t) => t.systemId === sys.id).map((t) => t.title.toLowerCase()));
-  const suggestions = (COMMON_SYSTEM_TASKS[sys.category] || []).filter((d) => !existingTitles.has(d.title.toLowerCase()));
+  const suggestions = commonSystemTasks(sys).filter((d) => !existingTitles.has(d.title.toLowerCase()));
 
   async function handleImport() {
     const defs = suggestions.filter((s) => selected.has(s.title));
