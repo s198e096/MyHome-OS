@@ -171,6 +171,7 @@ export default function ItemFields({
   labelPhotoUrls = [], setLabelPhotoUrls,
   expenseReceiptUrl, setExpenseReceiptUrl,
   sysBrand, setSysBrand,
+  sysSystemType, setSysSystemType,
   sysModel, setSysModel,
   sysSerial, setSysSerial,
   sysCategory, setSysCategory,
@@ -629,6 +630,9 @@ export default function ItemFields({
                 selectedValue={sysCategory}
                 onSelect={(value) => {
                   setSysCategory(value);
+                  // The previous category's type (e.g. "tankless") means
+                  // nothing under a different one.
+                  setSysSystemType("");
                   setCategoryDropdownOpen(false);
                 }}
                 onClose={() => setCategoryDropdownOpen(false)}
@@ -649,13 +653,13 @@ export default function ItemFields({
             </>
           )}
 
+          {!hideCategoryPicker || !!onChangeSystemType ? (
+            <SystemTypePicker category={sysCategory} type={sysSystemType} onPick={setSysSystemType} />
+          ) : null}
           {/* Appliances share one category, so what the appliance IS (Oven,
               Microwave) goes in this field instead of the maker - two
               appliances from the same manufacturer would otherwise look
               identical in every list. */}
-          {!hideCategoryPicker || !!onChangeSystemType ? (
-            <SystemTypePicker category={sysCategory} brand={sysBrand} onPick={setSysBrand} />
-          ) : null}
           <Text className="text-[11px] text-stone-500 mb-1">{sysCategory === "appliance" ? "Appliance name" : "Brand"}</Text>
           <TextInput
             value={sysBrand}

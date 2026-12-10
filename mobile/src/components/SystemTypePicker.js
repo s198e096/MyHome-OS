@@ -8,10 +8,11 @@ const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
 
 // A compact "which kind is it?" picker for the Add system form, for systems
 // that have types in onboarding (HVAC, water heater, generator, solar, EV
-// charger). Picking a type fills the Brand field with the same placeholder
-// onboarding uses. "Not sure?" opens a short yes/no guide that ends by
-// highlighting a suggested type - the same questions onboarding asks, inline.
-export default function SystemTypePicker({ category, brand, onPick }) {
+// charger). Picking a type sets it as its own value, kept separate from the
+// Brand field below (which stays for the actual manufacturer). "Not sure?"
+// opens a short yes/no guide that ends by highlighting a suggested type -
+// the same questions onboarding asks, inline.
+export default function SystemTypePicker({ category, type, onPick }) {
   const set = systemTypeSet(category);
   const [guiding, setGuiding] = useState(false);
   const [node, setNode] = useState("start");
@@ -48,7 +49,7 @@ export default function SystemTypePicker({ category, brand, onPick }) {
     <View className="rounded-xl bg-white p-3 mb-2" style={fieldStyle}>
       <Text className="text-[13px] font-semibold text-stone-800 mb-0.5">Type of {set.noun}</Text>
       <Text className="text-[11.5px] text-stone-500 mb-2">
-        {suggested ? "Based on your answers, this looks like yours - tap to use it." : "Optional. Tap one to fill in the name below."}
+        {suggested ? "Based on your answers, this looks like yours - tap to use it." : "Optional. Helps identify which kind this is."}
       </Text>
 
       {guiding ? (
@@ -69,12 +70,12 @@ export default function SystemTypePicker({ category, brand, onPick }) {
       ) : (
         <>
           {set.options.map((o) => {
-            const selected = brand === o.brand;
+            const selected = type === o.key;
             const isSuggested = suggested === o.key;
             return (
               <Pressable
                 key={o.key}
-                onPress={() => onPick(o.brand)}
+                onPress={() => onPick(o.key)}
                 className="flex-row items-center justify-between py-2 px-2.5 mb-1 rounded-lg active:opacity-60"
                 style={{
                   backgroundColor: isSuggested && !selected ? ACCENT_YELLOW : selected ? "#F5F8F0" : "white",
