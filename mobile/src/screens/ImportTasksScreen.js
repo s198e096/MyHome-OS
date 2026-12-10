@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check } from "lucide-react-native";
-import { PRIMARY, commonSystemTasks, recurrenceLabel, systemShortName, systemIcon } from "../lib/constants.js";
+import { Check, ChevronDown } from "lucide-react-native";
+import { PRIMARY, commonSystemTasks, recurrenceLabel, RECURRENCE_OPTIONS, systemShortName, systemIcon } from "../lib/constants.js";
 import { TODAY } from "../lib/forecast.js";
 import { DateField } from "../components/ItemFields.js";
 import BackButton from "../components/BackButton.js";
+import SelectModal from "../components/SelectModal.js";
 
 // Two steps: pick a system, then pick which of its common maintenance
 // tasks to add (already-present ones are left out) and a start date —
@@ -21,6 +22,10 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
   // which left the button disabled until you changed the date once.
   const [startDate, setStartDate] = useState(() => TODAY.toISOString().slice(0, 10));
   const [importing, setImporting] = useState(false);
+  // Per-task frequency overrides (title -> recurrence key); tasks not in here
+  // keep their recommended frequency.
+  const [recurrenceOverrides, setRecurrenceOverrides] = useState({});
+  const [editingTitle, setEditingTitle] = useState(null);
 
   function toggle(title) {
     setSelected((prev) => {
@@ -64,7 +69,9 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
   const suggestions = commonSystemTasks(sys).filter((d) => !existingTitles.has(d.title.toLowerCase()));
 
   async function handleImport() {
-    const defs = suggestions.filter((s) => selected.has(s.title));
+    const defs = suggestions
+      .filter((s) => selected.has(s.title))
+      .map((s) => ({ ...s, recurrence: recurrenceOverrides[s.title] || s.recurrence }));
     if (defs.length === 0 || !startDate) return;
     setImporting(true);
     try {
@@ -81,7 +88,7 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
       <Text className="text-[17px] font-semibold text-stone-900 mb-1">{systemShortName(sys)}</Text>
       <Text className="text-[12.5px] text-stone-500 mb-4">
         {suggestions.length > 0
-          ? "Pick the ones you want tracked."
+          ? "Pick the ones you want tracked. Tap a frequency to change it."
           : "Nothing new to suggest — you already have these, or we don't have suggestions for this type yet."}
       </Text>
 
@@ -106,11 +113,34 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
                     </View>
                     <Text className="text-[13.5px] text-stone-800 flex-1 min-w-0" numberOfLines={1}>{def.title}</Text>
                   </View>
-                  <Text className="text-[11.5px] text-stone-400 pl-2">{recurrenceLabel(def.recurrence)}</Text>
+                  <Pressable
+                    onPress={() => setEditingTitle(def.title)}
+                    hitSlop={8}
+                    className="flex-row items-center gap-1 pl-2 active:opacity-60"
+                  >
+                    <Text className="text-[11.5px] text-stone-500">{recurrenceLabel(recurrenceOverrides[def.title] || def.recurrence)}</Text>
+                    <ChevronDown size={12} color="#78716c" />
+                  </Pressable>
                 </Pressable>
               );
             })}
           </View>
+
+          <SelectModal
+            visible={editingTitle !== null}
+            title="Frequency"
+            options={RECURRENCE_OPTIONS.map((r) => ({ value: r.key, label: r.label }))}
+            selectedValue={
+              editingTitle !== null
+                ? recurrenceOverrides[editingTitle] || suggestions.find((d) => d.title === editingTitle)?.recurrence || ""
+                : ""
+            }
+            onSelect={(value) => {
+              setRecurrenceOverrides((prev) => ({ ...prev, [editingTitle]: value }));
+              setEditingTitle(null);
+            }}
+            onClose={() => setEditingTitle(null)}
+          />
 
           <DateField label="Start date" value={startDate} onChange={setStartDate} />
 
