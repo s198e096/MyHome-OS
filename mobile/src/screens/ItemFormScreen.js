@@ -88,6 +88,9 @@ function ItemForm({
   const [expenseReceiptUrl, setExpenseReceiptUrl] = useState("");
 
   const [sysBrand, setSysBrand] = useState(item?.brand || "");
+  // Which specific type this is (e.g. "tankless" for a water heater) - kept
+  // separate from brand/manufacturer; see SystemTypePicker.
+  const [sysSystemType, setSysSystemType] = useState(item?.systemType || "");
   const [sysModel, setSysModel] = useState(item?.model || "");
   const [sysSerial, setSysSerial] = useState(item?.serialNumber || "");
   const [sysCategory, setSysCategory] = useState(item?.category || replacesSystem?.category || "hvac_indoor");
@@ -155,7 +158,7 @@ function ItemForm({
   const formValues = {
     title, dueDate, expenseDate, expenseTime, expenseTimeUnit, recurrence, amount, category, systemId, docType,
     photoUrl, labelPhotoUrls, expenseReceiptUrl,
-    sysBrand, sysModel, sysSerial, sysCategory, sysLocation, sysPurchaseDate, sysPurchasePrice, sysLifeYears,
+    sysBrand, sysSystemType, sysModel, sysSerial, sysCategory, sysLocation, sysPurchaseDate, sysPurchasePrice, sysLifeYears,
     sysReplacementCost, sysWarranty, sysFilterSize, sysWarrantyRegistered, sysManualUrl,
     receiptPhotoUrls, warrantyPhotoUrls, warrantyList,
   };
@@ -237,6 +240,7 @@ function ItemForm({
         const int = (s) => (s.trim() ? parseInt(s, 10) : null);
         const payload = {
           brand: sysBrand.trim() || null,
+          systemType: sysSystemType || null,
           model: sysModel.trim() || null,
           serialNumber: sysSerial.trim() || null,
           category: sysCategory,
@@ -351,6 +355,9 @@ function ItemForm({
                 key={key}
                 onPress={() => {
                   setSysCategory(key);
+                  // The previous category's type (e.g. "tankless") means
+                  // nothing under a different one.
+                  setSysSystemType("");
                   // Appliances share one category, so there's nothing to
                   // base a default life on until the user names which
                   // appliance it is — that's filled in reactively below.
@@ -416,6 +423,7 @@ function ItemForm({
         labelPhotoUrls={labelPhotoUrls} setLabelPhotoUrls={setLabelPhotoUrls}
         expenseReceiptUrl={expenseReceiptUrl} setExpenseReceiptUrl={setExpenseReceiptUrl}
         sysBrand={sysBrand} setSysBrand={handleSysBrandChange}
+        sysSystemType={sysSystemType} setSysSystemType={setSysSystemType}
         sysModel={sysModel} setSysModel={setSysModel}
         sysSerial={sysSerial} setSysSerial={setSysSerial}
         sysCategory={sysCategory} setSysCategory={setSysCategory}

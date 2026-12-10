@@ -18,6 +18,7 @@ import SelectModal from "./SelectModal.js";
 import CurrencyInput from "./CurrencyInput.js";
 import FieldWarning from "./FieldWarning.js";
 import TimeSpentField from "./TimeSpentField.js";
+import SystemTypePicker from "./SystemTypePicker.js";
 
 const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
 const pickerBoxStyle = { borderWidth: 1, borderColor: "#E0E8D3", borderRadius: 8, overflow: "hidden" };
@@ -170,6 +171,7 @@ export default function ItemFields({
   labelPhotoUrls = [], setLabelPhotoUrls,
   expenseReceiptUrl, setExpenseReceiptUrl,
   sysBrand, setSysBrand,
+  sysSystemType, setSysSystemType,
   sysModel, setSysModel,
   sysSerial, setSysSerial,
   sysCategory, setSysCategory,
@@ -628,6 +630,9 @@ export default function ItemFields({
                 selectedValue={sysCategory}
                 onSelect={(value) => {
                   setSysCategory(value);
+                  // The previous category's type (e.g. "tankless") means
+                  // nothing under a different one.
+                  setSysSystemType("");
                   setCategoryDropdownOpen(false);
                 }}
                 onClose={() => setCategoryDropdownOpen(false)}
@@ -648,6 +653,9 @@ export default function ItemFields({
             </>
           )}
 
+          {!hideCategoryPicker || !!onChangeSystemType ? (
+            <SystemTypePicker category={sysCategory} type={sysSystemType} onPick={setSysSystemType} />
+          ) : null}
           {/* Appliances share one category, so what the appliance IS (Oven,
               Microwave) goes in this field instead of the maker - two
               appliances from the same manufacturer would otherwise look
