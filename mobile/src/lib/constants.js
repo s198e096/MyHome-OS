@@ -213,10 +213,17 @@ export const COMMON_SYSTEM_TASKS = {
   plumbing: [
     { title: "Inspect for leaks", recurrence: "semiannually" },
     { title: "Check water pressure", recurrence: "annually" },
+    { title: "Remove and clean the faucet aerators", recurrence: "semiannually" },
   ],
-  toilet: [{ title: "Check for leaks & running water", recurrence: "semiannually" }],
+  toilet: [
+    { title: "Check for leaks & running water", recurrence: "semiannually" },
+    { title: "Check toilet flapper and internal hardware for rot or leaks", recurrence: "annually" },
+  ],
   faucet: [{ title: "Check for drips & clean aerator", recurrence: "semiannually" }],
-  sink: [{ title: "Check for leaks under sink", recurrence: "semiannually" }],
+  sink: [
+    { title: "Check for leaks under sink", recurrence: "semiannually" },
+    { title: "Remove and clean the faucet aerators", recurrence: "semiannually" },
+  ],
   electrical: [
     { title: "Test smoke & CO detectors", recurrence: "monthly" },
     { title: "Test GFCI outlets", recurrence: "semiannually" },
@@ -244,6 +251,26 @@ export const COMMON_SYSTEM_TASKS = {
   ],
   garden: [{ title: "Trim trees & shrubs away from house", recurrence: "semiannually" }],
 };
+
+// Same idea as DEFAULT_APPLIANCE_LIFE_YEARS_RULES/APPLIANCE_ICON_RULES —
+// "appliance" is one shared category, so a task specific to one kind (e.g.
+// a fridge's door gasket) is matched on name instead of listed in
+// COMMON_SYSTEM_TASKS.appliance above, where it would otherwise be
+// suggested for every appliance.
+const COMMON_APPLIANCE_TASK_RULES = [
+  [/refrigerator|fridge/i, [{ title: "Clean rubber door gasket", recurrence: "quarterly" }]],
+];
+
+// The common tasks to suggest for one system: its category's list, plus —
+// for "appliance" systems — whichever name-specific tasks match its brand
+// (which holds the appliance's own name for this category, e.g.
+// "Refrigerator"; see systemIcon above).
+export function commonSystemTasks(sys) {
+  const base = COMMON_SYSTEM_TASKS[sys.category] || [];
+  if (sys.category !== "appliance" || !sys.brand) return base;
+  const extra = COMMON_APPLIANCE_TASK_RULES.find(([pattern]) => pattern.test(sys.brand))?.[1] || [];
+  return [...base, ...extra];
+}
 
 export function recurrenceLabel(key) {
   return RECURRENCE_LABEL[key] || key;
