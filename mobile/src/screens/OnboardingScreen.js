@@ -2026,11 +2026,63 @@ function EvChargerOnboardingStep({ onBack, onDone }) {
   );
 }
 
+// Order of the screens after the intro, used for the progress bar. Optional
+// sub-screens share a position with the screen they belong to.
+const PROGRESS_STEPS = [
+  ["property"],
+  ["review"],
+  ["hvac"],
+  ["water-heater"],
+  ["garage"],
+  ["gutters"],
+  ["plumbing-fixtures-ask", "plumbing-fixtures-add"],
+  ["generator"],
+  ["solar"],
+  ["ev-charger"],
+  ["appliances-ask", "appliances-checklist"],
+  ["systems-overview", "fill-details"],
+];
+
+// Thin bar pinned near the top of the screen (inside the gap above each step's
+// content) showing how far through onboarding the user is.
+function OnboardingProgressBar({ step }) {
+  const insets = useSafeAreaInsets();
+  const index = PROGRESS_STEPS.findIndex((group) => group.includes(step));
+  if (index < 0) return null;
+  const fraction = (index + 1) / PROGRESS_STEPS.length;
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: "absolute", top: insets.top + 6, left: 16, right: 16, flexDirection: "row", alignItems: "center", gap: 8 }}
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: PROGRESS_STEPS.length, now: index + 1 }}
+    >
+      <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: "#E0E8D3", overflow: "hidden" }}>
+        <View style={{ width: `${Math.round(fraction * 100)}%`, height: "100%", borderRadius: 3, backgroundColor: PRIMARY }} />
+      </View>
+      <Text className="text-[11px] font-semibold" style={{ color: PRIMARY }}>{Math.round(fraction * 100)}%</Text>
+    </View>
+  );
+}
+
 export default function OnboardingScreen() {
+  const [step, setStep] = useState("welcome");
+  return (
+    <View style={{ flex: 1 }}>
+      <OnboardingFlow onStepChange={setStep} />
+      <OnboardingProgressBar step={step} />
+    </View>
+  );
+}
+
+function OnboardingFlow({ onStepChange }) {
   const { saveProfile, systems } = useAppData();
   const { signOut } = useSession();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState("welcome");
+  useEffect(() => {
+    onStepChange(step);
+  }, [step, onStepChange]);
   const [propertyName, setPropertyName] = useState("");
   const [address, setAddress] = useState("");
   const [suggestions, setSuggestions] = useState([]);
