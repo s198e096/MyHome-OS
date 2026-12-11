@@ -37,7 +37,7 @@ const PROTOCOL_VERSION = "2025-06-18";
 const VALID_SYSTEM_CATEGORIES = [
   "hvac_indoor", "hvac_outdoor", "water_heater", "roof", "plumbing", "toilet", "faucet", "sink",
   "electrical", "generator", "solar", "ev_charger", "appliance", "windows", "exterior",
-  "garage_door", "gutters", "balcony", "deck", "garden",
+  "garage_door", "gutters", "balcony", "deck", "garden", "chimney",
 ];
 const VALID_RECURRENCES = ["daily", "weekly", "monthly", "quarterly", "semiannually", "annually"];
 

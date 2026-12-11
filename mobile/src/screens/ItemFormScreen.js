@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { PRIMARY, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, isBillCategory, systemName, defaultExpectedLifeYears } from "../lib/constants.js";
+import { PRIMARY, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, isBillCategory, systemName, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
+import { useAppData } from "../lib/app-data-context.js";
 import ItemFields, { initWarrantyRow } from "../components/ItemFields.js";
 import DeleteSystemModal from "../components/DeleteSystemModal.js";
 import BackButton from "../components/BackButton.js";
@@ -48,6 +49,8 @@ function ItemForm({
   onAddFurniture, onUpdateFurniture, onDeleteFurniture,
 }) {
   const isEdit = !!item;
+  const { profile } = useAppData();
+  const houseYearBuilt = profile?.yearBuilt ?? null;
   // New systems ask what type they are first, so the rest of the form (and
   // which fields apply, e.g. filter size) is tailored to that from the
   // start, rather than showing every field with a category picker buried
@@ -94,6 +97,7 @@ function ItemForm({
   const [sysModel, setSysModel] = useState(item?.model || "");
   const [sysSerial, setSysSerial] = useState(item?.serialNumber || "");
   const [sysCategory, setSysCategory] = useState(item?.category || replacesSystem?.category || "hvac_indoor");
+  const houseBuilt = kind === "system" && isHouseBuiltCategory(sysCategory);
   const [sysLocation, setSysLocation] = useState(item?.location || replacesSystem?.location || "");
   const [sysPurchaseDate, setSysPurchaseDate] = useState(item?.purchaseDate || "");
   const [sysPurchasePrice, setSysPurchasePrice] = useState(item?.purchasePrice != null ? String(item.purchasePrice) : "");
@@ -220,7 +224,7 @@ function ItemForm({
         // Partial saves are expected (e.g. just adding a receipt photo to a
         // system that isn't fully filled in yet), but a new system can't be
         // saved with nothing at all (an appliance needs its name).
-        if (!isEdit) {
+        if (!isEdit && !houseBuilt) {
           const problem = newSystemProblem({
             category: sysCategory,
             brand: sysBrand,
@@ -239,17 +243,18 @@ function ItemForm({
         const num = (s) => (s.trim() ? parseFloat(s) : null);
         const int = (s) => (s.trim() ? parseInt(s, 10) : null);
         const payload = {
-          brand: sysBrand.trim() || null,
+          brand: houseBuilt ? null : sysBrand.trim() || null,
           systemType: sysSystemType || null,
-          model: sysModel.trim() || null,
-          serialNumber: sysSerial.trim() || null,
+          model: houseBuilt ? null : sysModel.trim() || null,
+          serialNumber: houseBuilt ? null : sysSerial.trim() || null,
           category: sysCategory,
           location: sysLocation.trim(),
-          purchaseDate: sysPurchaseDate || null,
+          // A chimney is as old as the house; it has no brand/model/serial or warranty.
+          purchaseDate: houseBuilt ? houseBuiltInstallDate(houseYearBuilt) || null : sysPurchaseDate || null,
           purchasePrice: num(sysPurchasePrice),
           expectedLifeYears: int(sysLifeYears),
           replacementCost: num(sysReplacementCost),
-          warrantyExpiration: sysWarranty || null,
+          warrantyExpiration: houseBuilt ? null : sysWarranty || null,
           photoUrl: labelPhotoUrls[0] || null,
           filterSize: sysCategory === "hvac_indoor" ? sysFilterSize || null : null,
           warrantyRegistered: sysWarrantyRegistered,
@@ -258,7 +263,10 @@ function ItemForm({
         if (sysManualUrl && savedSystem) {
           await onAttachManual(savedSystem.id, savedSystem.brand, savedSystem.model, sysManualUrl);
         }
-        if (savedSystem) {
+        if (savedSystem && houseBuilt) {
+          // Nothing else to file: no receipts or warranties for a chimney.
+          for (const w of existingWarranties || []) await onDeleteWarranty(w.id);
+        } else if (savedSystem) {
           const name = systemName(savedSystem);
           // Label photos beyond the first (which is the system's own photo)
           // are filed as documents, so none of them is lost.
@@ -440,6 +448,7 @@ function ItemForm({
         sysManualUrl={sysManualUrl} setSysManualUrl={setSysManualUrl}
         receiptPhotoUrls={receiptPhotoUrls} setReceiptPhotoUrls={setReceiptPhotoUrls}
         warrantyPhotoUrls={warrantyPhotoUrls} setWarrantyPhotoUrls={setWarrantyPhotoUrls}
+        houseYearBuilt={houseYearBuilt}
         hideCategoryPicker={kind === "system" && !isEdit}
         onChangeSystemType={() => setCategoryChosen(false)}
       />
