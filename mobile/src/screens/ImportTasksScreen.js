@@ -26,6 +26,9 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
   // keep their recommended frequency.
   const [recurrenceOverrides, setRecurrenceOverrides] = useState({});
   const [editingTitle, setEditingTitle] = useState(null);
+  // Per-task start date overrides (title -> YYYY-MM-DD); tasks not in here
+  // use the default start date above.
+  const [dateOverrides, setDateOverrides] = useState({});
 
   function toggle(title) {
     setSelected((prev) => {
@@ -71,11 +74,15 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
   async function handleImport() {
     const defs = suggestions
       .filter((s) => selected.has(s.title))
-      .map((s) => ({ ...s, recurrence: recurrenceOverrides[s.title] || s.recurrence }));
-    if (defs.length === 0 || !startDate) return;
+      .map((s) => ({
+        ...s,
+        recurrence: recurrenceOverrides[s.title] || s.recurrence,
+        startDate: dateOverrides[s.title] || startDate,
+      }));
+    if (defs.length === 0 || defs.some((d) => !d.startDate)) return;
     setImporting(true);
     try {
-      await onImport(sys.id, defs, startDate);
+      await onImport(sys.id, defs);
       onBack();
     } finally {
       setImporting(false);
@@ -88,7 +95,7 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
       <Text className="text-[17px] font-semibold text-stone-900 mb-1">{systemShortName(sys)}</Text>
       <Text className="text-[12.5px] text-stone-500 mb-4">
         {suggestions.length > 0
-          ? "Pick the ones you want tracked. Tap a frequency to change it."
+          ? "Pick the ones you want tracked. Tap a frequency to change it; selected tasks get their own start date."
           : "Nothing new to suggest — you already have these, or we don't have suggestions for this type yet."}
       </Text>
 
@@ -98,11 +105,13 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
             {suggestions.map((def, i) => {
               const checked = selected.has(def.title);
               return (
-                <Pressable
+                <View
                   key={def.title}
+                  style={{ borderBottomWidth: i < suggestions.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
+                >
+                <Pressable
                   onPress={() => toggle(def.title)}
                   className="flex-row items-center justify-between py-2.5 active:opacity-60"
-                  style={{ borderBottomWidth: i < suggestions.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
                 >
                   <View className="flex-row items-center gap-2.5 flex-1 min-w-0">
                     <View
@@ -122,6 +131,14 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
                     <ChevronDown size={12} color="#78716c" />
                   </Pressable>
                 </Pressable>
+                {checked && (
+                  <DateField
+                    label="Start date"
+                    value={dateOverrides[def.title] || startDate}
+                    onChange={(v) => setDateOverrides((prev) => ({ ...prev, [def.title]: v }))}
+                  />
+                )}
+                </View>
               );
             })}
           </View>
@@ -142,7 +159,15 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
             onClose={() => setEditingTitle(null)}
           />
 
-          <DateField label="Start date" value={startDate} onChange={setStartDate} />
+          <DateField
+            label="Default start date"
+            value={startDate}
+            onChange={(v) => {
+              setStartDate(v);
+              // Changing the default resets per-task dates to follow it.
+              setDateOverrides({});
+            }}
+          />
 
           <Pressable
             onPress={handleImport}
