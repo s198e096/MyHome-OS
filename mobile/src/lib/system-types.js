@@ -42,25 +42,25 @@ export const HVAC_TYPES = {
     ],
   },
   heat_pump: {
-    label: "Central heat pump system",
+    label: "Central Heat Pump System",
     units: [
       { category: "hvac_indoor", brand: HVAC_INDOOR_NAME },
       { category: "hvac_outdoor", brand: HVAC_OUTDOOR_NAME },
     ],
   },
   mini_split: {
-    label: "Ductless mini split",
+    label: "Ductless Mini Split",
     units: [
       { category: "hvac_indoor", brand: HVAC_INDOOR_NAME },
       { category: "hvac_outdoor", brand: HVAC_OUTDOOR_NAME },
     ],
   },
   packaged: {
-    label: "Packaged HVAC system",
+    label: "Packaged HVAC System",
     units: [{ category: "hvac_outdoor", brand: HVAC_OUTDOOR_NAME }],
   },
   through_wall: {
-    label: "Through-wall AC",
+    label: "Through-Wall AC",
     units: [{ category: "hvac_indoor", brand: HVAC_INDOOR_NAME }],
   },
 };
@@ -232,7 +232,7 @@ export const EV_CHARGER_TYPES = {
     units: [{ category: "ev_charger", brand: "Level 2 EV charger (hardwired)" }],
   },
   level2_plugin: {
-    label: "Level 2 Charger — Plug-in",
+    label: "Level 2 Charger — Plug-In",
     hint: "Plugs into a dedicated outlet",
     units: [{ category: "ev_charger", brand: "Level 2 EV charger (plug-in)" }],
   },

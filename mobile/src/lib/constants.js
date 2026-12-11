@@ -40,7 +40,7 @@ export const CATEGORY_META = {
   hvac: { label: "HVAC", icon: Wind },
   hvac_indoor: { label: "HVAC - Indoor Unit", icon: Wind },
   hvac_outdoor: { label: "HVAC - Outdoor Unit", icon: Wind },
-  water_heater: { label: "Water heater", icon: Droplet },
+  water_heater: { label: "Water Heater", icon: Droplet },
   roof: { label: "Roof", icon: Home },
   plumbing: { label: "Plumbing", icon: Droplet },
   toilet: { label: "Toilet", icon: Toilet },
@@ -290,6 +290,13 @@ export function commonSystemTasks(sys) {
 
 export function recurrenceLabel(key) {
   return RECURRENCE_LABEL[key] || key;
+}
+
+// Every predefined task title in COMMON_SYSTEM_TASKS starts with a capital
+// letter, same as every category label above - a user-typed title should
+// match that instead of staying however they happened to type it.
+export function capitalizeFirst(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
 
 // Which categories each onboarding step offers, and in which order they're
