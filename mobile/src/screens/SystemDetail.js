@@ -6,6 +6,7 @@ import { ChevronRight, Pencil, Shield, ShieldCheck, Clock, FileText, Image as Im
 import { PRIMARY, CATEGORY_META, STATUS_COLOR, STATUS_BG, systemName, systemIcon } from "../lib/constants.js";
 import { TODAY, money, estimatedReplacementYear, replacementPlan, formatMonths, systemStatus } from "../lib/forecast.js";
 import { warrantyState } from "../lib/warranty-status.js";
+import { systemTypeSet } from "../lib/system-types.js";
 import LedgerRow from "../components/LedgerRow.js";
 import BackButton from "../components/BackButton.js";
 
@@ -146,6 +147,12 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
       </View>
 
       <View className="flex-row flex-wrap gap-2 mb-4">
+        {(() => {
+          const set = systemTypeSet(sys.category);
+          if (!set) return null;
+          const opt = set.options.find((o) => o.key === sys.systemType);
+          return <SpecTile label="Type" value={opt ? opt.label : sys.systemType || "Not set"} />;
+        })()}
         {!!sys.serialNumber && <SpecTile label="Serial" value={sys.serialNumber} mono />}
         <SpecTile
           label="Installed"
