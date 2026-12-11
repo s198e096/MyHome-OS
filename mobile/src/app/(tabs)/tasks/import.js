@@ -6,9 +6,9 @@ export default function ImportTasks() {
   const router = useRouter();
   const { systems, tasks, addTask } = useAppData();
 
-  async function handleImport(systemId, defs, startDate) {
+  async function handleImport(systemId, defs) {
     for (const def of defs) {
-      await addTask(def.title, startDate, systemId, def.recurrence);
+      await addTask(def.title, def.startDate, systemId, def.recurrence);
     }
   }
 
