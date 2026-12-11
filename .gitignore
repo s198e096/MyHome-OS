@@ -7,3 +7,4 @@ supabase/.temp/
 mobile/supabase/.temp/
 .vercel
 .env*
+supabase/functions/ask-assistant/eval/results/
