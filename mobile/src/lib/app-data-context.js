@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { FREE_SYSTEM_LIMIT, FILTER_OPTIONS, systemName, defaultExpectedLifeYears, capitalizeFirst } from "./constants.js";
+import { FREE_SYSTEM_LIMIT, FILTER_OPTIONS, systemName, defaultExpectedLifeYears } from "./constants.js";
 import { TODAY, CURRENT_YEAR, yearOf, daysUntil, computeForecast, nextDueAfterCompletion } from "./forecast.js";
 import { isManualsLibUrl, MANUALSLIB_NAME } from "./manual-links.js";
 import { syncTaskNotifications, clearTaskNotifications } from "./notifications.js";
@@ -256,15 +256,14 @@ export function AppDataProvider({ children }) {
   }
 
   async function addTask(title, dueDate, systemId, recurrence) {
-    const created = await db.tasks.add({ title: capitalizeFirst(title), dueDate, systemId, completed: false, recurrence: recurrence || null });
+    const created = await db.tasks.add({ title, dueDate, systemId, completed: false, recurrence: recurrence || null });
     setTasks((ts) => [...ts, created]);
     return created;
   }
 
   async function updateTask(id, patch) {
     const current = tasks.find((t) => t.id === id);
-    const normalizedPatch = patch.title != null ? { ...patch, title: capitalizeFirst(patch.title) } : patch;
-    const updated = await db.tasks.update(id, { ...current, ...normalizedPatch });
+    const updated = await db.tasks.update(id, { ...current, ...patch });
     setTasks((ts) => ts.map((t) => (t.id === id ? updated : t)));
     return updated;
   }

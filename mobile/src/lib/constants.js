@@ -292,13 +292,6 @@ export function recurrenceLabel(key) {
   return RECURRENCE_LABEL[key] || key;
 }
 
-// Every predefined task title in COMMON_SYSTEM_TASKS starts with a capital
-// letter, same as every category label above - a user-typed title should
-// match that instead of staying however they happened to type it.
-export function capitalizeFirst(s) {
-  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-}
-
 // Which categories each onboarding step offers, and in which order they're
 // walked through after the property step.
 export const ONBOARDING_SYSTEM_CATEGORIES = ["hvac_indoor", "hvac_outdoor", "water_heater", "plumbing", "electrical"];
