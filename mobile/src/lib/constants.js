@@ -40,7 +40,7 @@ export const CATEGORY_META = {
   hvac: { label: "HVAC", icon: Wind },
   hvac_indoor: { label: "HVAC - Indoor Unit", icon: Wind },
   hvac_outdoor: { label: "HVAC - Outdoor Unit", icon: Wind },
-  water_heater: { label: "Water heater", icon: Droplet },
+  water_heater: { label: "Water Heater", icon: Droplet },
   roof: { label: "Roof", icon: Home },
   plumbing: { label: "Plumbing", icon: Droplet },
   toilet: { label: "Toilet", icon: Toilet },
