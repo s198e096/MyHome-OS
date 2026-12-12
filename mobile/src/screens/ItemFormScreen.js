@@ -77,8 +77,12 @@ function ItemForm({
   const [hvacSuggestedType, setHvacSuggestedType] = useState(null);
   const [hvacCreating, setHvacCreating] = useState(false);
   const [hvacError, setHvacError] = useState("");
-  // Set once a two-unit type creates both systems - from then on this
-  // screen shows just the "tap each to fill it in" list, not the form.
+  // Picking a two-unit type doesn't create anything yet - just previews
+  // which units it needs, so backing out of here still leaves nothing
+  // behind. Only "Add systems" below actually creates them, at which
+  // point this becomes hvacBothUnits instead and the same page turns into
+  // the "tap each to fill it in" list.
+  const [hvacPendingUnits, setHvacPendingUnits] = useState(null);
   const [hvacBothUnits, setHvacBothUnits] = useState(null);
 
   const [title, setTitle] = useState(
@@ -372,9 +376,9 @@ function ItemForm({
   // Resolves one of the five HVAC configurations into either a single
   // category (most do need real brand/model entry, so the normal form
   // takes over from here, same as picking any other tile) or - for a
-  // split system - both systems at once, since one form can't collect two
-  // systems' details together.
-  async function handlePickHvacType(key) {
+  // split system - a preview of both units it needs. Nothing is created
+  // yet for the split case; see handleConfirmHvacUnits.
+  function handlePickHvacType(key) {
     const units = HVAC_TYPES[key].units;
     if (units.length === 1) {
       setSysCategory(units[0].category);
@@ -386,16 +390,22 @@ function ItemForm({
       return;
     }
     setHvacError("");
+    setHvacPendingUnits(units);
+    // Otherwise "hvacStep === 'pick'" would keep matching first and this
+    // page would never actually show the preview.
+    setHvacStep(null);
+  }
+
+  async function handleConfirmHvacUnits() {
+    setHvacError("");
     setHvacCreating(true);
     try {
       const created = [];
-      for (const unit of units) {
+      for (const unit of hvacPendingUnits) {
         created.push(await onAddSystem({ category: unit.category, brand: unit.brand, model: null, location: "" }));
       }
       setHvacBothUnits(created);
-      // Otherwise "hvacStep === 'pick'" would keep matching first and this
-      // page would never actually show the two systems just created.
-      setHvacStep(null);
+      setHvacPendingUnits(null);
     } catch {
       setHvacError("Couldn't add these systems. Try again.");
     } finally {
@@ -495,33 +505,62 @@ function ItemForm({
     );
   }
 
-  if (kind === "system" && !categoryChosen && hvacBothUnits) {
+  if (kind === "system" && !categoryChosen && (hvacPendingUnits || hvacBothUnits)) {
+    // Before "Add systems" is pressed, nothing exists yet - these rows are
+    // just a preview (category label/icon), not real systems to open.
+    const pending = !hvacBothUnits;
+    const rows = pending ? hvacPendingUnits : hvacBothUnits;
     return (
       <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
-        <BackButton onPress={onBack} className="mb-3" />
-        <Text className="text-[17px] font-semibold text-stone-900 mb-1">Both units added</Text>
+        <BackButton
+          onPress={pending ? () => { setHvacPendingUnits(null); setHvacStep("pick"); } : onBack}
+          disabled={hvacCreating}
+          className="mb-3"
+        />
+        <Text className="text-[17px] font-semibold text-stone-900 mb-1">{pending ? "Add both units?" : "Both units added"}</Text>
         <Text className="text-[12.5px] text-stone-500 mb-4">
-          That HVAC type includes an Indoor and an Outdoor unit, so we&apos;ve added both. Tap each to fill in its details.
+          {pending
+            ? "That HVAC type includes an Indoor and an Outdoor unit - both will be added as separate systems."
+            : "Tap each one to fill in its details."}
         </Text>
+
+        {!!hvacError && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{hvacError}</Text>}
+
         <View className="rounded-xl bg-white px-3 mb-6" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
-          {hvacBothUnits.map((sys, i) => {
-            const Icon = systemIcon(sys);
-            return (
-              <Pressable
-                key={sys.id}
-                onPress={() => onOpenSystem(sys.id)}
-                className="flex-row items-center justify-between py-2.5 active:opacity-60"
-                style={{ borderBottomWidth: i < hvacBothUnits.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
-              >
-                <View className="flex-row items-center gap-2 flex-1">
-                  <Icon size={16} color="#5F5B50" />
-                  <Text className="text-[13.5px] text-stone-800 flex-1" numberOfLines={1}>{systemName(sys)}</Text>
-                </View>
+          {rows.map((row, i) => {
+            const Icon = pending ? CATEGORY_META[row.category].icon : systemIcon(row);
+            const label = pending ? CATEGORY_META[row.category].label : systemName(row);
+            const rowStyle = { borderBottomWidth: i < rows.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" };
+            const inner = (
+              <View className="flex-row items-center gap-2 flex-1">
+                <Icon size={16} color="#5F5B50" />
+                <Text className="text-[13.5px] text-stone-800 flex-1" numberOfLines={1}>{label}</Text>
+              </View>
+            );
+            return pending ? (
+              <View key={row.category} className="flex-row items-center py-2.5" style={rowStyle}>
+                {inner}
+              </View>
+            ) : (
+              <Pressable key={row.id} onPress={() => onOpenSystem(row.id)} className="flex-row items-center justify-between py-2.5 active:opacity-60" style={rowStyle}>
+                {inner}
                 <ChevronRight size={15} color="#B8B4A8" />
               </Pressable>
             );
           })}
         </View>
+
+        {pending && (
+          <Pressable
+            onPress={handleConfirmHvacUnits}
+            disabled={hvacCreating}
+            className="w-full py-2.5 rounded-lg items-center flex-row justify-center gap-2 active:opacity-60"
+            style={{ backgroundColor: PRIMARY, opacity: hvacCreating ? 0.6 : undefined }}
+          >
+            {hvacCreating && <ActivityIndicator size="small" color="white" />}
+            <Text className="text-[13.5px] font-semibold text-white">{hvacCreating ? "Adding..." : "Add systems"}</Text>
+          </Pressable>
+        )}
       </ScrollView>
     );
   }
