@@ -637,14 +637,15 @@ export const db = {
   systemProblems: {
     add: (p) => insertRow("system_problems", systemProblemToRow(p), rowToSystemProblem),
   },
-  // Insert-only (see migration 0034) - no SELECT policy, so unlike every
-  // other `add` here this can't chain `.select()` to read the row back.
+  // Saved via the submit-support-message edge function rather than a plain
+  // insert, since it also best-effort files a GitHub issue (needs the
+  // GITHUB_TOKEN secret, which only an edge function can hold).
   supportMessages: {
     add: async ({ type, message, appVersion, platform }) => {
-      const { error } = await supabase
-        .from("support_messages")
-        .insert({ type, message, app_version: appVersion || null, platform: platform || null });
-      if (error) throw error;
+      const { error } = await supabase.functions.invoke("submit-support-message", {
+        body: { type, message, appVersion, platform },
+      });
+      if (error) throw await describeFunctionError(error);
     },
   },
   furniture: {
