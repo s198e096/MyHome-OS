@@ -1,13 +1,13 @@
 import { useRouter } from "expo-router";
 import { useAppData } from "../../../lib/app-data-context.js";
-import EditProfileScreen from "../../../screens/EditProfileScreen.js";
+import AccountDetailsScreen from "../../../screens/AccountDetailsScreen.js";
 
-export default function EditProfile() {
+export default function AccountDetails() {
   const router = useRouter();
   const { profile, saveProfile } = useAppData();
 
   return (
-    <EditProfileScreen
+    <AccountDetailsScreen
       profile={profile}
       onBack={() => router.back()}
       onSave={async (next) => {
