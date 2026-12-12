@@ -84,6 +84,21 @@ function ItemForm({
   // the "tap each to fill it in" list.
   const [hvacPendingUnits, setHvacPendingUnits] = useState(null);
   const [hvacBothUnits, setHvacBothUnits] = useState(null);
+  // Which of the five HVAC configurations was picked (e.g. "heat_pump") -
+  // both units it covers share this, and it can't be changed per-unit once
+  // picked (see the read-only type display in ItemFields for hvac systems).
+  const [hvacPendingType, setHvacPendingType] = useState(null);
+  // Details filled in for a pending unit before it's created - kept locally,
+  // keyed by category, so tapping into one and saving never touches the
+  // database. The full add-system form below is reused for this (photos, AI
+  // auto-fill, receipts/warranty and all), it just saves into here instead of
+  // calling onAddSystem - see openHvacUnitEditor and the "Save" branch in
+  // handleSubmit. Turned into real systems by handleConfirmHvacUnits.
+  const [hvacUnitDrafts, setHvacUnitDrafts] = useState({});
+  // Which pending unit's details form is open, if any - the sysXxx/photo/
+  // warranty state further down is shared scratch space for whichever one
+  // this is, loaded from (or saved back into) hvacUnitDrafts[hvacEditingUnit].
+  const [hvacEditingUnit, setHvacEditingUnit] = useState(null);
 
   const [title, setTitle] = useState(
     kind === "expense" ? item?.note || "" : kind === "furniture" ? item?.name || "" : item?.title || item?.label || ""
@@ -284,6 +299,17 @@ function ItemForm({
           filterSize: sysCategory === "hvac_indoor" ? sysFilterSize || null : null,
           warrantyRegistered: sysWarrantyRegistered,
         };
+
+        if (hvacEditingUnit) {
+          // Nothing is created yet - just remember what was filled in for
+          // this unit until "Add systems" is pressed on the overview.
+          setHvacUnitDrafts((prev) => ({
+            ...prev,
+            [hvacEditingUnit]: { payload, manualUrl: sysManualUrl, labelPhotoUrls, receiptPhotoUrls, warrantyPhotoUrls, warrantyList },
+          }));
+          setHvacEditingUnit(null);
+          return;
+        }
         const savedSystem = isEdit ? await onUpdateSystem(item.id, payload) : await onAddSystem(payload);
         if (sysManualUrl && savedSystem) {
           await onAttachManual(savedSystem.id, savedSystem.brand, savedSystem.model, sysManualUrl);
@@ -382,7 +408,7 @@ function ItemForm({
     const units = HVAC_TYPES[key].units;
     if (units.length === 1) {
       setSysCategory(units[0].category);
-      setSysSystemType("");
+      setSysSystemType(key);
       const fallback = defaultExpectedLifeYears(units[0].category, sysBrand);
       if (fallback != null) setSysLifeYears(String(fallback));
       setCategoryChosen(true);
@@ -390,10 +416,76 @@ function ItemForm({
       return;
     }
     setHvacError("");
+    setHvacPendingType(key);
     setHvacPendingUnits(units);
     // Otherwise "hvacStep === 'pick'" would keep matching first and this
     // page would never actually show the preview.
     setHvacStep(null);
+  }
+
+  function hvacUnitHasDetails(category) {
+    const p = hvacUnitDrafts[category]?.payload;
+    return !!(p?.brand && p?.model);
+  }
+
+  // Loads a pending unit's saved draft (or blank defaults) into the same
+  // sysXxx/photo/warranty state the full form below reads and writes - so
+  // that form can be reused as-is for a unit that doesn't exist yet.
+  function openHvacUnitEditor(category) {
+    const d = hvacUnitDrafts[category];
+    const p = d?.payload;
+    setSysCategory(category);
+    setSysBrand(p?.brand || "");
+    // Both units of a pair share the type picked on the previous page - it
+    // isn't something that can differ or be re-picked per unit.
+    setSysSystemType(hvacPendingType || "");
+    setSysModel(p?.model || "");
+    setSysSerial(p?.serialNumber || "");
+    setSysLocation(p?.location || "");
+    setSysPurchaseDate(p?.purchaseDate || "");
+    setSysPurchasePrice(p?.purchasePrice != null ? String(p.purchasePrice) : "");
+    if (p?.expectedLifeYears != null) {
+      setSysLifeYears(String(p.expectedLifeYears));
+    } else {
+      const fallback = defaultExpectedLifeYears(category, p?.brand || "");
+      setSysLifeYears(fallback != null ? String(fallback) : "");
+    }
+    setSysReplacementCost(p?.replacementCost != null ? String(p.replacementCost) : "");
+    setSysWarranty(p?.warrantyExpiration || "");
+    setSysFilterSize(p?.filterSize || "");
+    setSysWarrantyRegistered(!!p?.warrantyRegistered);
+    setSysManualUrl(d?.manualUrl || "");
+    setLabelPhotoUrls(d?.labelPhotoUrls || []);
+    setReceiptPhotoUrls(d?.receiptPhotoUrls || []);
+    setWarrantyPhotoUrls(d?.warrantyPhotoUrls || []);
+    setWarrantyList(d?.warrantyList || []);
+    setHvacEditingUnit(category);
+  }
+
+  // Everything handleSubmit would do after creating a brand-new system -
+  // attaching its manual, filing label/receipt/warranty photos as documents,
+  // and adding its warranty rows - run here instead once "Add systems"
+  // actually creates it, using the unit's saved draft.
+  async function attachSystemExtras(savedSystem, { manualUrl, labelPhotoUrls: labels, receiptPhotoUrls: receipts, warrantyPhotoUrls: warrantyPhotos, warrantyList: warrantyRows }) {
+    if (!savedSystem) return;
+    if (manualUrl) await onAttachManual(savedSystem.id, savedSystem.brand, savedSystem.model, manualUrl);
+    const name = systemName(savedSystem);
+    for (const [i, url] of labels.slice(1).entries()) {
+      await onAddDocument(`${name} Label ${i + 2}`, "Label", savedSystem.id, url);
+    }
+    for (const [i, url] of receipts.entries()) {
+      const label = receipts.length > 1 ? `${name} Receipt ${i + 1}` : `${name} Receipt`;
+      await onAddDocument(label, "Receipt", savedSystem.id, url);
+    }
+    for (const [i, url] of warrantyPhotos.entries()) {
+      const label = warrantyPhotos.length > 1 ? `${name} Warranty ${i + 1}` : `${name} Warranty`;
+      await onAddDocument(label, "Warranty", savedSystem.id, url);
+    }
+    for (const w of warrantyRows) {
+      if (w.type.trim() && w.expirationDate) {
+        await onAddWarranty(savedSystem.id, w.type.trim(), w.expirationDate, !!w.estimated);
+      }
+    }
   }
 
   async function handleConfirmHvacUnits() {
@@ -402,10 +494,16 @@ function ItemForm({
     try {
       const created = [];
       for (const unit of hvacPendingUnits) {
-        created.push(await onAddSystem({ category: unit.category, brand: unit.brand, model: null, location: "" }));
+        const d = hvacUnitDrafts[unit.category];
+        const payload = d ? d.payload : { category: unit.category, brand: unit.brand, model: null, location: "", systemType: hvacPendingType || null };
+        const savedSystem = await onAddSystem(payload);
+        created.push(savedSystem);
+        if (d) await attachSystemExtras(savedSystem, d);
       }
       setHvacBothUnits(created);
       setHvacPendingUnits(null);
+      setHvacUnitDrafts({});
+      setHvacPendingType(null);
     } catch {
       setHvacError("Couldn't add these systems. Try again.");
     } finally {
@@ -431,7 +529,7 @@ function ItemForm({
     }
   }
 
-  if (kind === "system" && !categoryChosen && hvacStep === "pick") {
+  if (kind === "system" && !categoryChosen && !hvacEditingUnit && hvacStep === "pick") {
     const current = HVAC_GUIDE_TREE[hvacGuideNode];
     return (
       <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
@@ -505,7 +603,7 @@ function ItemForm({
     );
   }
 
-  if (kind === "system" && !categoryChosen && (hvacPendingUnits || hvacBothUnits)) {
+  if (kind === "system" && !categoryChosen && !hvacEditingUnit && (hvacPendingUnits || hvacBothUnits)) {
     // Before "Add systems" is pressed, nothing exists yet - these rows are
     // just a preview (category label/icon), not real systems to open.
     const pending = !hvacBothUnits;
@@ -513,14 +611,14 @@ function ItemForm({
     return (
       <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
         <BackButton
-          onPress={pending ? () => { setHvacPendingUnits(null); setHvacStep("pick"); } : onBack}
+          onPress={pending ? () => { setHvacPendingUnits(null); setHvacUnitDrafts({}); setHvacPendingType(null); setHvacStep("pick"); } : onBack}
           disabled={hvacCreating}
           className="mb-3"
         />
         <Text className="text-[17px] font-semibold text-stone-900 mb-1">{pending ? "Add both units?" : "Both units added"}</Text>
         <Text className="text-[12.5px] text-stone-500 mb-4">
           {pending
-            ? "That HVAC type includes an Indoor and an Outdoor unit - both will be added as separate systems."
+            ? "That HVAC type includes an Indoor and an Outdoor unit - both will be added as separate systems. Tap each one to fill in its details first, or just add them as-is."
             : "Tap each one to fill in its details."}
         </Text>
 
@@ -528,8 +626,11 @@ function ItemForm({
 
         <View className="rounded-xl bg-white px-3 mb-6" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
           {rows.map((row, i) => {
-            const Icon = pending ? CATEGORY_META[row.category].icon : systemIcon(row);
-            const label = pending ? CATEGORY_META[row.category].label : systemName(row);
+            const meta = pending ? CATEGORY_META[row.category] : null;
+            const Icon = pending ? meta.icon : systemIcon(row);
+            const draftPayload = pending ? hvacUnitDrafts[row.category]?.payload : null;
+            const label = pending ? draftPayload?.brand || meta.label : systemName(row);
+            const done = pending ? hvacUnitHasDetails(row.category) : true;
             const rowStyle = { borderBottomWidth: i < rows.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" };
             const inner = (
               <View className="flex-row items-center gap-2 flex-1">
@@ -537,14 +638,23 @@ function ItemForm({
                 <Text className="text-[13.5px] text-stone-800 flex-1" numberOfLines={1}>{label}</Text>
               </View>
             );
-            return pending ? (
-              <View key={row.category} className="flex-row items-center py-2.5" style={rowStyle}>
+            return (
+              <Pressable
+                key={pending ? row.category : row.id}
+                onPress={() => (pending ? openHvacUnitEditor(row.category) : onOpenSystem(row.id))}
+                className="flex-row items-center justify-between py-2.5 active:opacity-60"
+                style={rowStyle}
+              >
                 {inner}
-              </View>
-            ) : (
-              <Pressable key={row.id} onPress={() => onOpenSystem(row.id)} className="flex-row items-center justify-between py-2.5 active:opacity-60" style={rowStyle}>
-                {inner}
-                <ChevronRight size={15} color="#B8B4A8" />
+                {pending ? (
+                  <View className="px-2 py-0.5 rounded-full" style={{ backgroundColor: done ? STATUS_BG.green : "#F2F0EA" }}>
+                    <Text className="text-[10.5px] font-semibold" style={{ color: done ? STATUS_COLOR.green : "#9C9890" }}>
+                      {done ? "Completed" : "Not started"}
+                    </Text>
+                  </View>
+                ) : (
+                  <ChevronRight size={15} color="#B8B4A8" />
+                )}
               </Pressable>
             );
           })}
@@ -565,7 +675,7 @@ function ItemForm({
     );
   }
 
-  if (kind === "system" && !categoryChosen) {
+  if (kind === "system" && !categoryChosen && !hvacEditingUnit) {
     const options = Object.entries(CATEGORY_META).filter(([key]) => key !== "hvac_indoor" && key !== "hvac_outdoor");
     return (
       <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
@@ -620,9 +730,16 @@ function ItemForm({
     >
       {/* Back from a new system abandons it: the form is rebuilt empty and
           shows the type page again, so nothing typed or uploaded here is still
-          there for the next system. ("Change type" below keeps what's entered.) */}
+          there for the next system. ("Change type" below keeps what's entered.)
+          Back out of a pending HVAC unit's details just discards this visit's
+          edits and returns to the two-unit overview - nothing to abandon, since
+          nothing here was created yet either way. */}
       <BackButton
-        onPress={guardLeave(() => (kind === "system" && !isEdit ? onDiscardDraft() : onBack()))}
+        onPress={
+          hvacEditingUnit
+            ? () => setHvacEditingUnit(null)
+            : guardLeave(() => (kind === "system" && !isEdit ? onDiscardDraft() : onBack()))
+        }
         className="mb-3"
       />
 

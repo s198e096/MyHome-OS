@@ -19,6 +19,7 @@ import CurrencyInput from "./CurrencyInput.js";
 import FieldWarning from "./FieldWarning.js";
 import TimeSpentField from "./TimeSpentField.js";
 import SystemTypePicker from "./SystemTypePicker.js";
+import { HVAC_TYPES } from "../lib/system-types.js";
 
 const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
 const pickerBoxStyle = { borderWidth: 1, borderColor: "#E0E8D3", borderRadius: 8, overflow: "hidden" };
@@ -660,7 +661,18 @@ export default function ItemFields({
             </>
           )}
 
-          {!hideCategoryPicker || !!onChangeSystemType ? (
+          {/* The HVAC type (which of the five configurations this is) was
+              already decided by the time an Indoor or Outdoor unit exists -
+              both units of a pair share it, so it's shown here read-only
+              rather than as a picker that could put them out of sync. */}
+          {sysCategory === "hvac_indoor" || sysCategory === "hvac_outdoor" ? (
+            !!HVAC_TYPES[sysSystemType] && (
+              <View className="rounded-xl bg-white p-3 mb-2" style={fieldStyle}>
+                <Text className="text-[11px] text-stone-500 mb-0.5">HVAC type</Text>
+                <Text className="text-[13.5px] font-semibold text-stone-800">{HVAC_TYPES[sysSystemType].label}</Text>
+              </View>
+            )
+          ) : !hideCategoryPicker || !!onChangeSystemType ? (
             <SystemTypePicker category={sysCategory} type={sysSystemType} onPick={setSysSystemType} />
           ) : null}
           {/* Appliances share one category, so what the appliance IS (Oven,
