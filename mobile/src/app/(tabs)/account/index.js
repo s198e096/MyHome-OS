@@ -22,7 +22,7 @@ export default function Account() {
         onOpenSupport={() => router.push("/account/support")}
         onSignOut={signOut}
         onDeleteAccount={() => router.push("/account/delete")}
-        onChangeAvatar={(type) => saveProfile({ avatarType: type })}
+        onChangeAvatar={(patch) => saveProfile(patch)}
         tutorial={tutorial?.step === 4 ? tutorial : null}
       />
     </AnimatedTabScreen>

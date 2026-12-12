@@ -214,6 +214,7 @@ const rowToProfile = (r) => ({
   onboardingCompleted: r.onboarding_completed,
   tutorialCompleted: r.tutorial_completed,
   avatarType: r.avatar_type,
+  avatarPhotoUrl: r.avatar_photo_url,
 });
 
 const profileToRow = (p) => ({
@@ -223,6 +224,7 @@ const profileToRow = (p) => ({
   phone: p.phone ?? null,
   address: p.address,
   avatar_type: p.avatarType || null,
+  avatar_photo_url: p.avatarPhotoUrl || null,
   property_name: p.propertyName || null,
   property_value: p.propertyValue ?? null,
   property_value_source: p.propertyValueSource || null,

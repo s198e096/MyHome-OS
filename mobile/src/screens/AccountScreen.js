@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { View, Text, Pressable, ScrollView, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronRight } from "lucide-react-native";
-import { PRIMARY, STATUS_COLOR, AVATAR_TYPES } from "../lib/constants.js";
+import { ChevronRight, Camera, Upload } from "lucide-react-native";
+import { STATUS_COLOR } from "../lib/constants.js";
+import { usePhotoUpload } from "../lib/use-photo-upload.js";
 import TutorialTip from "../components/TutorialTip.js";
 import Avatar from "../components/Avatar.js";
-
-const AVATAR_LABEL = { initials: "Initials", man: "Man", woman: "Woman" };
 
 const CATEGORIES = [
   { key: "details", label: "Account Details" },
@@ -21,11 +20,15 @@ export default function AccountScreen({
 }) {
   const insets = useSafeAreaInsets();
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
-  const avatarType = profile.avatarType || "initials";
-
-  function selectAvatarType(type) {
+  const hasPhoto = profile.avatarType === "photo" && !!profile.avatarPhotoUrl;
+  const { uploading, error, takePhoto, choosePhoto } = usePhotoUpload((url) => {
     setAvatarPickerOpen(false);
-    onChangeAvatar(type);
+    onChangeAvatar({ avatarType: "photo", avatarPhotoUrl: url });
+  });
+
+  function useInitials() {
+    setAvatarPickerOpen(false);
+    onChangeAvatar({ avatarType: "initials" });
   }
 
   const handlers = {
@@ -53,24 +56,35 @@ export default function AccountScreen({
             className="bg-white rounded-2xl p-4"
             style={{ width: "100%", maxWidth: 340, shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 10 }}
           >
-            <Text className="text-[15px] font-semibold text-stone-900 mb-3">Choose an avatar</Text>
-            <View className="flex-row justify-center gap-4">
-              {AVATAR_TYPES.map(({ key }) => {
-                const selected = key === avatarType;
-                return (
-                  <Pressable key={key} onPress={() => selectAvatarType(key)} className="items-center gap-1.5 active:opacity-60">
-                    <View
-                      className="rounded-full items-center justify-center"
-                      style={{ width: 56, height: 56, borderWidth: selected ? 3 : 0, borderColor: PRIMARY }}
-                    >
-                      <Avatar profile={{ ...profile, avatarType: key }} size={selected ? 50 : 56} />
-                    </View>
-                    <Text className="text-[11.5px]" style={{ color: selected ? PRIMARY : "#78716c", fontWeight: selected ? "700" : "400" }}>
-                      {AVATAR_LABEL[key]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <Text className="text-[15px] font-semibold text-stone-900 mb-3">Change avatar</Text>
+            <View className="items-center mb-4">
+              <Avatar profile={profile} size={72} />
+            </View>
+            {!!error && <Text className="text-[12px] mb-2 text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+            <View className="gap-2">
+              <Pressable
+                onPress={takePhoto}
+                disabled={uploading}
+                className="flex-row items-center justify-center gap-1.5 py-2.5 rounded-lg active:opacity-60"
+                style={{ borderWidth: 1, borderColor: "#D8D5CB", opacity: uploading ? 0.6 : undefined }}
+              >
+                <Camera size={15} color="#5F5B50" />
+                <Text className="text-[13px] font-semibold text-stone-700">{uploading ? "Uploading..." : "Take a photo"}</Text>
+              </Pressable>
+              <Pressable
+                onPress={choosePhoto}
+                disabled={uploading}
+                className="flex-row items-center justify-center gap-1.5 py-2.5 rounded-lg active:opacity-60"
+                style={{ borderWidth: 1, borderColor: "#D8D5CB", opacity: uploading ? 0.6 : undefined }}
+              >
+                <Upload size={15} color="#5F5B50" />
+                <Text className="text-[13px] font-semibold text-stone-700">{uploading ? "Uploading..." : "Choose from library"}</Text>
+              </Pressable>
+              {hasPhoto && (
+                <Pressable onPress={useInitials} disabled={uploading} className="py-2 items-center active:opacity-60">
+                  <Text className="text-[12.5px]" style={{ color: "#9C978C" }}>Use initials instead</Text>
+                </Pressable>
+              )}
             </View>
           </Pressable>
         </Pressable>
