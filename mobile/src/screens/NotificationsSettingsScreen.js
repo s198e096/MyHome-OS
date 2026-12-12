@@ -5,15 +5,9 @@ import { ChevronRight } from "lucide-react-native";
 import { PRIMARY } from "../lib/constants.js";
 import { REMINDER_HOUR_OPTIONS, reminderHourLabel } from "../lib/reminder-time.js";
 import SelectModal from "../components/SelectModal.js";
-import ReportsSection from "../components/ReportsSection.js";
 import BackButton from "../components/BackButton.js";
 
-// Task reminders (when they fire) plus the Home report section — the
-// latter doesn't really belong under "Notifications", but it's kept here
-// for now rather than given its own category yet.
-export default function NotificationsSettingsScreen({
-  onBack, reminderHour, onChangeReminderHour, reports, onBuyReport, onGenerateReport, onRecheckReport,
-}) {
+export default function NotificationsSettingsScreen({ onBack, reminderHour, onChangeReminderHour }) {
   const insets = useSafeAreaInsets();
   const [reminderPickerOpen, setReminderPickerOpen] = useState(false);
 
@@ -46,10 +40,6 @@ export default function NotificationsSettingsScreen({
         }}
         onClose={() => setReminderPickerOpen(false)}
       />
-
-      <View className="mb-6">
-        <ReportsSection reports={reports} onBuy={onBuyReport} onGenerate={onGenerateReport} onRecheck={onRecheckReport} />
-      </View>
     </ScrollView>
   );
 }

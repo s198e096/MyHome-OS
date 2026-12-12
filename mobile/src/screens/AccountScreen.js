@@ -92,7 +92,7 @@ export default function AccountScreen({
         <TutorialTip
           step={tutorial.step}
           total={tutorial.total}
-          text="Manage your account, house details, and plan here — and generate a Home Sale or Insurance Inventory PDF report anytime under Notifications."
+          text="Manage your account, house details, and plan here."
           onNext={tutorial.next}
           onSkip={tutorial.skip}
           className="mb-4"

@@ -21,6 +21,7 @@ const HOME_ACTIONS = [
   { value: "problem", label: "Report a problem in a system" },
   { value: "expense", label: "Report an expense" },
   { value: "upgrade", label: "Upgrade a system" },
+  { value: "report", label: "Generate a House Report" },
   { value: "request-service", label: "Request service (coming soon)" },
 ];
 
@@ -35,6 +36,7 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
     if (value === "problem") onNavigate("/report-problem");
     else if (value === "expense") onNavigate("/costs/new");
     else if (value === "upgrade") onNavigate("/upgrade-system");
+    else if (value === "report") onNavigate("/reports");
     else if (value === "request-service") setRequestServiceOpen(true);
     else onOpenAssistant();
   }
@@ -117,7 +119,7 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
           <TutorialTip
             step={tutorial.step}
             total={tutorial.total}
-            text="Tap here anytime to report a problem with a system, log an expense, upgrade a system, or chat with an AI that knows your home."
+            text="Tap here anytime to report a problem with a system, log an expense, upgrade a system, generate a house report, or chat with an AI that knows your home."
             onNext={tutorial.next}
             onSkip={tutorial.skip}
             className="w-full mt-3"
