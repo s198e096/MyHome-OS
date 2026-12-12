@@ -3,6 +3,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, Pressable 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PRIMARY, STATUS_COLOR } from "../lib/constants.js";
 import BackButton from "../components/BackButton.js";
+import { formSnapshot, formChanged } from "../lib/form-changes.js";
+import { useLeaveGuard } from "../lib/use-leave-guard.js";
 
 const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
 
@@ -30,6 +32,11 @@ export default function SupportMessageScreen({ type, onBack, onSubmit }) {
   const [sending, setSending] = useState(false);
   const [sentMessage, setSentMessage] = useState(false);
   const insets = useSafeAreaInsets();
+  // Once sent, there's nothing left to lose - the dialog shouldn't fire
+  // just because the typed text is still sitting in the field.
+  const currentSnapshot = formSnapshot({ message });
+  const [openedSnapshot] = useState(currentSnapshot);
+  const { guard: guardLeave, dialog: leaveDialog } = useLeaveGuard(!sentMessage && formChanged(openedSnapshot, currentSnapshot));
 
   async function handleSubmit() {
     if (!message.trim()) return setError("Enter a description before sending.");
@@ -53,7 +60,7 @@ export default function SupportMessageScreen({ type, onBack, onSubmit }) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <BackButton onPress={onBack} disabled={sending} className="mb-3" />
+        <BackButton onPress={guardLeave(onBack)} disabled={sending} className="mb-3" />
 
         <Text className="text-[17px] font-semibold text-stone-900 mb-1">{title}</Text>
 
@@ -95,6 +102,8 @@ export default function SupportMessageScreen({ type, onBack, onSubmit }) {
             </Pressable>
           </>
         )}
+
+        {leaveDialog}
       </ScrollView>
     </KeyboardAvoidingView>
   );
