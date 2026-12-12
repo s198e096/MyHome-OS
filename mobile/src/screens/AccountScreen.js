@@ -13,10 +13,11 @@ const CATEGORIES = [
   { key: "house", label: "House Details" },
   { key: "plan", label: "Plan & Membership" },
   { key: "notifications", label: "Notifications" },
+  { key: "support", label: "Support" },
 ];
 
 export default function AccountScreen({
-  profile, onOpenDetails, onOpenHouseDetails, onManagePlan, onOpenNotifications, onSignOut, onDeleteAccount, onChangeAvatar, tutorial,
+  profile, onOpenDetails, onOpenHouseDetails, onManagePlan, onOpenNotifications, onOpenSupport, onSignOut, onDeleteAccount, onChangeAvatar, tutorial,
 }) {
   const insets = useSafeAreaInsets();
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
@@ -27,7 +28,9 @@ export default function AccountScreen({
     onChangeAvatar(type);
   }
 
-  const handlers = { details: onOpenDetails, house: onOpenHouseDetails, plan: onManagePlan, notifications: onOpenNotifications };
+  const handlers = {
+    details: onOpenDetails, house: onOpenHouseDetails, plan: onManagePlan, notifications: onOpenNotifications, support: onOpenSupport,
+  };
 
   return (
     <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>

@@ -637,6 +637,16 @@ export const db = {
   systemProblems: {
     add: (p) => insertRow("system_problems", systemProblemToRow(p), rowToSystemProblem),
   },
+  // Insert-only (see migration 0034) - no SELECT policy, so unlike every
+  // other `add` here this can't chain `.select()` to read the row back.
+  supportMessages: {
+    add: async ({ type, message, appVersion, platform }) => {
+      const { error } = await supabase
+        .from("support_messages")
+        .insert({ type, message, app_version: appVersion || null, platform: platform || null });
+      if (error) throw error;
+    },
+  },
   furniture: {
     add: (f) => insertRow("furniture", furnitureToRow(f), rowToFurniture),
     update: (id, patch) => updateRow("furniture", id, furnitureToRow(patch), rowToFurniture),

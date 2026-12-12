@@ -19,6 +19,7 @@ export default function Account() {
         onOpenHouseDetails={() => router.push("/account/house-details")}
         onManagePlan={() => router.push("/account/plan")}
         onOpenNotifications={() => router.push("/account/notifications")}
+        onOpenSupport={() => router.push("/account/support")}
         onSignOut={signOut}
         onDeleteAccount={() => router.push("/account/delete")}
         onChangeAvatar={(type) => saveProfile({ avatarType: type })}
