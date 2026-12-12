@@ -8,7 +8,7 @@ const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
 
 const COPY = {
   bug: {
-    title: "Report a bug",
+    title: "Report a bug/File a complaint",
     prompt: "Describe what happened, and what you expected instead.",
     placeholder: "e.g. The app crashed when I tried to add a system...",
     sent: "Thanks — your bug report has been sent.",

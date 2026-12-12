@@ -7,7 +7,7 @@ const CONTACT_EMAIL = "saifelattar@gmail.com";
 
 const ROWS = [
   { key: "contact", label: "Contact us", sub: CONTACT_EMAIL },
-  { key: "bug", label: "Report a bug", sub: "Tell us what went wrong" },
+  { key: "bug", label: "Report a bug/File a complaint", sub: "Tell us what went wrong" },
   { key: "feedback", label: "Feedback & suggestions", sub: "Tell us what you'd like to see" },
 ];
 
