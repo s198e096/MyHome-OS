@@ -1,0 +1,101 @@
+import { useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, Pressable } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { PRIMARY, STATUS_COLOR } from "../lib/constants.js";
+import BackButton from "../components/BackButton.js";
+
+const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
+
+const COPY = {
+  bug: {
+    title: "Report a bug/File a complaint",
+    prompt: "Describe what happened, and what you expected instead.",
+    placeholder: "e.g. The app crashed when I tried to add a system...",
+    sent: "Thanks — your bug report has been sent.",
+  },
+  feedback: {
+    title: "Feedback & suggestions",
+    prompt: "Tell us what you think, or what you'd like to see.",
+    placeholder: "e.g. It'd be great if...",
+    sent: "Thanks — your feedback has been sent.",
+  },
+};
+
+// Shared by Report a bug and Feedback & suggestions - same form, just
+// different wording and where it's filed (see SupportScreen).
+export default function SupportMessageScreen({ type, onBack, onSubmit }) {
+  const { title, prompt, placeholder, sent } = COPY[type];
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sentMessage, setSentMessage] = useState(false);
+  const insets = useSafeAreaInsets();
+
+  async function handleSubmit() {
+    if (!message.trim()) return setError("Enter a description before sending.");
+    setError("");
+    setSending(true);
+    try {
+      await onSubmit(message.trim());
+      setSentMessage(true);
+    } catch {
+      setError("Couldn't send. Try again.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+      <ScrollView
+        className="flex-1 bg-[#F5F8F0] px-4"
+        style={{ paddingTop: insets.top + 20 }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <BackButton onPress={onBack} disabled={sending} className="mb-3" />
+
+        <Text className="text-[17px] font-semibold text-stone-900 mb-1">{title}</Text>
+
+        {sentMessage ? (
+          <>
+            <Text className="text-[13px] text-stone-500 mt-2 mb-4" style={{ lineHeight: 19 }}>{sent}</Text>
+            <Pressable
+              onPress={onBack}
+              className="w-full py-3 rounded-lg items-center active:opacity-60"
+              style={{ backgroundColor: PRIMARY }}
+            >
+              <Text className="text-white text-[13.5px] font-semibold">Done</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Text className="text-[12.5px] text-stone-500 mb-3">{prompt}</Text>
+            <TextInput
+              value={message}
+              onChangeText={setMessage}
+              placeholder={placeholder}
+              placeholderTextColor="#9C978C"
+              multiline
+              numberOfLines={6}
+              textAlignVertical="top"
+              className="w-full mb-3 px-3 py-2.5 rounded-lg text-[13.5px]"
+              style={[fieldStyle, { minHeight: 140 }]}
+            />
+
+            {!!error && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+
+            <Pressable
+              onPress={handleSubmit}
+              disabled={sending}
+              className="w-full py-2.5 rounded-lg items-center active:opacity-60"
+              style={{ backgroundColor: PRIMARY, opacity: sending ? 0.6 : undefined }}
+            >
+              <Text className="text-[13.5px] font-semibold text-white">{sending ? "Sending..." : "Send"}</Text>
+            </Pressable>
+          </>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

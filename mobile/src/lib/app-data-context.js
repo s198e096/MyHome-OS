@@ -104,7 +104,7 @@ export function AppDataProvider({ children }) {
         setSystemProblems(all.systemProblems);
         setFurniture(all.furniture);
         setEnergyChecks(checksResult);
-        setProfile({ ...profileRow, email: session.user.email });
+        setProfile({ ...profileRow, email: session.user.email, memberSince: session.user.created_at });
         setDataLoaded(true);
       } catch (err) {
         if (cancelled) return;
@@ -509,10 +509,10 @@ export function AppDataProvider({ children }) {
 
   async function saveProfile(next) {
     const updated = await saveProfileRow(session.user.id, { ...profile, ...next });
-    // email always comes from the session, never the profiles row (see the
-    // initial load below) — re-applied here too in case anything upstream
-    // ever reintroduces a stray `email` key in `updated`.
-    setProfile((p) => ({ ...p, ...updated, email: session.user.email }));
+    // email/memberSince always come from the session, never the profiles
+    // row (see the initial load above) — re-applied here too in case
+    // anything upstream ever reintroduces those keys in `updated`.
+    setProfile((p) => ({ ...p, ...updated, email: session.user.email, memberSince: session.user.created_at }));
   }
 
   async function resolvePropertyValuePrompt(accept) {
