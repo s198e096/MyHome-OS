@@ -393,6 +393,9 @@ function ItemForm({
         created.push(await onAddSystem({ category: unit.category, brand: unit.brand, model: null, location: "" }));
       }
       setHvacBothUnits(created);
+      // Otherwise "hvacStep === 'pick'" would keep matching first and this
+      // page would never actually show the two systems just created.
+      setHvacStep(null);
     } catch {
       setHvacError("Couldn't add these systems. Try again.");
     } finally {
