@@ -2,19 +2,13 @@ import { useState } from "react";
 import { View, Text, Pressable, ScrollView, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import * as WebBrowser from "expo-web-browser";
 import { Clock, CheckCircle2 } from "lucide-react-native";
 import { PRIMARY, HERO_BG_TOP, HERO_BG_BOTTOM, STATUS_COLOR, systemName } from "../lib/constants.js";
 import { CURRENT_YEAR, CURRENT_MONTH, daysUntil, money } from "../lib/forecast.js";
-import { fmtAddress, fmtPropertyName } from "../lib/address-format.js";
+import { fmtPropertyName } from "../lib/address-format.js";
 import SelectModal from "../components/SelectModal.js";
 import Avatar from "../components/Avatar.js";
 import TutorialTip, { Spotlight } from "../components/TutorialTip.js";
-
-// Where "Source: RentCast" on the property value card links to: RentCast's
-// property data page, which describes the value estimates the number comes from.
-const RENTCAST_URL = "https://www.rentcast.io/api";
-const LINK_BLUE = "#2563EB";
 
 const HOME_ACTIONS = [
   { value: "chat", label: "Chat with an AI agent about your home" },
@@ -310,36 +304,6 @@ export default function HomeScreen({
       />
 
       <View className="px-4">
-        {profile.propertyValue != null && (
-          <View className="rounded-xl bg-white p-3 mb-5" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
-            <View className="flex-row items-center justify-between">
-              <View className="flex-1">
-                <Text className="text-[11px] text-stone-400">Estimated property value</Text>
-                <Text className="text-[20px] font-bold" style={{ color: PRIMARY }}>{money(profile.propertyValue)}</Text>
-                <Text className="text-[11px] text-stone-400" numberOfLines={1}>{fmtAddress(profile.address)}</Text>
-              </View>
-            </View>
-            {profile.propertyValueSource && (
-              <View className="mt-2 pt-2" style={{ borderTopWidth: 1, borderTopColor: "#E7EEDB", borderStyle: "dashed" }}>
-                <Text className="text-[11px] text-stone-400">
-                  Source:{" "}
-                  {profile.propertyValueSource === "RentCast" ? (
-                    <Text
-                      accessibilityRole="link"
-                      onPress={() => WebBrowser.openBrowserAsync(RENTCAST_URL)}
-                      style={{ color: LINK_BLUE, textDecorationLine: "underline" }}
-                    >
-                      RentCast
-                    </Text>
-                  ) : (
-                    profile.propertyValueSource
-                  )}
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
-
         <UpcomingTasksList tasks={thisMonthTasks} systemById={systemById} onComplete={onCompleteTask} onPressTask={setTaskMenuTask} />
         <OverdueTasksList tasks={overdueTasks} systemById={systemById} onComplete={onCompleteTask} onPressTask={setTaskMenuTask} />
 
