@@ -58,6 +58,7 @@ export default function NewSystem() {
       hint={replacesSystem ? `Replacing ${systemShortName(replacesSystem)} — it'll be archived once you save.` : undefined}
       onBack={() => router.back()}
       onAddSystem={handleAddSystem}
+      onOpenSystem={(id) => router.push(`/systems/${id}/edit`)}
       onAttachManual={attachManualDocument}
       onAddDocument={addDocument}
       warranties={[]}
