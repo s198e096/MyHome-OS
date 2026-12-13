@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight, HelpCircle, Sparkles } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
 import { HVAC_TYPES, HVAC_GUIDE_TREE } from "../lib/system-types.js";
 import { useAppData } from "../lib/app-data-context.js";
 import ItemFields, { initWarrantyRow } from "../components/ItemFields.js";
@@ -99,6 +99,11 @@ function ItemForm({
   // warranty state further down is shared scratch space for whichever one
   // this is, loaded from (or saved back into) hvacUnitDrafts[hvacEditingUnit].
   const [hvacEditingUnit, setHvacEditingUnit] = useState(null);
+
+  // The "Plumbing" tile is just a grouping of its own real categories (see
+  // PLUMBING_CATEGORIES) - unlike HVAC, each one stands alone, so picking
+  // one sets the category directly, same as any other tile.
+  const [plumbingStep, setPlumbingStep] = useState(null); // null | "pick"
 
   const [title, setTitle] = useState(
     kind === "expense" ? item?.note || "" : kind === "furniture" ? item?.name || "" : item?.title || item?.label || ""
@@ -675,8 +680,48 @@ function ItemForm({
     );
   }
 
+  if (kind === "system" && !categoryChosen && plumbingStep === "pick") {
+    return (
+      <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
+        <BackButton onPress={() => setPlumbingStep(null)} className="mb-3" />
+        <Text className="text-[17px] font-semibold text-stone-900 mb-1">What type of plumbing system is this?</Text>
+        <Text className="text-[12.5px] text-stone-500 mb-4">We&apos;ll tailor the next page to what you&apos;re adding.</Text>
+        <View className="rounded-xl bg-white p-1.5 mb-6" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
+          {PLUMBING_CATEGORIES.map((key) => {
+            const meta = CATEGORY_META[key];
+            const Icon = meta.icon;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => {
+                  setSysCategory(key);
+                  setSysSystemType("");
+                  const fallback = defaultExpectedLifeYears(key, sysBrand);
+                  if (fallback != null) setSysLifeYears(String(fallback));
+                  setCategoryChosen(true);
+                  setPlumbingStep(null);
+                }}
+                className="flex-row items-center justify-between py-2.5 px-2.5 mb-1 rounded-lg active:opacity-60"
+              >
+                <View className="flex-row items-center gap-2.5 flex-1">
+                  <View className="items-center justify-center rounded-lg" style={{ width: 30, height: 30, backgroundColor: "#F5F8F0" }}>
+                    <Icon size={16} color="#5F5B50" />
+                  </View>
+                  <Text className="text-[13.5px] text-stone-800">{meta.label}</Text>
+                </View>
+                <ChevronRight size={15} color="#B8B4A8" />
+              </Pressable>
+            );
+          })}
+        </View>
+      </ScrollView>
+    );
+  }
+
   if (kind === "system" && !categoryChosen && !hvacEditingUnit) {
-    const options = Object.entries(CATEGORY_META).filter(([key]) => key !== "hvac_indoor" && key !== "hvac_outdoor");
+    const options = Object.entries(CATEGORY_META).filter(
+      ([key]) => key !== "hvac_indoor" && key !== "hvac_outdoor" && key !== "faucet" && key !== "sink" && !PLUMBING_CATEGORIES.includes(key)
+    );
     return (
       <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
         <BackButton onPress={guardLeave(onBack)} className="mb-3" />
@@ -691,6 +736,10 @@ function ItemForm({
                 onPress={() => {
                   if (key === "hvac") {
                     setHvacStep("pick");
+                    return;
+                  }
+                  if (key === "plumbing") {
+                    setPlumbingStep("pick");
                     return;
                   }
                   setSysCategory(key);

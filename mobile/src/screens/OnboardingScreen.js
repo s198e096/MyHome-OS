@@ -2510,8 +2510,8 @@ function OnboardingFlow({ onStepChange }) {
   if (step === "plumbing-fixtures-ask") {
     return (
       <YesNoPrompt
-        title="Add plumbing fixtures?"
-        question="Would you like to add toilets, faucets, or sinks?"
+        title="Add plumbing systems?"
+        question="Would you like to add your water supply, toilets, sinks and faucets, showers and tubs, or pumps?"
         onBack={() => setStep("gutters")}
         onYes={() => setStep("plumbing-fixtures-add")}
         onNo={() => setStep("generator")}
@@ -2523,10 +2523,10 @@ function OnboardingFlow({ onStepChange }) {
     return (
       <QuickAddStep
         key="plumbing-fixtures-add"
-        title="Add your fixtures"
-        subtitle="Toilets, faucets, sinks — add as many as you have, one at a time."
+        title="Add your plumbing"
+        subtitle="Water supply, toilets, sinks and faucets, showers and tubs, sump pumps, sewage ejectors — add as many as you have, one at a time."
         categories={ONBOARDING_FIXTURE_CATEGORIES}
-        doneLabel="Done with fixtures"
+        doneLabel="Done with plumbing"
         onDone={() => setStep("generator")}
         onBack={() => setStep("plumbing-fixtures-ask")}
       />

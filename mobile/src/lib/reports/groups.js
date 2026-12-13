@@ -3,7 +3,7 @@
 
 const MAJOR = new Set(["hvac", "hvac_indoor", "hvac_outdoor", "water_heater", "roof", "plumbing", "electrical", "generator", "solar", "ev_charger"]);
 const STRUCTURE = new Set(["windows", "exterior", "balcony", "deck", "garden"]);
-const FIXTURES = new Set(["toilet", "faucet", "sink"]);
+const FIXTURES = new Set(["toilet", "faucet", "sink", "water_supply", "sink_faucet", "shower_bathtub", "sump_pump", "sewage_ejector"]);
 
 export const GROUP_ORDER = ["Major systems", "Structure & exterior", "Plumbing fixtures", "Appliances"];
 
