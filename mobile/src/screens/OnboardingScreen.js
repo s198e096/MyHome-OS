@@ -1023,8 +1023,10 @@ async function applySystemUnits(units, { systems, addSystem, updateSystem }) {
 
 // Shared chrome for every screen in a guided system walkthrough (HVAC, water
 // heater, ...): a back button (when provided), a "Skip" link that confirms
-// before bailing out of the whole step, and the step's title.
-function OnboardingGuideScreen({ title, skipSubject, onBackPress, onSkip, children }) {
+// before bailing out of the whole step, and the step's title. `hideSkip` is
+// for a confirmation screen shown after the system was already added -
+// there's nothing left to skip by then.
+function OnboardingGuideScreen({ title, skipSubject, onBackPress, onSkip, hideSkip, children }) {
   const insets = useSafeAreaInsets();
   const [confirmingSkip, setConfirmingSkip] = useState(false);
 
@@ -1037,7 +1039,7 @@ function OnboardingGuideScreen({ title, skipSubject, onBackPress, onSkip, childr
       >
         <View className="flex-row items-center justify-between mb-3">
           {onBackPress ? <BackButton onPress={onBackPress} /> : <View />}
-          <SkipButton onPress={() => setConfirmingSkip(true)} />
+          {!hideSkip && <SkipButton onPress={() => setConfirmingSkip(true)} />}
         </View>
 
         <View style={{ flex: 1, justifyContent: "center" }}>
@@ -1122,6 +1124,31 @@ function TypePickerList({ types, suggestedKey, onSelect, saving, Icon }) {
   );
 }
 
+// What each HVAC configuration's unit(s) actually cover, shown on the
+// "confirm" step below - split out per type since they're not all the same
+// hardware (a heat pump or mini split has no furnace; a through-wall or
+// packaged unit is a single box doing both sides itself).
+const HVAC_UNIT_NOTES = {
+  furnace_ac: {
+    indoor: "Covers the furnace, evaporator coil, air filter, blower motor, and condensate drain — typically in a closet, basement, or attic.",
+    outdoor: "Covers the compressor, condenser coil, condenser fan, and refrigerant lines — the unit sitting outside your home.",
+  },
+  heat_pump: {
+    indoor: "Covers the air handler, evaporator coil, air filter, blower motor, and condensate drain — typically in a closet, basement, or attic.",
+    outdoor: "Covers the compressor, condenser coil, condenser fan, and refrigerant lines — the unit sitting outside your home.",
+  },
+  mini_split: {
+    indoor: "Covers the air handler, evaporator coil, air filter, blower fan, and condensate drain — mounted on a wall or ceiling in the room it serves.",
+    outdoor: "Covers the compressor, condenser coil, condenser fan, and refrigerant lines — the unit sitting outside your home.",
+  },
+  packaged: {
+    outdoor: "Covers the compressor, condenser coil, evaporator coil, blower motor, air filter, and refrigerant lines — one all-in-one unit outside (or on the roof of) your home.",
+  },
+  through_wall: {
+    indoor: "Covers the compressor, evaporator coil, condenser coil, blower motor, air filter, and condensate drain — one self-contained unit mounted through an exterior wall.",
+  },
+};
+
 // Dedicated HVAC walkthrough, run right after the property step and before
 // the rest of the systems. If an HVAC system already exists (e.g. added
 // manually, or this step was already completed once), skips straight to "do
@@ -1136,12 +1163,22 @@ function HvacOnboardingStep({ hasExisting, onBack, onDone }) {
   const [suggestedType, setSuggestedType] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Which type was picked - nothing is added yet; read in the "confirm"
+  // step below to say which unit(s) it covers and explain what each one
+  // is, and by confirmHvacUnits to actually add them.
+  const [pendingType, setPendingType] = useState(null);
 
-  async function applyHvacType(typeKey) {
+  function selectHvacType(typeKey) {
+    setError("");
+    setPendingType(typeKey);
+    setSubStep("confirm");
+  }
+
+  async function confirmHvacUnits() {
     setSaving(true);
     setError("");
     try {
-      await applySystemUnits(HVAC_TYPES[typeKey].units, { systems, addSystem, updateSystem });
+      await applySystemUnits(HVAC_TYPES[pendingType].units, { systems, addSystem, updateSystem });
       onDone();
     } catch {
       setError("Couldn't save. Try again.");
@@ -1227,14 +1264,50 @@ function HvacOnboardingStep({ hasExisting, onBack, onDone }) {
     );
   }
 
+  if (subStep === "confirm") {
+    const units = HVAC_TYPES[pendingType].units;
+    const hasIndoor = units.some((u) => u.category === "hvac_indoor");
+    const hasOutdoor = units.some((u) => u.category === "hvac_outdoor");
+    const notes = HVAC_UNIT_NOTES[pendingType];
+    return (
+      <OnboardingGuideScreen
+        title={hasIndoor && hasOutdoor ? "Add Indoor and Outdoor units?" : hasIndoor ? "Add Indoor unit?" : "Add Outdoor unit?"}
+        onBackPress={() => setSubStep("pick")}
+        hideSkip
+      >
+        {hasIndoor && (
+          <View className="rounded-xl bg-white p-3 mb-2" style={fieldStyle}>
+            <Text className="text-[12.5px] font-semibold text-stone-800 mb-1">Indoor unit</Text>
+            <Text className="text-[12px] text-stone-500" style={{ lineHeight: 17 }}>{notes.indoor}</Text>
+          </View>
+        )}
+        {hasOutdoor && (
+          <View className="rounded-xl bg-white p-3 mb-4" style={fieldStyle}>
+            <Text className="text-[12.5px] font-semibold text-stone-800 mb-1">Outdoor unit</Text>
+            <Text className="text-[12px] text-stone-500" style={{ lineHeight: 17 }}>{notes.outdoor}</Text>
+          </View>
+        )}
+        {!!error && <Text className="text-[12px] text-center mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+        <Pressable
+          onPress={confirmHvacUnits}
+          disabled={saving}
+          className="w-full py-2.5 rounded-lg items-center flex-row justify-center gap-2 active:opacity-60"
+          style={{ backgroundColor: PRIMARY, opacity: saving ? 0.6 : undefined }}
+        >
+          {saving && <ActivityIndicator size="small" color="white" />}
+          <Text className="text-[13.5px] font-semibold text-white">{saving ? "Adding..." : "Confirm"}</Text>
+        </Pressable>
+      </OnboardingGuideScreen>
+    );
+  }
+
   // subStep === "pick"
   return (
     <OnboardingGuideScreen {...guideScreenProps} onBackPress={() => setSubStep("know")} onSkip={onDone}>
       <Text className="text-[12.5px] text-stone-500 mb-3 text-center">
         {suggestedType ? "Based on your answers, this looks like your setup — tap to confirm, or pick a different one." : "Which best describes your system?"}
       </Text>
-      <TypePickerList types={HVAC_TYPES} suggestedKey={suggestedType} onSelect={applyHvacType} saving={saving} Icon={Icon} />
-      {!!error && <Text className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+      <TypePickerList types={HVAC_TYPES} suggestedKey={suggestedType} onSelect={selectHvacType} Icon={Icon} />
     </OnboardingGuideScreen>
   );
 }
