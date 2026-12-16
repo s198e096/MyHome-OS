@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight } from "lucide-react-native";
 import BackButton from "../components/BackButton.js";
 
-const CONTACT_EMAIL = "saifelattar@gmail.com";
+const CONTACT_EMAIL = "support@myhouseos.com";
 
 const ROWS = [
   { key: "contact", label: "Contact us", sub: CONTACT_EMAIL },
