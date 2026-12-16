@@ -2,21 +2,22 @@ import { useState } from "react";
 import { View, Text, Pressable, ScrollView, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import { Clock, CheckCircle2 } from "lucide-react-native";
+import { Clock, CheckCircle2, MessageCircle, AlertTriangle, Receipt, ArrowUpCircle, FileText, Wrench } from "lucide-react-native";
 import { PRIMARY, HERO_BG_TOP, HERO_BG_BOTTOM, STATUS_COLOR, systemName } from "../lib/constants.js";
 import { CURRENT_YEAR, CURRENT_MONTH, daysUntil, money } from "../lib/forecast.js";
 import { fmtPropertyName } from "../lib/address-format.js";
 import SelectModal from "../components/SelectModal.js";
+import ActionMenuModal from "../components/ActionMenuModal.js";
 import Avatar from "../components/Avatar.js";
 import TutorialTip, { Spotlight } from "../components/TutorialTip.js";
 
 const HOME_ACTIONS = [
-  { value: "chat", label: "Chat with an AI agent about your home" },
-  { value: "problem", label: "Report a problem in a system" },
-  { value: "expense", label: "Report an expense" },
-  { value: "upgrade", label: "Upgrade a system" },
-  { value: "report", label: "Generate a House Report" },
-  { value: "request-service", label: "Request service (coming soon)" },
+  { value: "chat", label: "Chat with AI", description: "Ask anything about your home", icon: MessageCircle },
+  { value: "problem", label: "Report a problem", description: "Something wrong with a system", icon: AlertTriangle },
+  { value: "expense", label: "Report an expense", description: "Log what you spent", icon: Receipt },
+  { value: "upgrade", label: "Upgrade a system", description: "Replace or improve a system", icon: ArrowUpCircle },
+  { value: "report", label: "House Report", description: "Generate a full report", icon: FileText },
+  { value: "request-service", label: "Request service", description: "Coming soon", icon: Wrench },
 ];
 
 function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedValue, onOpenAccount, onOpenAssistant, onNavigate, tutorial }) {
@@ -75,11 +76,10 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
             <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: "#F472B6" }} />
           </Pressable>
         </Spotlight>
-        <SelectModal
+        <ActionMenuModal
           visible={actionsOpen}
-          title="Actions"
-          options={HOME_ACTIONS}
-          selectedValue={null}
+          title="What would you like to do?"
+          actions={HOME_ACTIONS}
           onSelect={handleAction}
           onClose={() => setActionsOpen(false)}
         />
