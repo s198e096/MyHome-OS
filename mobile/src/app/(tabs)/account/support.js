@@ -2,7 +2,7 @@ import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 import SupportScreen from "../../../screens/SupportScreen.js";
 
-const CONTACT_EMAIL = "saifelattar@gmail.com";
+const CONTACT_EMAIL = "support@myhouseos.com";
 
 export default function Support() {
   const router = useRouter();
