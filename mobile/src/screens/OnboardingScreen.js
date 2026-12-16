@@ -17,6 +17,10 @@ import {
   systemIcon,
   defaultExpectedLifeYears,
 } from "../lib/constants.js";
+import {
+  HVAC_TYPES, HVAC_GUIDE_TREE, WATER_HEATER_TYPES, WATER_HEATER_GUIDE_TREE, GENERATOR_TYPES, GENERATOR_GUIDE_TREE,
+  SOLAR_TYPES, SOLAR_GUIDE_TREE, EV_CHARGER_TYPES, EV_CHARGER_GUIDE_TREE, GENERIC_UNIT_LABELS,
+} from "../lib/system-types.js";
 import { autocompleteAddress } from "../lib/mapbox.js";
 import { fetchPropertyDetails, scanSystemLabel, scanWarrantyDocs } from "../lib/db.js";
 import { money } from "../lib/forecast.js";
@@ -992,266 +996,6 @@ function SystemDetailsStep({ system, onDone }) {
   );
 }
 
-// Default names for the units a guided HVAC walkthrough creates: the same
-// labels the unguided path falls back to, so both routes read the same. The
-// user can rename either whenever they like.
-const HVAC_INDOOR_NAME = CATEGORY_META.hvac_indoor.label;
-const HVAC_OUTDOOR_NAME = CATEGORY_META.hvac_outdoor.label;
-
-// Placeholder names earlier versions wrote for HVAC units. Systems saved back
-// then still carry them, so they must keep counting as placeholders (see
-// GENERIC_UNIT_LABELS below).
-const LEGACY_HVAC_LABELS = [
-  "Gas furnace",
-  "Central AC condenser",
-  "Heat pump air handler",
-  "Heat pump outdoor unit",
-  "Mini split indoor head",
-  "Mini split outdoor compressor",
-  "Packaged HVAC unit",
-  "Through-wall AC unit",
-];
-
-// The five HVAC configurations we can recognize. Each maps to one or two
-// actual system entries (most configurations split into an indoor and an
-// outdoor unit) — the real brand/model are left for the user to fill in
-// later via the regular details walkthrough, but `brand` holds the default
-// name ("HVAC - Indoor Unit" / "HVAC - Outdoor Unit"). Deliberately not
-// `model`: systemHasDetails() requires both brand and model before marking a
-// system "Completed", so leaving model unset here (as every quick-add path
-// does) keeps picking a type alone from looking like a finished walkthrough.
-const HVAC_TYPES = {
-  furnace_ac: {
-    label: "Gas Furnace + Central AC",
-    hint: "Most common",
-    units: [
-      { category: "hvac_indoor", brand: HVAC_INDOOR_NAME },
-      { category: "hvac_outdoor", brand: HVAC_OUTDOOR_NAME },
-    ],
-  },
-  heat_pump: {
-    label: "Central heat pump system",
-    units: [
-      { category: "hvac_indoor", brand: HVAC_INDOOR_NAME },
-      { category: "hvac_outdoor", brand: HVAC_OUTDOOR_NAME },
-    ],
-  },
-  mini_split: {
-    label: "Ductless mini split",
-    units: [
-      { category: "hvac_indoor", brand: HVAC_INDOOR_NAME },
-      { category: "hvac_outdoor", brand: HVAC_OUTDOOR_NAME },
-    ],
-  },
-  packaged: {
-    label: "Packaged HVAC system",
-    units: [{ category: "hvac_outdoor", brand: HVAC_OUTDOOR_NAME }],
-  },
-  through_wall: {
-    label: "Through-wall AC",
-    units: [{ category: "hvac_indoor", brand: HVAC_INDOOR_NAME }],
-  },
-};
-
-// A short decision tree for "Guide me" — each node is a yes/no question;
-// "yes"/"no" point to either another node key, or directly to an HVAC_TYPES
-// key once the answers resolve to a specific configuration.
-const HVAC_GUIDE_TREE = {
-  start: {
-    text: "Do you have ductwork — vents in the ceiling or floor throughout the house?",
-    yes: "packaged_check",
-    no: "wall_unit",
-  },
-  packaged_check: {
-    text: "Is there a single box outside (often on the roof or a concrete pad) that handles both heating and cooling by itself, with no separate furnace indoors?",
-    yes: "packaged",
-    no: "heat_source",
-  },
-  heat_source: {
-    text: "Does the heat come from a gas furnace indoors (a flame or pilot light), rather than a heat pump outside?",
-    yes: "furnace_ac",
-    no: "heat_pump",
-  },
-  wall_unit: {
-    text: "Is it a single unit built into one wall, cooling just that room — not a separate box outside connected by a thin pipe?",
-    yes: "through_wall",
-    no: "mini_split",
-  },
-};
-
-// The five water heater types we can recognize. Unlike HVAC these are
-// always a single unit — the real brand/model are left for later, but
-// `brand` gets a descriptive placeholder (see the note on HVAC_TYPES above
-// for why it's `brand` and not `model`).
-const WATER_HEATER_TYPES = {
-  tank: {
-    label: "Conventional Tank Water Heater",
-    hint: "Most common",
-    units: [{ category: "water_heater", brand: "Conventional tank water heater" }],
-  },
-  tankless: {
-    label: "Tankless (On-Demand) Water Heater",
-    units: [{ category: "water_heater", brand: "Tankless water heater" }],
-  },
-  heat_pump_wh: {
-    label: "Heat Pump (Hybrid) Water Heater",
-    units: [{ category: "water_heater", brand: "Heat pump (hybrid) water heater" }],
-  },
-  solar: {
-    label: "Solar Water Heater",
-    units: [{ category: "water_heater", brand: "Solar water heater" }],
-  },
-  point_of_use: {
-    label: "Point-of-Use Water Heater",
-    units: [{ category: "water_heater", brand: "Point-of-use water heater" }],
-  },
-};
-
-// Decision tree for the water heater "Guide me" flow — same shape as
-// HVAC_GUIDE_TREE above.
-const WATER_HEATER_GUIDE_TREE = {
-  start: {
-    text: "Is there a tank that stores a large amount of hot water (usually 40–80 gallons)?",
-    yes: "tank_fan_check",
-    no: "single_fixture_check",
-  },
-  tank_fan_check: {
-    text: "Does it have a fan on top, or make a humming/compressor sound like a mini air conditioner?",
-    yes: "heat_pump_wh",
-    no: "solar_check",
-  },
-  solar_check: {
-    text: "Are there solar panels or a collector on the roof connected to it?",
-    yes: "solar",
-    no: "tank",
-  },
-  single_fixture_check: {
-    text: "Is it a small unit installed right at (or under) a single sink or fixture, just for that one tap?",
-    yes: "point_of_use",
-    no: "tankless",
-  },
-};
-
-// The four backup generator types we can recognize. Always a single unit.
-const GENERATOR_TYPES = {
-  standby: {
-    label: "Standby Generator",
-    hint: "Most common",
-    units: [{ category: "generator", brand: "Standby generator" }],
-  },
-  portable: {
-    label: "Portable Generator",
-    units: [{ category: "generator", brand: "Portable generator" }],
-  },
-  inverter: {
-    label: "Inverter Generator",
-    units: [{ category: "generator", brand: "Inverter generator" }],
-  },
-  diesel: {
-    label: "Diesel Generator",
-    units: [{ category: "generator", brand: "Diesel generator" }],
-  },
-};
-
-// Decision tree for the generator "Guide me" flow — same shape as the
-// others above.
-const GENERATOR_GUIDE_TREE = {
-  start: {
-    text: "Is it permanently installed outside and turns on automatically during a power outage, without you starting it?",
-    yes: "fuel_check",
-    no: "size_check",
-  },
-  fuel_check: {
-    text: "Does it run on diesel fuel, rather than natural gas or propane?",
-    yes: "diesel",
-    no: "standby",
-  },
-  size_check: {
-    text: "Is it a small, quiet unit you'd carry by a handle — rather than a larger wheeled unit you roll into place?",
-    yes: "inverter",
-    no: "portable",
-  },
-};
-
-// The three solar panel installations we can recognize. Always a single
-// unit.
-const SOLAR_TYPES = {
-  roof_mounted: {
-    label: "Roof-Mounted Solar Panels",
-    hint: "Most common",
-    units: [{ category: "solar", brand: "Roof-mounted solar panels" }],
-  },
-  ground_mounted: {
-    label: "Ground-Mounted Solar Panels",
-    units: [{ category: "solar", brand: "Ground-mounted solar panels" }],
-  },
-  roof_tiles: {
-    label: "Solar Roof Tiles / Shingles",
-    units: [{ category: "solar", brand: "Solar roof tiles / shingles" }],
-  },
-};
-
-// Decision tree for the solar panel "Guide me" flow — same shape as the
-// others above.
-const SOLAR_GUIDE_TREE = {
-  start: {
-    text: "Are the panels mounted on the ground or a pole away from the house, rather than on the roof?",
-    yes: "ground_mounted",
-    no: "tile_check",
-  },
-  tile_check: {
-    text: "Do the panels look like a normal roof surface itself (flat, shingle-like), rather than separate panels racked on top of the roof?",
-    yes: "roof_tiles",
-    no: "roof_mounted",
-  },
-};
-
-// The three EV charger configurations we can recognize — Level 1, and
-// Level 2 split into hardwired vs. plug-in. Always a single unit.
-const EV_CHARGER_TYPES = {
-  level1: {
-    label: "Level 1 Charger",
-    hint: "Plugs into a standard outlet",
-    units: [{ category: "ev_charger", brand: "Level 1 EV charger" }],
-  },
-  level2_hardwired: {
-    label: "Level 2 Charger — Hardwired",
-    hint: "Wired directly, no plug",
-    units: [{ category: "ev_charger", brand: "Level 2 EV charger (hardwired)" }],
-  },
-  level2_plugin: {
-    label: "Level 2 Charger — Plug-in",
-    hint: "Plugs into a dedicated outlet",
-    units: [{ category: "ev_charger", brand: "Level 2 EV charger (plug-in)" }],
-  },
-};
-
-// Decision tree for the EV charger "Guide me" flow — first distinguishes
-// Level 1 from Level 2, then (within Level 2) hardwired from plug-in.
-const EV_CHARGER_GUIDE_TREE = {
-  start: {
-    text: "Does it plug into a regular wall outlet (the kind you'd plug a toaster into), charging slowly overnight?",
-    yes: "level1",
-    no: "hardwire_check",
-  },
-  hardwire_check: {
-    text: "Is it wired directly into your electrical panel, with no plug or outlet at all?",
-    yes: "level2_hardwired",
-    no: "level2_plugin",
-  },
-};
-
-// Every placeholder label a guided walkthrough can write into `brand` (see
-// HVAC_TYPES above for why it's `brand` and not `model`). SystemDetailsStep
-// uses this to tell a real, user/scan-provided brand apart from one of these
-// placeholders, so it knows whether a label photo still needs auto-scanning.
-const GENERIC_UNIT_LABELS = new Set([
-  ...LEGACY_HVAC_LABELS,
-  ...[HVAC_TYPES, WATER_HEATER_TYPES, GENERATOR_TYPES, SOLAR_TYPES, EV_CHARGER_TYPES].flatMap((types) =>
-    Object.values(types).flatMap((t) => t.units.map((u) => u.brand))
-  ),
-]);
-
 // Creates/updates the system entries for a chosen type's unit list — shared
 // by every guided walkthrough (HVAC, water heater, ...). Reuses any existing
 // system of the matching category (whether a bare one with no brand set, or
@@ -1279,8 +1023,10 @@ async function applySystemUnits(units, { systems, addSystem, updateSystem }) {
 
 // Shared chrome for every screen in a guided system walkthrough (HVAC, water
 // heater, ...): a back button (when provided), a "Skip" link that confirms
-// before bailing out of the whole step, and the step's title.
-function OnboardingGuideScreen({ title, skipSubject, onBackPress, onSkip, children }) {
+// before bailing out of the whole step, and the step's title. `hideSkip` is
+// for a confirmation screen shown after the system was already added -
+// there's nothing left to skip by then.
+function OnboardingGuideScreen({ title, skipSubject, onBackPress, onSkip, hideSkip, children }) {
   const insets = useSafeAreaInsets();
   const [confirmingSkip, setConfirmingSkip] = useState(false);
 
@@ -1293,7 +1039,7 @@ function OnboardingGuideScreen({ title, skipSubject, onBackPress, onSkip, childr
       >
         <View className="flex-row items-center justify-between mb-3">
           {onBackPress ? <BackButton onPress={onBackPress} /> : <View />}
-          <SkipButton onPress={() => setConfirmingSkip(true)} />
+          {!hideSkip && <SkipButton onPress={() => setConfirmingSkip(true)} />}
         </View>
 
         <View style={{ flex: 1, justifyContent: "center" }}>
@@ -1378,6 +1124,31 @@ function TypePickerList({ types, suggestedKey, onSelect, saving, Icon }) {
   );
 }
 
+// What each HVAC configuration's unit(s) actually cover, shown on the
+// "confirm" step below - split out per type since they're not all the same
+// hardware (a heat pump or mini split has no furnace; a through-wall or
+// packaged unit is a single box doing both sides itself).
+const HVAC_UNIT_NOTES = {
+  furnace_ac: {
+    indoor: "Covers the furnace, evaporator coil, air filter, blower motor, and condensate drain — typically in a closet, basement, or attic.",
+    outdoor: "Covers the compressor, condenser coil, condenser fan, and refrigerant lines — the unit sitting outside your home.",
+  },
+  heat_pump: {
+    indoor: "Covers the air handler, evaporator coil, air filter, blower motor, and condensate drain — typically in a closet, basement, or attic.",
+    outdoor: "Covers the compressor, condenser coil, condenser fan, and refrigerant lines — the unit sitting outside your home.",
+  },
+  mini_split: {
+    indoor: "Covers the air handler, evaporator coil, air filter, blower fan, and condensate drain — mounted on a wall or ceiling in the room it serves.",
+    outdoor: "Covers the compressor, condenser coil, condenser fan, and refrigerant lines — the unit sitting outside your home.",
+  },
+  packaged: {
+    outdoor: "Covers the compressor, condenser coil, evaporator coil, blower motor, air filter, and refrigerant lines — one all-in-one unit outside (or on the roof of) your home.",
+  },
+  through_wall: {
+    indoor: "Covers the compressor, evaporator coil, condenser coil, blower motor, air filter, and condensate drain — one self-contained unit mounted through an exterior wall.",
+  },
+};
+
 // Dedicated HVAC walkthrough, run right after the property step and before
 // the rest of the systems. If an HVAC system already exists (e.g. added
 // manually, or this step was already completed once), skips straight to "do
@@ -1392,12 +1163,22 @@ function HvacOnboardingStep({ hasExisting, onBack, onDone }) {
   const [suggestedType, setSuggestedType] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Which type was picked - nothing is added yet; read in the "confirm"
+  // step below to say which unit(s) it covers and explain what each one
+  // is, and by confirmHvacUnits to actually add them.
+  const [pendingType, setPendingType] = useState(null);
 
-  async function applyHvacType(typeKey) {
+  function selectHvacType(typeKey) {
+    setError("");
+    setPendingType(typeKey);
+    setSubStep("confirm");
+  }
+
+  async function confirmHvacUnits() {
     setSaving(true);
     setError("");
     try {
-      await applySystemUnits(HVAC_TYPES[typeKey].units, { systems, addSystem, updateSystem });
+      await applySystemUnits(HVAC_TYPES[pendingType].units, { systems, addSystem, updateSystem });
       onDone();
     } catch {
       setError("Couldn't save. Try again.");
@@ -1483,14 +1264,50 @@ function HvacOnboardingStep({ hasExisting, onBack, onDone }) {
     );
   }
 
+  if (subStep === "confirm") {
+    const units = HVAC_TYPES[pendingType].units;
+    const hasIndoor = units.some((u) => u.category === "hvac_indoor");
+    const hasOutdoor = units.some((u) => u.category === "hvac_outdoor");
+    const notes = HVAC_UNIT_NOTES[pendingType];
+    return (
+      <OnboardingGuideScreen
+        title={hasIndoor && hasOutdoor ? "Add Indoor and Outdoor units?" : hasIndoor ? "Add Indoor unit?" : "Add Outdoor unit?"}
+        onBackPress={() => setSubStep("pick")}
+        hideSkip
+      >
+        {hasIndoor && (
+          <View className="rounded-xl bg-white p-3 mb-2" style={fieldStyle}>
+            <Text className="text-[12.5px] font-semibold text-stone-800 mb-1">Indoor unit</Text>
+            <Text className="text-[12px] text-stone-500" style={{ lineHeight: 17 }}>{notes.indoor}</Text>
+          </View>
+        )}
+        {hasOutdoor && (
+          <View className="rounded-xl bg-white p-3 mb-4" style={fieldStyle}>
+            <Text className="text-[12.5px] font-semibold text-stone-800 mb-1">Outdoor unit</Text>
+            <Text className="text-[12px] text-stone-500" style={{ lineHeight: 17 }}>{notes.outdoor}</Text>
+          </View>
+        )}
+        {!!error && <Text className="text-[12px] text-center mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+        <Pressable
+          onPress={confirmHvacUnits}
+          disabled={saving}
+          className="w-full py-2.5 rounded-lg items-center flex-row justify-center gap-2 active:opacity-60"
+          style={{ backgroundColor: PRIMARY, opacity: saving ? 0.6 : undefined }}
+        >
+          {saving && <ActivityIndicator size="small" color="white" />}
+          <Text className="text-[13.5px] font-semibold text-white">{saving ? "Adding..." : "Confirm"}</Text>
+        </Pressable>
+      </OnboardingGuideScreen>
+    );
+  }
+
   // subStep === "pick"
   return (
     <OnboardingGuideScreen {...guideScreenProps} onBackPress={() => setSubStep("know")} onSkip={onDone}>
       <Text className="text-[12.5px] text-stone-500 mb-3 text-center">
         {suggestedType ? "Based on your answers, this looks like your setup — tap to confirm, or pick a different one." : "Which best describes your system?"}
       </Text>
-      <TypePickerList types={HVAC_TYPES} suggestedKey={suggestedType} onSelect={applyHvacType} saving={saving} Icon={Icon} />
-      {!!error && <Text className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+      <TypePickerList types={HVAC_TYPES} suggestedKey={suggestedType} onSelect={selectHvacType} Icon={Icon} />
     </OnboardingGuideScreen>
   );
 }
@@ -2282,11 +2099,63 @@ function EvChargerOnboardingStep({ onBack, onDone }) {
   );
 }
 
+// Order of the screens after the intro, used for the progress bar. Optional
+// sub-screens share a position with the screen they belong to.
+const PROGRESS_STEPS = [
+  ["property"],
+  ["review"],
+  ["hvac"],
+  ["water-heater"],
+  ["garage"],
+  ["gutters"],
+  ["plumbing-fixtures-ask", "plumbing-fixtures-add"],
+  ["generator"],
+  ["solar"],
+  ["ev-charger"],
+  ["appliances-ask", "appliances-checklist"],
+  ["systems-overview", "fill-details"],
+];
+
+// Thin bar pinned near the top of the screen (inside the gap above each step's
+// content) showing how far through onboarding the user is.
+function OnboardingProgressBar({ step }) {
+  const insets = useSafeAreaInsets();
+  const index = PROGRESS_STEPS.findIndex((group) => group.includes(step));
+  if (index < 0) return null;
+  const fraction = (index + 1) / PROGRESS_STEPS.length;
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: "absolute", top: insets.top + 6, left: 16, right: 16, flexDirection: "row", alignItems: "center", gap: 8 }}
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: PROGRESS_STEPS.length, now: index + 1 }}
+    >
+      <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: "#E0E8D3", overflow: "hidden" }}>
+        <View style={{ width: `${Math.round(fraction * 100)}%`, height: "100%", borderRadius: 3, backgroundColor: PRIMARY }} />
+      </View>
+      <Text className="text-[11px] font-semibold" style={{ color: PRIMARY }}>{Math.round(fraction * 100)}%</Text>
+    </View>
+  );
+}
+
 export default function OnboardingScreen() {
+  const [step, setStep] = useState("welcome");
+  return (
+    <View style={{ flex: 1 }}>
+      <OnboardingFlow onStepChange={setStep} />
+      <OnboardingProgressBar step={step} />
+    </View>
+  );
+}
+
+function OnboardingFlow({ onStepChange }) {
   const { saveProfile, systems } = useAppData();
   const { signOut } = useSession();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState("welcome");
+  useEffect(() => {
+    onStepChange(step);
+  }, [step, onStepChange]);
   const [propertyName, setPropertyName] = useState("");
   const [address, setAddress] = useState("");
   const [suggestions, setSuggestions] = useState([]);
@@ -2641,8 +2510,8 @@ export default function OnboardingScreen() {
   if (step === "plumbing-fixtures-ask") {
     return (
       <YesNoPrompt
-        title="Add plumbing fixtures?"
-        question="Would you like to add toilets, faucets, or sinks?"
+        title="Add plumbing systems?"
+        question="Would you like to add your water supply, toilets, sinks and faucets, showers and tubs, or pumps?"
         onBack={() => setStep("gutters")}
         onYes={() => setStep("plumbing-fixtures-add")}
         onNo={() => setStep("generator")}
@@ -2654,10 +2523,10 @@ export default function OnboardingScreen() {
     return (
       <QuickAddStep
         key="plumbing-fixtures-add"
-        title="Add your fixtures"
-        subtitle="Toilets, faucets, sinks — add as many as you have, one at a time."
+        title="Add your plumbing"
+        subtitle="Water supply, toilets, sinks and faucets, showers and tubs, sump pumps, sewage ejectors — add as many as you have, one at a time."
         categories={ONBOARDING_FIXTURE_CATEGORIES}
-        doneLabel="Done with fixtures"
+        doneLabel="Done with plumbing"
         onDone={() => setStep("generator")}
         onBack={() => setStep("plumbing-fixtures-ask")}
       />

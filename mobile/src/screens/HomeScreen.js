@@ -2,26 +2,22 @@ import { useState } from "react";
 import { View, Text, Pressable, ScrollView, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import * as WebBrowser from "expo-web-browser";
-import { Clock, CheckCircle2 } from "lucide-react-native";
+import { Clock, CheckCircle2, MessageCircle, AlertTriangle, Receipt, ArrowUpCircle, FileText, Wrench } from "lucide-react-native";
 import { PRIMARY, HERO_BG_TOP, HERO_BG_BOTTOM, STATUS_COLOR, systemName } from "../lib/constants.js";
 import { CURRENT_YEAR, CURRENT_MONTH, daysUntil, money } from "../lib/forecast.js";
-import { fmtAddress, fmtPropertyName } from "../lib/address-format.js";
+import { fmtPropertyName } from "../lib/address-format.js";
 import SelectModal from "../components/SelectModal.js";
+import ActionMenuModal from "../components/ActionMenuModal.js";
 import Avatar from "../components/Avatar.js";
 import TutorialTip, { Spotlight } from "../components/TutorialTip.js";
 
-// Where "Source: RentCast" on the property value card links to: RentCast's
-// property data page, which describes the value estimates the number comes from.
-const RENTCAST_URL = "https://www.rentcast.io/api";
-const LINK_BLUE = "#2563EB";
-
 const HOME_ACTIONS = [
-  { value: "chat", label: "Chat with an AI agent about your home" },
-  { value: "problem", label: "Report a problem in a system" },
-  { value: "expense", label: "Report an expense" },
-  { value: "upgrade", label: "Upgrade a system" },
-  { value: "request-service", label: "Request service (coming soon)" },
+  { value: "chat", label: "Chat with AI", description: "Ask anything about your home", icon: MessageCircle },
+  { value: "problem", label: "Report a problem", description: "Something wrong with a system", icon: AlertTriangle },
+  { value: "expense", label: "Report an expense", description: "Log what you spent", icon: Receipt },
+  { value: "upgrade", label: "Upgrade a system", description: "Replace or improve a system", icon: ArrowUpCircle },
+  { value: "report", label: "House Report", description: "Generate a full report", icon: FileText },
+  { value: "request-service", label: "Request service", description: "Coming soon", icon: Wrench },
 ];
 
 function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedValue, onOpenAccount, onOpenAssistant, onNavigate, tutorial }) {
@@ -35,6 +31,7 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
     if (value === "problem") onNavigate("/report-problem");
     else if (value === "expense") onNavigate("/costs/new");
     else if (value === "upgrade") onNavigate("/upgrade-system");
+    else if (value === "report") onNavigate("/reports");
     else if (value === "request-service") setRequestServiceOpen(true);
     else onOpenAssistant();
   }
@@ -79,11 +76,10 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
             <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: "#F472B6" }} />
           </Pressable>
         </Spotlight>
-        <SelectModal
+        <ActionMenuModal
           visible={actionsOpen}
-          title="Actions"
-          options={HOME_ACTIONS}
-          selectedValue={null}
+          title="What would you like to do?"
+          actions={HOME_ACTIONS}
           onSelect={handleAction}
           onClose={() => setActionsOpen(false)}
         />
@@ -117,7 +113,7 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
           <TutorialTip
             step={tutorial.step}
             total={tutorial.total}
-            text="Tap here anytime to report a problem with a system, log an expense, upgrade a system, or chat with an AI that knows your home."
+            text="Tap here anytime to report a problem with a system, log an expense, upgrade a system, generate a house report, or chat with an AI that knows your home."
             onNext={tutorial.next}
             onSkip={tutorial.skip}
             className="w-full mt-3"
@@ -310,36 +306,6 @@ export default function HomeScreen({
       />
 
       <View className="px-4">
-        {profile.propertyValue != null && (
-          <View className="rounded-xl bg-white p-3 mb-5" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
-            <View className="flex-row items-center justify-between">
-              <View className="flex-1">
-                <Text className="text-[11px] text-stone-400">Estimated property value</Text>
-                <Text className="text-[20px] font-bold" style={{ color: PRIMARY }}>{money(profile.propertyValue)}</Text>
-                <Text className="text-[11px] text-stone-400" numberOfLines={1}>{fmtAddress(profile.address)}</Text>
-              </View>
-            </View>
-            {profile.propertyValueSource && (
-              <View className="mt-2 pt-2" style={{ borderTopWidth: 1, borderTopColor: "#E7EEDB", borderStyle: "dashed" }}>
-                <Text className="text-[11px] text-stone-400">
-                  Source:{" "}
-                  {profile.propertyValueSource === "RentCast" ? (
-                    <Text
-                      accessibilityRole="link"
-                      onPress={() => WebBrowser.openBrowserAsync(RENTCAST_URL)}
-                      style={{ color: LINK_BLUE, textDecorationLine: "underline" }}
-                    >
-                      RentCast
-                    </Text>
-                  ) : (
-                    profile.propertyValueSource
-                  )}
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
-
         <UpcomingTasksList tasks={thisMonthTasks} systemById={systemById} onComplete={onCompleteTask} onPressTask={setTaskMenuTask} />
         <OverdueTasksList tasks={overdueTasks} systemById={systemById} onComplete={onCompleteTask} onPressTask={setTaskMenuTask} />
 

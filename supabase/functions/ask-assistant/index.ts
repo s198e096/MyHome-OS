@@ -30,6 +30,277 @@ const CORS_HEADERS = {
 };
 
 const MAX_MESSAGES = 20;
+// Caps how many times this function will round-trip to Claude within one
+// request to execute tool calls, so a model stuck repeatedly calling tools
+// can't loop forever (and run up the bill) — it just falls back to
+// whatever text it has after this many rounds.
+const MAX_TOOL_ROUNDS = 5;
+
+// Mirrors CATEGORY_META's keys in mobile/src/lib/constants.js (minus the
+// bare "hvac" parent, which — same as the app's own "add a system" picker —
+// is never a real system itself, only hvac_indoor/hvac_outdoor are) and
+// RECURRENCE_OPTIONS's keys. Duplicated rather than imported since this
+// Deno function can't import from the Expo app's bundle — same reason
+// create-checkout-session duplicates the plan ids instead of importing
+// them.
+const VALID_SYSTEM_CATEGORIES = [
+  "hvac_indoor", "hvac_outdoor", "water_heater", "roof", "plumbing", "toilet", "faucet", "sink",
+  "electrical", "generator", "solar", "ev_charger", "appliance", "windows", "exterior",
+  "garage_door", "gutters", "balcony", "deck", "garden", "chimney",
+];
+const VALID_RECURRENCES = ["daily", "weekly", "monthly", "quarterly", "semiannually", "annually"];
+
+// Tool definitions sent to Claude (Anthropic's tool-use format). Each one
+// is a thin wrapper around a plain insert into the user's own systems/tasks
+// — see executeTool below for what actually runs when Claude calls one.
+const TOOLS = [
+  {
+    name: "add_system",
+    description:
+      "Adds a new system, appliance, or structure item to the user's home inventory. Call this only when the user explicitly asks to add/log/register one (e.g. \"add my HVAC\", \"I just got a new water heater\", \"add my fridge, it's a Whirlpool model ABC123\"). Ask a short clarifying question first instead of guessing if the category is unclear. Check the systems already listed in the home context first — if one that matches seems to already exist, confirm with the user rather than creating a duplicate.",
+    input_schema: {
+      type: "object",
+      properties: {
+        category: {
+          type: "string",
+          enum: VALID_SYSTEM_CATEGORIES,
+          description:
+            "The kind of system. Use hvac_indoor/hvac_outdoor for HVAC components (never plain \"hvac\"), and \"appliance\" for any kitchen/laundry appliance (fridge, dishwasher, washer, dryer, microwave, etc.).",
+        },
+        brand: {
+          type: "string",
+          description:
+            "For category \"appliance\", this is the appliance's own name/type (e.g. \"Refrigerator\", \"Dishwasher\") — not its manufacturer. For every other category, this is the manufacturer/brand name (e.g. \"Carrier\", \"Rheem\"). Omit if not given.",
+        },
+        model: { type: "string", description: "Model number, if given." },
+        serial_number: { type: "string", description: "Serial number, if given." },
+        location: { type: "string", description: "Where in or around the home it is (e.g. \"Basement\", \"Backyard\"), if given." },
+      },
+      required: ["category"],
+    },
+  },
+  {
+    name: "add_task",
+    description:
+      "Adds a maintenance or preventative-maintenance task/reminder, optionally tied to one of the user's existing systems. Call this only when the user explicitly asks to add, schedule, or remind them about one (e.g. \"remind me to change the HVAC filter every 3 months\", \"add a task to inspect the roof next spring\"). Resolve any relative date (\"next week\", \"in 3 months\") into an absolute date yourself using today's date from the home context above — never pass the relative phrase through. If nothing about timing is given at all, default to 14 days from today rather than asking. If the task is tied to one of the systems listed in the home context, pass that system's id exactly as given there.",
+    input_schema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Short task title, e.g. \"Replace HVAC filter\"." },
+        due_date: { type: "string", description: "The next (or only) due date, as YYYY-MM-DD." },
+        system_id: {
+          type: "string",
+          description: "The id of the system this task belongs to, exactly as listed in the home context. Omit for a general household task not tied to one system.",
+        },
+        recurrence: { type: "string", enum: VALID_RECURRENCES, description: "How often it repeats. Omit for a one-time task." },
+      },
+      required: ["title", "due_date"],
+    },
+  },
+];
+
+// Runs one tool call Claude asked for, against the signed-in user's own
+// data (via supabaseAuthed, so normal row-level security applies — same as
+// every insert the app itself ever does). Never throws: a failure (bad
+// input, the free-plan system-limit trigger, anything) comes back as
+// `ok: false` with a plain-English message, which gets handed to Claude as
+// the tool's result so it can explain the failure to the user in its own
+// reply, instead of the whole request blowing up.
+async function executeTool(
+  name: string,
+  input: Record<string, unknown>,
+  // deno-lint-ignore no-explicit-any
+  supabaseAuthed: any
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    if (name === "add_system") {
+      const category = String(input.category || "");
+      if (!VALID_SYSTEM_CATEGORIES.includes(category)) {
+        return { ok: false, message: `"${category}" isn't a valid system category.` };
+      }
+      const { data, error } = await supabaseAuthed
+        .from("systems")
+        .insert({
+          category,
+          brand: input.brand ? String(input.brand) : null,
+          model: input.model ? String(input.model) : null,
+          serial_number: input.serial_number ? String(input.serial_number) : null,
+          location: input.location ? String(input.location) : null,
+        })
+        .select()
+        .single();
+      if (error) return { ok: false, message: error.message };
+      return { ok: true, message: `Added. New system id: ${data.id}, category: ${data.category}.` };
+    }
+
+    if (name === "add_task") {
+      const title = String(input.title || "").trim();
+      const dueDate = String(input.due_date || "").trim();
+      if (!title || !dueDate) return { ok: false, message: "title and due_date are both required." };
+      const recurrence = input.recurrence ? String(input.recurrence) : null;
+      if (recurrence && !VALID_RECURRENCES.includes(recurrence)) {
+        return { ok: false, message: `"${recurrence}" isn't a valid recurrence.` };
+      }
+      const { data, error } = await supabaseAuthed
+        .from("tasks")
+        .insert({
+          title,
+          due_date: dueDate,
+          system_id: input.system_id ? String(input.system_id) : null,
+          recurrence,
+        })
+        .select()
+        .single();
+      if (error) return { ok: false, message: error.message };
+      return { ok: true, message: `Added. New task id: ${data.id}, due ${data.due_date}.` };
+    }
+
+    return { ok: false, message: `Unknown tool "${name}".` };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "Unknown error" };
+  }
+}
+
+// The user's own calendar day for a moment in time, not the server's (UTC):
+// something logged at 8 PM US time is already "tomorrow" in UTC, which is how
+// relative dates like "yesterday" ended up wrong. `utcOffsetMinutes` is what
+// the app sends - JavaScript's getTimezoneOffset(), i.e. how many minutes the
+// phone's clock is *behind* UTC (300 for US Eastern in winter).
+function localDay(when: Date, utcOffsetMinutes: number): string {
+  return new Date(when.getTime() - utcOffsetMinutes * 60000).toISOString().slice(0, 10);
+}
+
+// "today" / "yesterday" / "3 days ago" for a YYYY-MM-DD day, worked out here
+// so the model reads it instead of doing date arithmetic itself.
+function daysAgoText(day: string, today: string): string {
+  const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86400000);
+  if (Number.isNaN(days) || days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  return `${days} days ago`;
+}
+
+// `problems` and `completedTasks` are this one system's rows only (grouped
+// by buildHomeContext below) — past problem reports and finished maintenance
+// work, so the assistant has history the next time the user brings this
+// system up, instead of starting from zero every conversation.
+function describeSystem(
+  s: Record<string, unknown>,
+  problems: Record<string, unknown>[],
+  completedTasks: Record<string, unknown>[],
+  today: string,
+  utcOffsetMinutes: number
+) {
+  // The id is included so the add_task tool can be told exactly which
+  // system a new task belongs to — see its description above.
+  const parts = [`${s.brand || "Unknown brand"} ${s.model || ""}`.trim(), `id: ${s.id}`, `category: ${s.category}`];
+  if (s.location) parts.push(`location: ${s.location}`);
+  if (s.purchase_date) parts.push(`installed: ${s.purchase_date}`);
+  if (s.expected_life_years) parts.push(`expected life: ${s.expected_life_years} years`);
+  if (s.replacement_cost) parts.push(`est. replacement cost: $${s.replacement_cost}`);
+  if (s.warranty_expiration) parts.push(`warranty until: ${s.warranty_expiration}`);
+  if (s.filter_size) parts.push(`filter size: ${s.filter_size}`);
+  let line = `- ${parts.join(", ")}`;
+  if (problems.length) {
+    line += `\n  Reported problems (${problems.length}): ${problems
+      .map((p) => {
+        const when = p.created_at ? new Date(String(p.created_at)) : null;
+        const day = when && !Number.isNaN(when.getTime()) ? localDay(when, utcOffsetMinutes) : null;
+        return `"${p.description}"${day ? ` (reported ${day}, ${daysAgoText(day, today)})` : ""}`;
+      })
+      .join("; ")}`;
+  }
+  if (completedTasks.length) {
+    line += `\n  Completed maintenance: ${completedTasks
+      .map((t) => {
+        const day = typeof t.completed_date === "string" ? t.completed_date.slice(0, 10) : "";
+        return `${t.title}${/^\d{4}-\d{2}-\d{2}$/.test(day) ? ` (${day}, ${daysAgoText(day, today)})` : ""}`;
+      })
+      .join("; ")}`;
+  }
+  return line;
+}
+
+function buildHomeContext(
+  profile: Record<string, unknown> | null,
+  systems: Record<string, unknown>[],
+  tasks: Record<string, unknown>[],
+  systemProblems: Record<string, unknown>[],
+  utcOffsetMinutes: number
+) {
+  const lines: string[] = [];
+  // Overdue/upcoming is computed here, not left for the model to work out —
+  // an LLM has no reliable notion of "today" (it isn't told, and would
+  // otherwise guess from training data), so without this every open task
+  // just got lumped under "Upcoming tasks" regardless of its due date,
+  // making overdue ones invisible to questions like "what's overdue?".
+  // "Today" is the user's own day (see localDay), not the server's.
+  const today = localDay(new Date(), utcOffsetMinutes);
+  lines.push(`Today's date: ${today}`);
+
+  if (profile) {
+    lines.push(`Property: ${profile.property_name || "Unnamed"} at ${profile.address || "address not set"}`);
+    const specs = [
+      profile.bedrooms && `${profile.bedrooms} bed`,
+      profile.bathrooms && `${profile.bathrooms} bath`,
+      profile.square_footage && `${profile.square_footage} sqft`,
+      profile.lot_size && `${profile.lot_size} sqft lot`,
+      profile.year_built && `built ${profile.year_built}`,
+      profile.property_type,
+    ].filter(Boolean);
+    if (specs.length) lines.push(`Specs: ${specs.join(", ")}`);
+    const features = [
+      profile.roof_type && `${profile.roof_type} roof`,
+      profile.heating_type && `${profile.heating_type} heating`,
+      profile.cooling_type && `${profile.cooling_type} cooling`,
+      profile.foundation_type && `${profile.foundation_type} foundation`,
+      profile.has_garage && "garage",
+      profile.has_pool && "pool",
+      profile.has_fireplace && "fireplace",
+    ].filter(Boolean);
+    if (features.length) lines.push(`Features: ${features.join(", ")}`);
+    if (profile.property_value) lines.push(`Estimated value: $${profile.property_value}`);
+  }
+
+  const problemsBySystem = new Map<string, Record<string, unknown>[]>();
+  for (const p of systemProblems) {
+    const key = String(p.system_id);
+    (problemsBySystem.get(key) || problemsBySystem.set(key, []).get(key)!).push(p);
+  }
+  const completedBySystem = new Map<string, Record<string, unknown>[]>();
+  for (const t of tasks) {
+    if (!t.completed || !t.system_id) continue;
+    const key = String(t.system_id);
+    (completedBySystem.get(key) || completedBySystem.set(key, []).get(key)!).push(t);
+  }
+
+  lines.push(
+    systems.length
+      ? `\nSystems (${systems.length}):\n${systems
+          .map((s) =>
+            describeSystem(s, problemsBySystem.get(String(s.id)) || [], completedBySystem.get(String(s.id)) || [], today, utcOffsetMinutes)
+          )
+          .join("\n")}`
+      : "\nNo systems logged yet."
+  );
+
+  const openTasks = tasks.filter((t) => !t.completed);
+  // String comparison works here since due_date is a plain "YYYY-MM-DD".
+  const overdueTasks = openTasks.filter((t) => typeof t.due_date === "string" && t.due_date < today);
+  const upcomingTasks = openTasks.filter((t) => !(typeof t.due_date === "string" && t.due_date < today));
+
+  lines.push(
+    overdueTasks.length
+      ? `\nOverdue tasks (${overdueTasks.length}):\n${overdueTasks.map((t) => `- ${t.title} (was due ${t.due_date})`).join("\n")}`
+      : "\nNo overdue tasks."
+  );
+  lines.push(
+    upcomingTasks.length
+      ? `\nUpcoming tasks:\n${upcomingTasks.map((t) => `- ${t.title}${t.due_date ? ` (due ${t.due_date})` : ""}`).join("\n")}`
+      : "\nNo other upcoming tasks."
+  );
+
+  return lines.join("\n");
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {

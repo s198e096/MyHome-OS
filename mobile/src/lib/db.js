@@ -9,6 +9,7 @@ const rowToSystem = (r) => ({
   model: r.model,
   serialNumber: r.serial_number || "",
   category: r.category,
+  systemType: r.system_type || "",
   location: r.location,
   purchaseDate: r.purchase_date || "",
   purchasePrice: r.purchase_price,
@@ -26,6 +27,7 @@ const systemToRow = (s) => ({
   model: s.model,
   serial_number: s.serialNumber || null,
   category: s.category,
+  system_type: s.systemType || null,
   location: s.location,
   purchase_date: s.purchaseDate || null,
   purchase_price: s.purchasePrice,
@@ -212,6 +214,7 @@ const rowToProfile = (r) => ({
   onboardingCompleted: r.onboarding_completed,
   tutorialCompleted: r.tutorial_completed,
   avatarType: r.avatar_type,
+  avatarPhotoUrl: r.avatar_photo_url,
 });
 
 const profileToRow = (p) => ({
@@ -221,6 +224,7 @@ const profileToRow = (p) => ({
   phone: p.phone ?? null,
   address: p.address,
   avatar_type: p.avatarType || null,
+  avatar_photo_url: p.avatarPhotoUrl || null,
   property_name: p.propertyName || null,
   property_value: p.propertyValue ?? null,
   property_value_source: p.propertyValueSource || null,
@@ -634,6 +638,17 @@ export const db = {
   },
   systemProblems: {
     add: (p) => insertRow("system_problems", systemProblemToRow(p), rowToSystemProblem),
+  },
+  // Saved via the submit-support-message edge function rather than a plain
+  // insert, since it also best-effort files a GitHub issue (needs the
+  // GITHUB_TOKEN secret, which only an edge function can hold).
+  supportMessages: {
+    add: async ({ type, message, appVersion, platform }) => {
+      const { error } = await supabase.functions.invoke("submit-support-message", {
+        body: { type, message, appVersion, platform },
+      });
+      if (error) throw await describeFunctionError(error);
+    },
   },
   furniture: {
     add: (f) => insertRow("furniture", furnitureToRow(f), rowToFurniture),

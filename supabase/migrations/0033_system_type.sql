@@ -1,0 +1,11 @@
+-- Stores which specific type a system is (e.g. "tankless" for a water
+-- heater, "furnace_ac" for HVAC) separately from its brand - the Add/Edit
+-- system form's type picker used to write a descriptive placeholder into
+-- `brand` itself (mirroring onboarding's own pattern), which conflated the
+-- system's actual manufacturer with its type. The key from
+-- mobile/src/lib/system-types.js's type sets is stored (e.g. "tankless"),
+-- not the display label, so relabeling a type later doesn't orphan already
+-- -saved systems.
+--
+-- Run this once in the Supabase SQL Editor.
+alter table public.systems add column if not exists system_type text;

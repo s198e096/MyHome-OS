@@ -1,20 +1,12 @@
 import {
   Home, Wind, Droplet, Droplets, Zap, Wrench, AppWindow, PaintBucket, DoorOpen, Warehouse, Grid2x2, Trees, Toilet, Faucet, PlugZap, Sun, EvCharger,
-  Refrigerator, WashingMachine, Microwave, Flame, Snowflake, Trash2, Fan, UtensilsCrossed, CloudRain,
+  Refrigerator, WashingMachine, Microwave, Flame, Snowflake, Trash2, Fan, UtensilsCrossed, CloudRain, Bath, WavesArrowDown, WavesArrowUp,
 } from "lucide-react-native";
 
 export const PRIMARY = "#16240F";
 export const HERO_BG_TOP = "#D3ECBC";
 export const HERO_BG_BOTTOM = "#BEE1A5";
 export const ACCENT_YELLOW = "#F3EA6B";
-
-// Standard avatar options: the default is the user's initial; "man" and
-// "woman" are simple emoji avatars needing no custom art.
-export const AVATAR_TYPES = [
-  { key: "initials", emoji: null },
-  { key: "man", emoji: "👨" },
-  { key: "woman", emoji: "👩" },
-];
 
 export const TAB_ORDER = ["home", "furniture", "systems", "tasks", "costs", "docs", "account"];
 
@@ -40,12 +32,23 @@ export const CATEGORY_META = {
   hvac: { label: "HVAC", icon: Wind },
   hvac_indoor: { label: "HVAC - Indoor Unit", icon: Wind },
   hvac_outdoor: { label: "HVAC - Outdoor Unit", icon: Wind },
-  water_heater: { label: "Water heater", icon: Droplet },
+  water_heater: { label: "Water Heater", icon: Droplet },
   roof: { label: "Roof", icon: Home },
+  // "plumbing" is now just the tile that opens the subsystem picker below
+  // (see PLUMBING_CATEGORIES) - kept as a real category too, since older
+  // systems saved under it (before the split) still need a label and icon.
   plumbing: { label: "Plumbing", icon: Droplet },
+  water_supply: { label: "Water Supply System", icon: Droplets },
   toilet: { label: "Toilet", icon: Toilet },
+  // "faucet" and "sink" are kept only so systems added before they were
+  // merged into one still display correctly - no longer offered when
+  // adding a new system.
   faucet: { label: "Faucet", icon: Faucet },
   sink: { label: "Sink", icon: Droplet },
+  sink_faucet: { label: "Sink and Faucet System", icon: Faucet },
+  shower_bathtub: { label: "Shower and Bathtub System", icon: Bath },
+  sump_pump: { label: "Sump Pump System", icon: WavesArrowDown },
+  sewage_ejector: { label: "Sewage Ejector System", icon: WavesArrowUp },
   electrical: { label: "Electrical", icon: Zap },
   generator: { label: "Backup Generator", icon: PlugZap },
   solar: { label: "Solar Panels", icon: Sun },
@@ -58,7 +61,21 @@ export const CATEGORY_META = {
   balcony: { label: "Balcony", icon: DoorOpen },
   deck: { label: "Deck", icon: Grid2x2 },
   garden: { label: "Garden / Backyard", icon: Trees },
+  chimney: { label: "Chimney", icon: Flame },
 };
+
+// Systems that are part of the house itself (not something bought and
+// installed later): installed the year the house was built, with no
+// brand/model/serial, no AI label reading, and no warranty - just an
+// optional photo.
+export const HOUSE_BUILT_CATEGORIES = ["chimney"];
+export const isHouseBuiltCategory = (category) => HOUSE_BUILT_CATEGORIES.includes(category);
+
+// Install date for a house-built system: the year the house was built.
+export function houseBuiltInstallDate(yearBuilt) {
+  const year = parseInt(yearBuilt, 10);
+  return Number.isFinite(year) && year > 0 ? `${String(year).padStart(4, "0")}-01-01` : "";
+}
 
 // Display name for a system: what it is, then its brand - "Water heater
 // (Rheem)". The model number is no longer part of the name (it still has its
@@ -97,9 +114,14 @@ export const DEFAULT_LIFE_YEARS = {
   water_heater: 9, // Water Heater (conventional): 6-12 years
   roof: 30, // Asphalt Shingles (architectural): 30 years
   plumbing: 50, // Water Line (copper/plastic): 50 years
+  water_supply: 50, // Water Line (copper/plastic): 50 years
   toilet: 100, // Toilets, Bidets and Urinals: 100+ years
   faucet: 18, // Faucets and Spray Hose: 15-20 years
   sink: 8, // Enameled Steel Kitchen Sink: 5-10+ years
+  sink_faucet: 15, // not in the NACHI table as one fixture — this app's own estimate, between a sink's and a faucet's
+  shower_bathtub: 30, // not in the NACHI table — this app's own estimate (varies widely by material)
+  sump_pump: 10, // not in the NACHI table — this app's own estimate (typical mechanical pump lifespan)
+  sewage_ejector: 10, // not in the NACHI table — this app's own estimate (typical mechanical pump lifespan)
   electrical: 60, // Service Panel: 60 years
   generator: 12, // Residential Propane Backup Generators: 12 years
   solar: 25, // Solar Panels: 20-30 years
@@ -111,6 +133,7 @@ export const DEFAULT_LIFE_YEARS = {
   balcony: 20, // not in the NACHI table — using Deck's "Structural Wood" as an analog
   deck: 20, // Structural Wood: 10-30 years
   garden: 20, // not in the NACHI table — using Wood Fencing as a proxy
+  chimney: 50, // not in the NACHI table — this app's own estimate (masonry chimney, with periodic repairs)
 };
 
 // Same idea, but per-appliance-name, since "appliance" is one shared
@@ -210,13 +233,43 @@ export const COMMON_SYSTEM_TASKS = {
     { title: "Inspect for leaks", recurrence: "annually" },
     { title: "Inspect downspouts for blockages", recurrence: "annually" },
   ],
+  // "plumbing", "faucet", and "sink" are kept only so a system already
+  // under one of those (before they were split/merged below) still gets
+  // suggested tasks — no longer offered when adding a new system.
   plumbing: [
     { title: "Inspect for leaks", recurrence: "semiannually" },
     { title: "Check water pressure", recurrence: "annually" },
+    { title: "Remove and clean the faucet aerators", recurrence: "semiannually" },
   ],
-  toilet: [{ title: "Check for leaks & running water", recurrence: "semiannually" }],
+  water_supply: [
+    { title: "Inspect for leaks", recurrence: "semiannually" },
+    { title: "Check water pressure", recurrence: "annually" },
+  ],
+  toilet: [
+    { title: "Check for leaks & running water", recurrence: "semiannually" },
+    { title: "Check toilet flapper and internal hardware for rot or leaks", recurrence: "annually" },
+  ],
   faucet: [{ title: "Check for drips & clean aerator", recurrence: "semiannually" }],
-  sink: [{ title: "Check for leaks under sink", recurrence: "semiannually" }],
+  sink: [
+    { title: "Check for leaks under sink", recurrence: "semiannually" },
+    { title: "Remove and clean the faucet aerators", recurrence: "semiannually" },
+  ],
+  sink_faucet: [
+    { title: "Check for leaks under sink & drips at faucet", recurrence: "semiannually" },
+    { title: "Remove and clean the faucet aerator", recurrence: "semiannually" },
+  ],
+  shower_bathtub: [
+    { title: "Check caulking & grout for cracks or leaks", recurrence: "semiannually" },
+    { title: "Clean showerhead & drain", recurrence: "semiannually" },
+  ],
+  sump_pump: [
+    { title: "Test pump by pouring water into the pit", recurrence: "semiannually" },
+    { title: "Clean pit & inspect check valve", recurrence: "annually" },
+  ],
+  sewage_ejector: [
+    { title: "Test pump & float switch", recurrence: "semiannually" },
+    { title: "Inspect check valve & vent", recurrence: "annually" },
+  ],
   electrical: [
     { title: "Test smoke & CO detectors", recurrence: "monthly" },
     { title: "Test GFCI outlets", recurrence: "semiannually" },
@@ -243,17 +296,43 @@ export const COMMON_SYSTEM_TASKS = {
     { title: "Reseal/stain deck", recurrence: "annually" },
   ],
   garden: [{ title: "Trim trees & shrubs away from house", recurrence: "semiannually" }],
+  chimney: [{ title: "Inspect and clean chimney", recurrence: "annually" }],
 };
+
+// Same idea as DEFAULT_APPLIANCE_LIFE_YEARS_RULES/APPLIANCE_ICON_RULES —
+// "appliance" is one shared category, so a task specific to one kind (e.g.
+// a fridge's door gasket) is matched on name instead of listed in
+// COMMON_SYSTEM_TASKS.appliance above, where it would otherwise be
+// suggested for every appliance.
+const COMMON_APPLIANCE_TASK_RULES = [
+  [/refrigerator|fridge/i, [{ title: "Clean rubber door gasket", recurrence: "quarterly" }]],
+];
+
+// The common tasks to suggest for one system: its category's list, plus —
+// for "appliance" systems — whichever name-specific tasks match its brand
+// (which holds the appliance's own name for this category, e.g.
+// "Refrigerator"; see systemIcon above).
+export function commonSystemTasks(sys) {
+  const base = COMMON_SYSTEM_TASKS[sys.category] || [];
+  if (sys.category !== "appliance" || !sys.brand) return base;
+  const extra = COMMON_APPLIANCE_TASK_RULES.find(([pattern]) => pattern.test(sys.brand))?.[1] || [];
+  return [...base, ...extra];
+}
 
 export function recurrenceLabel(key) {
   return RECURRENCE_LABEL[key] || key;
 }
 
+// The subsystems offered under the "Plumbing" tile when adding a new system
+// (see the plumbing picker in ItemFormScreen) - picking one just sets that
+// category directly, same as any other tile, Plumbing is only the grouping.
+export const PLUMBING_CATEGORIES = ["water_supply", "toilet", "sink_faucet", "shower_bathtub", "sump_pump", "sewage_ejector"];
+
 // Which categories each onboarding step offers, and in which order they're
 // walked through after the property step.
 export const ONBOARDING_SYSTEM_CATEGORIES = ["hvac_indoor", "hvac_outdoor", "water_heater", "plumbing", "electrical"];
 export const ONBOARDING_STRUCTURE_CATEGORIES = ["roof", "windows", "exterior", "balcony", "deck", "garden", "gutters"];
-export const ONBOARDING_FIXTURE_CATEGORIES = ["toilet", "faucet", "sink"];
+export const ONBOARDING_FIXTURE_CATEGORIES = PLUMBING_CATEGORIES;
 
 export const FILTER_OPTIONS = [
   { key: "1in", label: '1" filter', days: 60 },
