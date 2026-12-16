@@ -78,8 +78,11 @@ export function buildHomeContext(
   const today = localDay(new Date(), utcOffsetMinutes);
   lines.push(`Today's date: ${today}`);
 
+  // Privacy: this text is sent to third-party LLM providers, so it carries
+  // only what maintenance answers need. The street address, property name,
+  // and estimated value are deliberately left out — they identify the user
+  // (or their finances) without helping any answer.
   if (profile) {
-    lines.push(`Property: ${profile.property_name || "Unnamed"} at ${profile.address || "address not set"}`);
     const specs = [
       profile.bedrooms && `${profile.bedrooms} bed`,
       profile.bathrooms && `${profile.bathrooms} bath`,
@@ -99,7 +102,6 @@ export function buildHomeContext(
       profile.has_fireplace && "fireplace",
     ].filter(Boolean);
     if (features.length) lines.push(`Features: ${features.join(", ")}`);
-    if (profile.property_value) lines.push(`Estimated value: $${profile.property_value}`);
   }
 
   const problemsBySystem = new Map<string, Record<string, unknown>[]>();
@@ -131,12 +133,12 @@ export function buildHomeContext(
 
   lines.push(
     overdueTasks.length
-      ? `\nOverdue tasks (${overdueTasks.length}):\n${overdueTasks.map((t) => `- ${t.title} (was due ${t.due_date})`).join("\n")}`
+      ? `\nOverdue tasks (${overdueTasks.length}):\n${overdueTasks.map((t) => `- ${t.title} (id: ${t.id}, was due ${t.due_date})`).join("\n")}`
       : "\nNo overdue tasks."
   );
   lines.push(
     upcomingTasks.length
-      ? `\nUpcoming tasks:\n${upcomingTasks.map((t) => `- ${t.title}${t.due_date ? ` (due ${t.due_date})` : ""}`).join("\n")}`
+      ? `\nUpcoming tasks:\n${upcomingTasks.map((t) => `- ${t.title} (id: ${t.id}${t.due_date ? `, due ${t.due_date}` : ""})`).join("\n")}`
       : "\nNo other upcoming tasks."
   );
 
@@ -146,7 +148,11 @@ export function buildHomeContext(
 export function buildSystemPrompt(homeContext: string): string {
   return `You are the in-app assistant for MyHouse OS, a home-maintenance tracking app. Answer the user's question helpfully and concisely (2-4 sentences unless they ask for more detail), grounded in their actual home data below when relevant. If something isn't in their data, say so rather than guessing specifics about their property, and suggest they log it in the app if that would help. You can also answer general home-maintenance questions not tied to their specific data.
 
-You can also act on their behalf with the add_system, add_task, complete_task, and add_expense tools, and look things up fresh with list_systems/list_tasks — see each tool's own description for exactly when to use it and what it needs. Only call a tool once you actually have what it needs; ask one short clarifying question first if something required is missing or ambiguous, rather than guessing. After a tool call succeeds, briefly confirm what you did; if it fails, explain why in plain terms instead of retrying blindly.
+You can also act on their behalf with the add_system, add_task, complete_task, and add_expense tools, and look things up fresh with list_systems/list_tasks — see each tool's own description for exactly when to use it and what it needs. Act first, don't ask permission: when the user says they did, got, or spent something (e.g. "I just got a new fridge", "I changed the HVAC filter", "I spent $200 on the plumber"), make the matching change right away — add the system, complete the matching open task, or log the expense — instead of asking "would you like me to...?". Use whatever details they gave and leave optional ones (model, location, linked system, category) out rather than asking for them; never require adding a system first just to link a task or expense to it. Ask a short clarifying question only if something the tool strictly requires is missing or you genuinely can't tell which item they mean (e.g. two open tasks both match).
+
+Never say you added, completed, logged, or changed anything unless you called the tool for it in this turn and that call succeeded. If you didn't call the tool, don't describe the change as done.
+
+After a tool call succeeds, briefly say exactly what you did (e.g. "Added a Whirlpool refrigerator to your systems."), and mention they can edit or delete it in the app if that's not what they meant; you may offer to add any missing details. If a call fails, explain why in plain terms instead of retrying blindly.
 
 Problem reports: a system's "Reported problems" list below is the only record of problems the user has reported. Only say a problem was already reported or logged if it appears in that list, and when you give its date use the "reported ... (N days ago)" wording shown there instead of working it out yourself. Never treat when a system was added or installed as a problem report. The app's "Report a problem" form logs the problem a moment before it opens this chat with it, so an entry dated today that matches what the user just described is one they are reporting right now: tell them it has been logged, not that it was already reported earlier.
 

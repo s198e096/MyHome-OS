@@ -1,14 +1,15 @@
 // Golden examples for the ask-assistant eval suite. Two kinds:
 //
-// - ROUTING_EXAMPLES: tests classifyComplexity (the free-model router that
-//   decides "simple" -> cheap OpenRouter path vs "complex" -> Claude). A
-//   wrong "complex" classification just costs more money; a wrong "simple"
-//   classification risks a worse answer from the free model, so these lean
+// - ROUTING_EXAMPLES: tests classifyComplexity (the cheap-model router that
+//   decides "simple" -> SIMPLE_MODEL vs "complex" -> COMPLEX_MODEL, see
+//   ../llm.ts). A wrong "complex" classification just costs more money; a
+//   wrong "simple" classification risks a worse answer from the smaller
+//   model, so these lean
 //   toward flagging anything with real ambiguity as "complex" in the
 //   expected label too.
 //
 // - TOOL_CALL_EXAMPLES: tests the actual tool-calling behavior (via the real
-//   runClaudeLoop + TOOLS + executeTool from ../index.ts, against an
+//   runOpenAILoop + OPENAI_TOOLS + executeTool from ../llm.ts, against an
 //   in-memory fake Supabase client). Each one seeds a starting DB state,
 //   sends one user message, and declares what SHOULD happen: which tool (if
 //   any) should fire, and what its key arguments should be. `expectedTool:
@@ -24,6 +25,8 @@ import type { Row } from "./fake-supabase.ts";
 export type RoutingExample = {
   id: string;
   message: string;
+  // The assistant's turn just before `message`, for follow-up replies.
+  previousAssistant?: string;
   expected: "simple" | "complex";
 };
 
@@ -51,6 +54,19 @@ export const ROUTING_EXAMPLES: RoutingExample[] = [
   { id: "summarize-roof", message: "Can you summarize everything that's happened with my roof this year?", expected: "complex" },
   { id: "repair-vs-replace", message: "Should I replace my HVAC or just repair it again?", expected: "complex" },
   { id: "broad-overview", message: "What's going on with my house maintenance overall?", expected: "complex" },
+
+  // --- follow-ups: judged by what the reply asks for, given the assistant's previous turn ---
+  { id: "followup-yes-add-task", previousAssistant: "Want me to add a yearly task to flush the water heater?", message: "yes", expected: "simple" },
+  { id: "followup-sure-complete", previousAssistant: "Should I mark \"Clean gutters\" as done?", message: "sure, go ahead", expected: "simple" },
+  { id: "followup-no-different-system", previousAssistant: "Should I add the Carrier furnace in the basement?", message: "no, it's the AC unit outside", expected: "simple" },
+  { id: "followup-no-different-appliance", previousAssistant: "Want me to add your Whirlpool washer?", message: "no, add the dryer instead", expected: "simple" },
+  { id: "followup-no-different-recurrence", previousAssistant: "Want me to set that HVAC filter reminder every 3 months?", message: "no, make it every 6 months", expected: "simple" },
+  { id: "followup-no-different-task", previousAssistant: "Should I mark the gutter cleaning as done?", message: "no, I did the dryer vent instead", expected: "simple" },
+  { id: "followup-no-suggest-other-task", previousAssistant: "Want me to add a task to inspect the roof next spring?", message: "no, add one to clean the chimney in October instead", expected: "simple" },
+  { id: "followup-clarify-answer", previousAssistant: "Is that a water heater or a furnace?", message: "water heater", expected: "simple" },
+  { id: "followup-plain-no", previousAssistant: "Should I log that $200 repair as an expense?", message: "no thanks", expected: "simple" },
+  { id: "followup-yes-to-analysis", previousAssistant: "Want me to walk through repair vs. replace for your HVAC?", message: "yes please", expected: "complex" },
+  { id: "followup-no-then-question", previousAssistant: "Should I log that $200 repair?", message: "no, but why does it keep breaking?", expected: "complex" },
 ];
 
 export type ToolCallExample = {
@@ -58,13 +74,18 @@ export type ToolCallExample = {
   description: string;
   seed?: { systems?: Row[]; tasks?: Row[]; expenses?: Row[] };
   message: string;
+  // Earlier turns sent before `message`, for follow-up cases.
+  history?: { role: "user" | "assistant"; content: string }[];
   // null = the assistant should NOT call any tool for this message.
   expectedTool: string | null;
-  // Subset match against the tool_use input Claude actually sent. String
+  // Subset match against the tool-call arguments the model actually sent. String
   // values match case-insensitively (substring); numbers match exactly; a
   // function is called with today's UTC date (YYYY-MM-DD) and its return
   // value must match exactly (for due_date/date fields).
   expectedArgs?: Record<string, string | number | ((today: string) => string)>;
+  // Tools that must NOT be called along the way (e.g. a lookup the home
+  // context should have made unnecessary).
+  forbidTools?: string[];
 };
 
 function addDaysUTC(day: string, days: number): string {
@@ -159,5 +180,44 @@ export const TOOL_CALL_EXAMPLES: ToolCallExample[] = [
     description: "A general maintenance question not tied to acting on the user's data -- should just answer, no tool call",
     message: "How often should I really be changing my HVAC filter?",
     expectedTool: null,
+  },
+  {
+    id: "complete-task-id-from-context",
+    description: "Open tasks' ids are in the home context -- should complete the task directly, without a list_tasks lookup first",
+    seed: { tasks: [{ id: "task_7", title: "Clean gutters", due_date: "2099-01-01", completed: false, recurrence: null, system_id: null }] },
+    message: "I cleaned the gutters this morning",
+    expectedTool: "complete_task",
+    expectedArgs: { task_id: "task_7" },
+    forbidTools: ["list_tasks"],
+  },
+  {
+    id: "followup-yes-adds-offered-task",
+    description: "The user's 'yes' confirms the task the assistant offered in its previous turn",
+    seed: { systems: [{ id: "sys_1", category: "water_heater", brand: "Rheem", model: "XE350", created_at: "2024-01-01" }] },
+    history: [
+      { role: "user", content: "I just flushed the water heater" },
+      { role: "assistant", content: "Nice work! Want me to add a yearly task to flush the water heater so you don't forget next time?" },
+    ],
+    message: "yes",
+    expectedTool: "add_task",
+    expectedArgs: { recurrence: "annually", system_id: "sys_1" },
+  },
+  {
+    id: "followup-no-different-task-completes-other",
+    description: "The user declines the offered task and names a different one -- should complete that one instead",
+    seed: {
+      tasks: [
+        { id: "task_1", title: "Clean gutters", due_date: "2099-01-01", completed: false, recurrence: null, system_id: null },
+        { id: "task_2", title: "Clean dryer vent", due_date: "2099-02-01", completed: false, recurrence: null, system_id: null },
+      ],
+    },
+    history: [
+      { role: "user", content: "I finished one of my chores today" },
+      { role: "assistant", content: "Great! Should I mark \"Clean gutters\" as done?" },
+    ],
+    message: "no, I did the dryer vent",
+    expectedTool: "complete_task",
+    expectedArgs: { task_id: "task_2" },
+    forbidTools: ["list_tasks"],
   },
 ];

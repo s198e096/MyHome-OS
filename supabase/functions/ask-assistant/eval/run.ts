@@ -1,36 +1,79 @@
 // Eval runner for the ask-assistant edge function. Imports the REAL
 // production logic from ../llm.ts and ../home-context.ts (classifyComplexity,
-// runClaudeLoop, buildHomeContext, buildSystemPrompt) so this suite can never
+// runOpenAILoop, buildHomeContext, buildSystemPrompt) so this suite can never
 // silently drift from what's actually deployed. These modules have no
 // Deno.serve of their own -- only ../index.ts does, and this runner never
 // imports that -- so there's nothing to guard against starting a server.
 //
-// Two suites, run against real APIs (no mocking of Anthropic/OpenRouter --
-// that's the whole point):
+// Two suites, run against the real OpenAI API (no mocking -- that's the
+// whole point). Both need OPENAI_API_KEY.
 //
-//   routing    - classifyComplexity's simple/complex labels vs ROUTING_EXAMPLES.
-//                Needs OPENROUTER_API_KEY.
-//   toolcalls  - full runClaudeLoop against an in-memory fake Supabase client
-//                (see fake-supabase.ts), checked against TOOL_CALL_EXAMPLES'
-//                expected tool + resulting DB state. Needs ANTHROPIC_API_KEY.
+//   routing    - classifyComplexityStrict's simple/complex labels vs
+//                ROUTING_EXAMPLES (strict, so an API error stops the run
+//                instead of silently counting as "complex").
+//   toolcalls  - full runOpenAILoop with SIMPLE_MODEL (override with
+//                --model=<id>, e.g. --model=gpt-6.2-sol) against an in-memory
+//                fake Supabase client (see fake-supabase.ts), checked
+//                against TOOL_CALL_EXAMPLES' expected tool + resulting DB
+//                state.
 //
 // Usage (from this eval/ directory):
 //   deno run --allow-net --allow-env --env-file=.env run.ts
 //   deno run --allow-net --allow-env --env-file=.env run.ts --suite=routing
 //   deno run --allow-net --allow-env --env-file=.env run.ts --suite=toolcalls
+//   deno run --allow-net --allow-env --env-file=.env run.ts --only=add-fridge,remind-roof
+//   deno run --allow-net --allow-env --env-file=.env run.ts --suite=toolcalls --model=gpt-6.2-sol
+//   deno run --allow-net --allow-env --env-file=.env run.ts --delay-ms=500 (space requests out)
 //
-// Put ANTHROPIC_API_KEY=... and OPENROUTER_API_KEY=... in eval/.env (already
-// covered by the repo's blanket ".env*" gitignore rule, so it's never
-// committed). OPENROUTER_API_KEY is optional -- the routing suite just skips
-// itself with a warning if it's missing.
+// Run with no --suite/--only from a terminal and it shows a menu to pick
+// a suite or individual examples instead.
+//
+// Put OPENAI_API_KEY=... in eval/.env (already covered by the repo's
+// blanket ".env*" gitignore rule, so it's never committed).
 //
 // Every run writes full per-example detail to eval/results/<timestamp>.json,
 // in addition to the console summary.
 
-import { classifyComplexity, runClaudeLoop, runOpenRouterLoop } from "../llm.ts";
+import { classifyComplexityStrict, runOpenAILoop, SIMPLE_MODEL, type ToolCallLogEntry } from "../llm.ts";
 import { buildHomeContext, buildSystemPrompt } from "../home-context.ts";
 import { createFakeSupabase, type Row } from "./fake-supabase.ts";
-import { ROUTING_EXAMPLES, TOOL_CALL_EXAMPLES, type ToolCallExample } from "./golden-examples.ts";
+import {
+  ROUTING_EXAMPLES,
+  TOOL_CALL_EXAMPLES,
+  type RoutingExample,
+  type ToolCallExample,
+} from "./golden-examples.ts";
+
+// ---------- rate limiting ----------
+
+// Off by default (paid OpenAI keys have generous rate limits). If a run hits
+// a 429, pass --delay-ms=<n>: rather than sprinkle sleeps through ../llm.ts
+// (production code), fetch is wrapped here so EVERY OpenAI request the eval
+// makes -- including each round-trip inside a multi-step tool loop -- is
+// spaced at least this far apart.
+const DEFAULT_DELAY_MS = 0;
+
+function parseDelayArg(): number {
+  const arg = Deno.args.find((a) => a.startsWith("--delay-ms="));
+  const val = Number(arg?.split("=")[1]);
+  return arg && Number.isFinite(val) && val >= 0 ? val : DEFAULT_DELAY_MS;
+}
+
+function throttleOpenAIFetch(delayMs: number) {
+  if (delayMs <= 0) return;
+  const realFetch = globalThis.fetch;
+  let nextAllowedAt = 0;
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.startsWith("https://api.openai.com/")) {
+      const now = Date.now();
+      const startAt = Math.max(now, nextAllowedAt);
+      nextAllowedAt = startAt + delayMs;
+      if (startAt > now) await new Promise((r) => setTimeout(r, startAt - now));
+    }
+    return realFetch(input, init);
+  };
+}
 
 function todayUTC(): string {
   return new Date().toISOString().slice(0, 10);
@@ -40,15 +83,16 @@ function todayUTC(): string {
 
 type RoutingResult = { id: string; message: string; expected: string; actual: string; pass: boolean };
 
-async function runRoutingSuite(openrouterKey: string): Promise<RoutingResult[]> {
+async function runRoutingSuite(openaiKey: string, examples: RoutingExample[]): Promise<RoutingResult[]> {
   const results: RoutingResult[] = [];
-  console.log(`\nRunning ${ROUTING_EXAMPLES.length} routing examples...`);
-  for (const ex of ROUTING_EXAMPLES) {
-    const actual = await classifyComplexity(openrouterKey, ex.message);
+  console.log(`\nRunning ${examples.length} routing examples...`);
+  for (const ex of examples) {
+    const actual = await classifyComplexityStrict(openaiKey, ex.message, ex.previousAssistant);
     const pass = actual === ex.expected;
     results.push({ id: ex.id, message: ex.message, expected: ex.expected, actual, pass });
     const tag = pass ? "PASS" : "FAIL";
-    console.log(`[${tag}] "${ex.message}" -> ${actual} (expected ${ex.expected})`);
+    const context = ex.previousAssistant ? ` (after "${ex.previousAssistant}")` : "";
+    console.log(`[${tag}] "${ex.message}"${context} -> ${actual} (expected ${ex.expected})`);
   }
   return results;
 }
@@ -61,10 +105,36 @@ type ToolCallResult = {
   message: string;
   expectedTool: string | null;
   actionsPerformed: string[];
+  // Every tool call the model made, including failed ones and their error.
+  toolCalls: ToolCallLogEntry[];
+  // What actually changed in the fake database during this example.
+  dbChanges: DbChanges;
   pass: boolean;
   reason?: string;
   reply: string;
 };
+
+type DbChanges = {
+  created: Record<string, Row[]>;
+  updated: Record<string, { before: Row; after: Row }[]>;
+};
+
+// Diffs the seed against the fake store after the run: rows with a new id
+// are "created", seeded rows whose contents changed are "updated". Tables
+// with no changes are left out.
+function diffStore(before: Record<string, Row[]>, after: Record<string, Row[]>): DbChanges {
+  const changes: DbChanges = { created: {}, updated: {} };
+  for (const table of Object.keys(after)) {
+    const seedById = new Map((before[table] ?? []).map((r) => [r.id, r]));
+    const created = after[table].filter((r) => !seedById.has(r.id));
+    const updated = after[table]
+      .filter((r) => seedById.has(r.id) && JSON.stringify(seedById.get(r.id)) !== JSON.stringify(r))
+      .map((r) => ({ before: seedById.get(r.id)!, after: { ...r } }));
+    if (created.length) changes.created[table] = created.map((r) => ({ ...r }));
+    if (updated.length) changes.updated[table] = updated;
+  }
+  return changes;
+}
 
 function fieldMatches(actual: unknown, expected: unknown): boolean {
   if (typeof expected === "number") return Number(actual) === expected;
@@ -114,12 +184,12 @@ function checkCompleteTask(
   return { pass: true };
 }
 
-async function runToolCallSuite(openrouterKey: string): Promise<ToolCallResult[]> {
+async function runToolCallSuite(openaiKey: string, model: string, examples: ToolCallExample[]): Promise<ToolCallResult[]> {
   const results: ToolCallResult[] = [];
   const today = todayUTC();
-  console.log(`\nRunning ${TOOL_CALL_EXAMPLES.length} tool-call examples...`);
+  console.log(`\nRunning ${examples.length} tool-call examples against ${model}...`);
 
-  for (const ex of TOOL_CALL_EXAMPLES) {
+  for (const ex of examples) {
     const seed = {
       systems: ex.seed?.systems ?? [],
       tasks: ex.seed?.tasks ?? [],
@@ -129,15 +199,19 @@ async function runToolCallSuite(openrouterKey: string): Promise<ToolCallResult[]
     const homeContext = buildHomeContext(null, seed.systems, seed.tasks, [], 0);
     const systemPrompt = buildSystemPrompt(homeContext);
 
-    const { reply, actionsPerformed } = await runOpenRouterLoop(
-      openrouterKey,
+    const { reply, actionsPerformed, toolCallLog } = await runOpenAILoop(
+      openaiKey,
+      model,
       systemPrompt,
-      [{ role: "user", content: ex.message }],
+      [...(ex.history ?? []), { role: "user", content: ex.message }],
       fakeSupabase
     );
 
     let outcome: { pass: boolean; reason?: string };
-    if (ex.expectedTool === null) {
+    const forbidden = (ex.forbidTools ?? []).filter((t) => actionsPerformed.includes(t));
+    if (forbidden.length > 0) {
+      outcome = { pass: false, reason: `called tool(s) it shouldn't need: ${forbidden.join(", ")}` };
+    } else if (ex.expectedTool === null) {
       outcome = actionsPerformed.length === 0
         ? { pass: true }
         : { pass: false, reason: `expected no tool call, got: ${actionsPerformed.join(", ")}` };
@@ -164,6 +238,8 @@ async function runToolCallSuite(openrouterKey: string): Promise<ToolCallResult[]
       message: ex.message,
       expectedTool: ex.expectedTool,
       actionsPerformed,
+      toolCalls: toolCallLog,
+      dbChanges: diffStore(seed, fakeSupabase._store),
       pass: outcome.pass,
       reason: outcome.reason,
       reply,
@@ -172,43 +248,117 @@ async function runToolCallSuite(openrouterKey: string): Promise<ToolCallResult[]
     const tag = outcome.pass ? "PASS" : "FAIL";
     console.log(`[${tag}] "${ex.message}"`);
     console.log(`       actions: [${actionsPerformed.join(", ")}]${outcome.reason ? ` -- ${outcome.reason}` : ""}`);
+    for (const c of toolCallLog.filter((c) => !c.ok)) {
+      console.log(`       failed call: ${c.name}(${JSON.stringify(c.input)}) -> ${c.result}`);
+    }
   }
   return results;
 }
 
 // ---------- main ----------
 
-function parseSuiteArg(): "all" | "routing" | "toolcalls" {
-  const arg = Deno.args.find((a) => a.startsWith("--suite="));
-  const val = arg?.split("=")[1];
-  if (val === "routing" || val === "toolcalls") return val;
-  return "all";
+type Selection = { routing: RoutingExample[]; toolcalls: ToolCallExample[] };
+
+// Non-interactive selection: --suite=routing|toolcalls and/or
+// --only=id1,id2 (ids from golden-examples.ts, from either suite).
+function selectionFromArgs(): Selection {
+  const suiteVal = Deno.args.find((a) => a.startsWith("--suite="))?.split("=")[1];
+  const onlyVal = Deno.args.find((a) => a.startsWith("--only="))?.split("=")[1];
+  const ids = onlyVal ? new Set(onlyVal.split(",").map((s) => s.trim()).filter(Boolean)) : null;
+  const keep = <T extends { id: string }>(xs: T[]) => (ids ? xs.filter((x) => ids.has(x.id)) : xs);
+  const sel: Selection = {
+    routing: suiteVal === "toolcalls" ? [] : keep(ROUTING_EXAMPLES),
+    toolcalls: suiteVal === "routing" ? [] : keep(TOOL_CALL_EXAMPLES),
+  };
+  if (ids) {
+    const known = new Set([...ROUTING_EXAMPLES, ...TOOL_CALL_EXAMPLES].map((x) => x.id));
+    const unknown = [...ids].filter((id) => !known.has(id));
+    if (unknown.length) console.log(`Unknown example id(s), ignored: ${unknown.join(", ")}`);
+  }
+  return sel;
+}
+
+// Parses "1,3,5-8" into 0-based indexes within [0, max).
+function parseNumberList(input: string, max: number): number[] {
+  const out = new Set<number>();
+  for (const part of input.split(",").map((s) => s.trim()).filter(Boolean)) {
+    const range = /^(\d+)\s*-\s*(\d+)$/.exec(part);
+    const [lo, hi] = range ? [Number(range[1]), Number(range[2])] : [Number(part), Number(part)];
+    if (!Number.isInteger(lo) || !Number.isInteger(hi)) continue;
+    for (let n = Math.min(lo, hi); n <= Math.max(lo, hi); n++) if (n >= 1 && n <= max) out.add(n - 1);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+// Interactive picker, shown when run with no --suite/--only from a terminal.
+function selectionFromPrompt(): Selection {
+  const R = ROUTING_EXAMPLES.length;
+  const T = TOOL_CALL_EXAMPLES.length;
+  console.log("\nWhat do you want to run?");
+  console.log(`  1) Everything            (${R + T} examples)`);
+  console.log(`  2) Routing suite         (${R} examples)`);
+  console.log(`  3) Tool-call suite       (${T} examples)`);
+  console.log("  4) Pick individual examples");
+  const choice = (prompt("Choice [1-4]:", "1") ?? "1").trim();
+
+  if (choice === "2") return { routing: ROUTING_EXAMPLES, toolcalls: [] };
+  if (choice === "3") return { routing: [], toolcalls: TOOL_CALL_EXAMPLES };
+  if (choice !== "4") return { routing: ROUTING_EXAMPLES, toolcalls: TOOL_CALL_EXAMPLES };
+
+  const all: Array<{ kind: "routing"; ex: RoutingExample } | { kind: "toolcalls"; ex: ToolCallExample }> = [
+    ...ROUTING_EXAMPLES.map((ex) => ({ kind: "routing" as const, ex })),
+    ...TOOL_CALL_EXAMPLES.map((ex) => ({ kind: "toolcalls" as const, ex })),
+  ];
+  const width = String(all.length).length;
+  console.log("\nRouting:");
+  all.forEach((item, i) => {
+    if (i === R) console.log("\nTool calls:");
+    const msg = item.ex.message.length > 60 ? item.ex.message.slice(0, 57) + "..." : item.ex.message;
+    console.log(`  ${String(i + 1).padStart(width)}) ${item.ex.id.padEnd(28)} "${msg}"`);
+  });
+  const picked = parseNumberList(prompt("\nNumbers to run (e.g. 1,4,10-12):") ?? "", all.length);
+  const sel: Selection = { routing: [], toolcalls: [] };
+  for (const i of picked) {
+    const item = all[i];
+    if (item.kind === "routing") sel.routing.push(item.ex);
+    else sel.toolcalls.push(item.ex);
+  }
+  return sel;
 }
 
 async function main() {
-  const suite = parseSuiteArg();
-  const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
-  const openrouterKey = Deno.env.get("OPENROUTER_API_KEY");
+  const hasSelectionArgs = Deno.args.some((a) => a.startsWith("--suite=") || a.startsWith("--only="));
+  const selection = !hasSelectionArgs && Deno.stdin.isTerminal() ? selectionFromPrompt() : selectionFromArgs();
+  if (selection.routing.length + selection.toolcalls.length === 0) {
+    console.log("Nothing selected -- exiting.");
+    return;
+  }
+  const delayMs = parseDelayArg();
+  throttleOpenAIFetch(delayMs);
+  if (delayMs > 0) console.log(`Spacing OpenAI requests ${delayMs}ms apart.`);
+  const openaiKey = Deno.env.get("OPENAI_API_KEY");
+  const toolCallModel = Deno.args.find((a) => a.startsWith("--model="))?.split("=")[1] || SIMPLE_MODEL;
 
   const report: {
     runAt: string;
+    toolCallModel: string;
     routing?: RoutingResult[];
     toolcalls?: ToolCallResult[];
-  } = { runAt: new Date().toISOString() };
+  } = { runAt: new Date().toISOString(), toolCallModel };
 
-  if (suite === "all" || suite === "routing") {
-    if (!openrouterKey) {
-      console.log("\nNo OPENROUTER_API_KEY set -- skipping routing suite.");
+  if (selection.routing.length > 0) {
+    if (!openaiKey) {
+      console.log("\nNo OPENAI_API_KEY set -- skipping routing suite.");
     } else {
-      report.routing = await runRoutingSuite(openrouterKey);
+      report.routing = await runRoutingSuite(openaiKey, selection.routing);
     }
   }
 
-  if (suite === "all" || suite === "toolcalls") {
-    if (!openrouterKey) {
-      console.log("\nNo OPENROUTER_API_KEY set -- skipping tool-call suite.");
+  if (selection.toolcalls.length > 0) {
+    if (!openaiKey) {
+      console.log("\nNo OPENAI_API_KEY set -- skipping tool-call suite.");
     } else {
-      report.toolcalls = await runToolCallSuite(openrouterKey);
+      report.toolcalls = await runToolCallSuite(openaiKey, toolCallModel, selection.toolcalls);
     }
   }
 
@@ -230,7 +380,7 @@ async function main() {
   if (totalCount > 0) {
     console.log(`Overall: ${totalPass}/${totalCount} passed`);
   } else {
-    console.log("No suites ran -- set ANTHROPIC_API_KEY and/or OPENROUTER_API_KEY in eval/.env");
+    console.log("No suites ran -- set OPENAI_API_KEY in eval/.env");
   }
 
   if (totalCount > 0) {

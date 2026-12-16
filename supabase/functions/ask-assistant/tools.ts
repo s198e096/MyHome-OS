@@ -1,4 +1,4 @@
-// The tools Claude (and the free OpenRouter model) can call on the user's
+// The tools the assistant model (OpenAI, see llm.ts) can call on the user's
 // behalf, plus the plain read/insert/update logic that actually runs when
 // one is called. Mirrors the tool set mcp-server/index.ts exposes to
 // claude.ai itself, so both surfaces can do the same things.
@@ -61,10 +61,11 @@ function nextDueAfterCompletion(dueDate: string, recurrence: string, completedOn
   return next;
 }
 
-// Tool definitions sent to Claude (Anthropic's tool-use format). Each one
+// Tool definitions in {name, description, input_schema} form (converted to
+// OpenAI's shape as OPENAI_TOOLS below). Each one
 // is a thin wrapper around a plain read/insert/update on the user's own
 // systems/tasks/expenses — see executeTool below for what actually runs
-// when Claude calls one.
+// when the model calls one.
 export const TOOLS = [
   {
     name: "list_systems",
@@ -118,7 +119,7 @@ export const TOOLS = [
   {
     name: "list_tasks",
     description:
-      "Lists the user's maintenance tasks, including each one's id, title, due date, completion status, recurrence, and linked system id. Defaults to open (not yet completed) tasks, soonest due first. The home context below already lists open tasks, so you normally don't need this — call it only for a fresh listing, or when include_completed is needed, or to get a task's exact id for complete_task.",
+      "Lists the user's maintenance tasks, including each one's id, title, due date, completion status, recurrence, and linked system id. Defaults to open (not yet completed) tasks, soonest due first. The home context below already lists open tasks with their ids, so you normally don't need this — call it only for a fresh listing (e.g. after this conversation added or changed one) or when include_completed is needed.",
     input_schema: {
       type: "object",
       properties: {
@@ -129,11 +130,11 @@ export const TOOLS = [
   {
     name: "complete_task",
     description:
-      "Marks a task as done. Call this only when the user explicitly says they finished/did a task. If the task recurs, this also schedules its next occurrence as a new task, same as completing it in the app does — so no separate add_task call is needed for that. Call list_tasks first if you don't already have the task's exact id.",
+      "Marks a task as done. Call this only when the user explicitly says they finished/did a task. If the task recurs, this also schedules its next occurrence as a new task, same as completing it in the app does — so no separate add_task call is needed for that. Open tasks' ids are listed in the home context; call list_tasks only if the task isn't there (e.g. it was added earlier in this conversation).",
     input_schema: {
       type: "object",
       properties: {
-        task_id: { type: "string", description: "The id of the task to complete, from list_tasks or the home context." },
+        task_id: { type: "string", description: "The id of the task to complete, exactly as listed in the home context (or from list_tasks)." },
         completed_date: { type: "string", description: "The date it was actually done, as YYYY-MM-DD. Defaults to today if omitted." },
       },
       required: ["task_id"],
@@ -157,19 +158,22 @@ export const TOOLS = [
   },
 ];
 
-// Same tools, translated to OpenAI's function-calling shape for the
-// OpenRouter path — the Messages API's {name, input_schema} isn't what
-// OpenRouter's (OpenAI-compatible) endpoint expects.
-export const OPENROUTER_TOOLS = TOOLS.map((t) => ({
+// Same tools, translated to the Responses API's function-tool shape. strict
+// is off because strict mode requires every property to be listed as
+// required, and most of these arguments are optional.
+export const OPENAI_TOOLS = TOOLS.map((t) => ({
   type: "function",
-  function: { name: t.name, description: t.description, parameters: t.input_schema },
+  name: t.name,
+  description: t.description,
+  parameters: t.input_schema,
+  strict: false,
 }));
 
-// Runs one tool call Claude asked for, against the signed-in user's own
+// Runs one tool call the model asked for, against the signed-in user's own
 // data (via supabaseAuthed, so normal row-level security applies — same as
 // every insert the app itself ever does). Never throws: a failure (bad
 // input, the free-plan system-limit trigger, anything) comes back as
-// `ok: false` with a plain-English message, which gets handed to Claude as
+// `ok: false` with a plain-English message, which gets handed to the model as
 // the tool's result so it can explain the failure to the user in its own
 // reply, instead of the whole request blowing up.
 export async function executeTool(
