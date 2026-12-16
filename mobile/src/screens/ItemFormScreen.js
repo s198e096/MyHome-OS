@@ -25,7 +25,31 @@ const TODAY_KEY = TODAY.toISOString().slice(0, 10);
 // uploaded, instead of leaving it there for the next system to inherit.
 export default function ItemFormScreen(props) {
   const [draft, setDraft] = useState(0);
-  return <ItemForm key={draft} {...props} startAtTypePicker={draft > 0} onDiscardDraft={() => setDraft((d) => d + 1)} />;
+  // Which nested picker (if any) to reopen on the rebuilt, empty form - so
+  // backing out of, say, a Sink and Faucet System's details returns to the
+  // Plumbing submenu it was picked from, not all the way to the main "what
+  // type of system" grid. See categoryPickerFor below.
+  const [resumeStep, setResumeStep] = useState(null);
+  return (
+    <ItemForm
+      key={draft}
+      {...props}
+      startAtTypePicker={draft > 0}
+      resumeStep={draft > 0 ? resumeStep : null}
+      onDiscardDraft={(step) => {
+        setResumeStep(step || null);
+        setDraft((d) => d + 1);
+      }}
+    />
+  );
+}
+
+// Which nested picker a category was reached through, if any - see
+// onDiscardDraft above and the generic Back handler below.
+function categoryPickerFor(category) {
+  if (category === "hvac_indoor" || category === "hvac_outdoor") return "hvac";
+  if (PLUMBING_CATEGORIES.includes(category)) return "plumbing";
+  return null;
 }
 
 function ItemForm({
@@ -33,7 +57,9 @@ function ItemForm({
   // Set when the form was rebuilt empty after being abandoned: a new system
   // starts again at the "what type of system" page, even an upgrade (which
   // otherwise starts past it, knowing the type from the system it replaces).
-  startAtTypePicker, onDiscardDraft,
+  // resumeStep reopens the specific nested picker (HVAC's or Plumbing's)
+  // that category was picked through, instead of landing on the bare grid.
+  startAtTypePicker, resumeStep, onDiscardDraft,
   // Optional: where to go once a save succeeds (default: onBack, i.e. one step back).
   onSaved,
   // Optional: where to go once a delete is confirmed (default: onBack).
@@ -70,7 +96,7 @@ function ItemForm({
   // which specific setup this is first, since that determines whether one
   // or two systems (Indoor, Outdoor, or both) get created. See
   // handlePickHvacType and the two render branches below the type gate.
-  const [hvacStep, setHvacStep] = useState(null); // null | "pick"
+  const [hvacStep, setHvacStep] = useState(resumeStep === "hvac" ? "pick" : null); // null | "pick"
   const [hvacGuiding, setHvacGuiding] = useState(false);
   const [hvacGuideNode, setHvacGuideNode] = useState("start");
   const [hvacGuideHistory, setHvacGuideHistory] = useState([]);
@@ -103,7 +129,7 @@ function ItemForm({
   // The "Plumbing" tile is just a grouping of its own real categories (see
   // PLUMBING_CATEGORIES) - unlike HVAC, each one stands alone, so picking
   // one sets the category directly, same as any other tile.
-  const [plumbingStep, setPlumbingStep] = useState(null); // null | "pick"
+  const [plumbingStep, setPlumbingStep] = useState(resumeStep === "plumbing" ? "pick" : null); // null | "pick"
 
   const [title, setTitle] = useState(
     kind === "expense" ? item?.note || "" : kind === "furniture" ? item?.name || "" : item?.title || item?.label || ""
@@ -787,7 +813,7 @@ function ItemForm({
         onPress={
           hvacEditingUnit
             ? () => setHvacEditingUnit(null)
-            : guardLeave(() => (kind === "system" && !isEdit ? onDiscardDraft() : onBack()))
+            : guardLeave(() => (kind === "system" && !isEdit ? onDiscardDraft(categoryPickerFor(sysCategory)) : onBack()))
         }
         className="mb-3"
       />
