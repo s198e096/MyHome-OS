@@ -26,11 +26,21 @@ const CORS_HEADERS = {
 
 const GITHUB_REPO = "s198e096/MyHome-OS";
 const VALID_TYPES = ["bug", "feedback"];
-const TITLE_PREFIX: Record<string, string> = { bug: "[Bug/Complaint]", feedback: "[Feedback]" };
+// The category chosen in the app's dropdown becomes the issue title prefix.
+const TITLE_PREFIX: Record<string, string> = {
+  bug: "[Bug]",
+  complaint: "[Complaint]",
+  feedback: "[Feedback]",
+  suggestion: "[Suggestion]",
+};
+const VALID_CATEGORIES: Record<string, string[]> = {
+  bug: ["bug", "complaint"],
+  feedback: ["feedback", "suggestion"],
+};
 
 // Never throws - a failed issue creation shouldn't cost the user their
 // submission, which is already safely saved by the time this runs.
-async function createGithubIssue(type: string, message: string, meta: Record<string, string | undefined>) {
+async function createGithubIssue(category: string, message: string, meta: Record<string, string | undefined>) {
   const token = Deno.env.get("GITHUB_TOKEN");
   if (!token) {
     console.error("GITHUB_TOKEN is not configured - skipping issue creation.");
@@ -38,7 +48,7 @@ async function createGithubIssue(type: string, message: string, meta: Record<str
   }
   try {
     const firstLine = message.trim().split("\n")[0].slice(0, 80);
-    const title = `${TITLE_PREFIX[type] || "[Support]"} ${firstLine}`;
+    const title = `${TITLE_PREFIX[category] || "[Support]"} ${firstLine}`;
     const body = [
       message.trim(),
       "",
@@ -118,7 +128,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { type, message, appVersion, platform } = await req.json();
+    const { type, category, message, appVersion, platform } = await req.json();
     const trimmed = String(message || "").trim();
     if (!VALID_TYPES.includes(type) || !trimmed) {
       return new Response(JSON.stringify({ error: "type and message are required" }), {
@@ -126,6 +136,9 @@ Deno.serve(async (req) => {
         headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
       });
     }
+
+    // Older app builds don't send a category - fall back to the form's own.
+    const issueCategory = VALID_CATEGORIES[type].includes(category) ? category : type;
 
     const { error: insertError } = await supabaseAuthed.from("support_messages").insert({
       type,
@@ -137,7 +150,7 @@ Deno.serve(async (req) => {
 
     // Best-effort - awaited so logs are useful, but its own failure never
     // surfaces to the caller; the submission above already succeeded.
-    await createGithubIssue(type, trimmed, { userId: user.id, appVersion, platform });
+    await createGithubIssue(issueCategory, trimmed, { userId: user.id, appVersion, platform });
 
     await sendConfirmationEmail(user.email, type, trimmed);
 
