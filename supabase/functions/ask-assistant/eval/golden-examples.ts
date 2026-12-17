@@ -42,7 +42,7 @@ export const ROUTING_EXAMPLES: RoutingExample[] = [
   { id: "log-expense-roof", message: "I spent $1200 on roof repair yesterday", expected: "simple" },
   { id: "list-systems", message: "What systems do I have logged?", expected: "simple" },
   { id: "list-tasks", message: "Show me my open tasks", expected: "simple" },
-
+  { id: "add-pump-system", message: "add a sump pump system into my systems", expected: "simple" },
   // --- complex: needs analysis, comparison, recommendation, or is ambiguous ---
   { id: "compare-hvac-age", message: "How's my HVAC doing compared to when I bought it?", expected: "complex" },
   { id: "prioritize", message: "What should I prioritize fixing this month?", expected: "complex" },
@@ -116,11 +116,21 @@ export const TOOL_CALL_EXAMPLES: ToolCallExample[] = [
     expectedArgs: { recurrence: "quarterly", due_date: (today) => addDaysUTC(today, 14) },
   },
   {
-    id: "remind-roof-no-timing",
-    description: "No timing given at all -> system prompt says default to 14 days out rather than asking",
+    id: "remind-roof-no-frequency-should-ask",
+    description: "No frequency given -> ambiguous whether one-time or recurring, so should ask instead of adding",
     message: "Add a task to inspect the roof",
+    expectedTool: null,
+  },
+  {
+    id: "remind-roof-frequency-answer-adds-task",
+    description: "After the assistant asked about frequency, the user's answer should add the task; no start date given -> 14 days out",
+    history: [
+      { role: "user", content: "Add a task to inspect the roof" },
+      { role: "assistant", content: "Should that be one-time or recurring, like every year? And when should it first be due?" },
+    ],
+    message: "every year",
     expectedTool: "add_task",
-    expectedArgs: { due_date: (today) => addDaysUTC(today, 14) },
+    expectedArgs: { recurrence: "annually", due_date: (today) => addDaysUTC(today, 14) },
   },
   {
     id: "complete-task-with-recurrence",

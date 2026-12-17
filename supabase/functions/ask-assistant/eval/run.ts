@@ -53,13 +53,13 @@ import {
 // spaced at least this far apart.
 const DEFAULT_DELAY_MS = 0;
 
-function parseDelayArg(): number {
+export function parseDelayArg(): number {
   const arg = Deno.args.find((a) => a.startsWith("--delay-ms="));
   const val = Number(arg?.split("=")[1]);
   return arg && Number.isFinite(val) && val >= 0 ? val : DEFAULT_DELAY_MS;
 }
 
-function throttleOpenAIFetch(delayMs: number) {
+export function throttleOpenAIFetch(delayMs: number) {
   if (delayMs <= 0) return;
   const realFetch = globalThis.fetch;
   let nextAllowedAt = 0;
@@ -75,7 +75,7 @@ function throttleOpenAIFetch(delayMs: number) {
   };
 }
 
-function todayUTC(): string {
+export function todayUTC(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
@@ -122,7 +122,7 @@ type DbChanges = {
 // Diffs the seed against the fake store after the run: rows with a new id
 // are "created", seeded rows whose contents changed are "updated". Tables
 // with no changes are left out.
-function diffStore(before: Record<string, Row[]>, after: Record<string, Row[]>): DbChanges {
+export function diffStore(before: Record<string, Row[]>, after: Record<string, Row[]>): DbChanges {
   const changes: DbChanges = { created: {}, updated: {} };
   for (const table of Object.keys(after)) {
     const seedById = new Map((before[table] ?? []).map((r) => [r.id, r]));
@@ -184,53 +184,81 @@ function checkCompleteTask(
   return { pass: true };
 }
 
+// What one tool-call example produced: the model's reply and tool calls,
+// plus the fake DB before (seed) and after (store) the run.
+export type ToolCallExecution = {
+  reply: string;
+  actionsPerformed: string[];
+  toolCallLog: ToolCallLogEntry[];
+  seed: Record<string, Row[]>;
+  store: Record<string, Row[]>;
+};
+
+// Runs one example's message through the real runOpenAILoop against a fake
+// DB seeded from the example. No grading -- see gradeToolCallExample.
+export async function executeToolCallExample(
+  openaiKey: string,
+  model: string,
+  ex: Pick<ToolCallExample, "seed" | "history" | "message">
+): Promise<ToolCallExecution> {
+  const seed = {
+    systems: ex.seed?.systems ?? [],
+    tasks: ex.seed?.tasks ?? [],
+    expenses: ex.seed?.expenses ?? [],
+  };
+  const fakeSupabase = createFakeSupabase(seed);
+  const homeContext = buildHomeContext(null, seed.systems, seed.tasks, [], 0);
+  const systemPrompt = buildSystemPrompt(homeContext);
+
+  const { reply, actionsPerformed, toolCallLog } = await runOpenAILoop(
+    openaiKey,
+    model,
+    systemPrompt,
+    [...(ex.history ?? []), { role: "user", content: ex.message }],
+    fakeSupabase
+  );
+  return { reply, actionsPerformed, toolCallLog, seed, store: fakeSupabase._store };
+}
+
+// Grades an execution against the example's expected tool, args and
+// forbidden tools.
+export function gradeToolCallExample(
+  ex: Pick<ToolCallExample, "expectedTool" | "expectedArgs" | "forbidTools">,
+  run: ToolCallExecution,
+  today: string
+): { pass: boolean; reason?: string } {
+  const { actionsPerformed, seed, store } = run;
+  const forbidden = (ex.forbidTools ?? []).filter((t) => actionsPerformed.includes(t));
+  if (forbidden.length > 0) {
+    return { pass: false, reason: `called tool(s) it shouldn't need: ${forbidden.join(", ")}` };
+  }
+  if (ex.expectedTool === null) {
+    return actionsPerformed.length === 0
+      ? { pass: true }
+      : { pass: false, reason: `expected no tool call, got: ${actionsPerformed.join(", ")}` };
+  }
+  if (!actionsPerformed.includes(ex.expectedTool)) {
+    return {
+      pass: false,
+      reason: `expected tool "${ex.expectedTool}", actions performed: ${actionsPerformed.join(", ") || "(none)"}`,
+    };
+  }
+  if (ex.expectedTool === "add_system") return checkNewRow("systems", seed, store, ex.expectedArgs, today);
+  if (ex.expectedTool === "add_task") return checkNewRow("tasks", seed, store, ex.expectedArgs, today);
+  if (ex.expectedTool === "add_expense") return checkNewRow("expenses", seed, store, ex.expectedArgs, today);
+  if (ex.expectedTool === "complete_task") return checkCompleteTask(seed, store, ex.expectedArgs);
+  return { pass: true };
+}
+
 async function runToolCallSuite(openaiKey: string, model: string, examples: ToolCallExample[]): Promise<ToolCallResult[]> {
   const results: ToolCallResult[] = [];
   const today = todayUTC();
   console.log(`\nRunning ${examples.length} tool-call examples against ${model}...`);
 
   for (const ex of examples) {
-    const seed = {
-      systems: ex.seed?.systems ?? [],
-      tasks: ex.seed?.tasks ?? [],
-      expenses: ex.seed?.expenses ?? [],
-    };
-    const fakeSupabase = createFakeSupabase(seed);
-    const homeContext = buildHomeContext(null, seed.systems, seed.tasks, [], 0);
-    const systemPrompt = buildSystemPrompt(homeContext);
-
-    const { reply, actionsPerformed, toolCallLog } = await runOpenAILoop(
-      openaiKey,
-      model,
-      systemPrompt,
-      [...(ex.history ?? []), { role: "user", content: ex.message }],
-      fakeSupabase
-    );
-
-    let outcome: { pass: boolean; reason?: string };
-    const forbidden = (ex.forbidTools ?? []).filter((t) => actionsPerformed.includes(t));
-    if (forbidden.length > 0) {
-      outcome = { pass: false, reason: `called tool(s) it shouldn't need: ${forbidden.join(", ")}` };
-    } else if (ex.expectedTool === null) {
-      outcome = actionsPerformed.length === 0
-        ? { pass: true }
-        : { pass: false, reason: `expected no tool call, got: ${actionsPerformed.join(", ")}` };
-    } else if (!actionsPerformed.includes(ex.expectedTool)) {
-      outcome = {
-        pass: false,
-        reason: `expected tool "${ex.expectedTool}", actions performed: ${actionsPerformed.join(", ") || "(none)"}`,
-      };
-    } else if (ex.expectedTool === "add_system") {
-      outcome = checkNewRow("systems", seed, fakeSupabase._store, ex.expectedArgs, today);
-    } else if (ex.expectedTool === "add_task") {
-      outcome = checkNewRow("tasks", seed, fakeSupabase._store, ex.expectedArgs, today);
-    } else if (ex.expectedTool === "add_expense") {
-      outcome = checkNewRow("expenses", seed, fakeSupabase._store, ex.expectedArgs, today);
-    } else if (ex.expectedTool === "complete_task") {
-      outcome = checkCompleteTask(seed, fakeSupabase._store, ex.expectedArgs);
-    } else {
-      outcome = { pass: true };
-    }
+    const execution = await executeToolCallExample(openaiKey, model, ex);
+    const { reply, actionsPerformed, toolCallLog, seed } = execution;
+    const outcome = gradeToolCallExample(ex, execution, today);
 
     results.push({
       id: ex.id,
@@ -239,7 +267,7 @@ async function runToolCallSuite(openaiKey: string, model: string, examples: Tool
       expectedTool: ex.expectedTool,
       actionsPerformed,
       toolCalls: toolCallLog,
-      dbChanges: diffStore(seed, fakeSupabase._store),
+      dbChanges: diffStore(seed, execution.store),
       pass: outcome.pass,
       reason: outcome.reason,
       reply,
@@ -395,4 +423,5 @@ async function main() {
   }
 }
 
-await main();
+// Only when run directly, so other scripts can import the helpers above.
+if (import.meta.main) await main();
