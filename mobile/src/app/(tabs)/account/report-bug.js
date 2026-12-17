@@ -7,9 +7,10 @@ import SupportMessageScreen from "../../../screens/SupportMessageScreen.js";
 export default function ReportBug() {
   const router = useRouter();
 
-  async function handleSubmit(message, photoUrls) {
+  async function handleSubmit(message, category, photoUrls) {
     await db.supportMessages.add({
       type: "bug",
+      category,
       message,
       photoUrls,
       appVersion: Constants.expoConfig?.version,
