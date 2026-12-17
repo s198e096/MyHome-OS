@@ -31,14 +31,14 @@ export default function ChatMessageText({ text }) {
           return (
             <View key={i} style={{ flexDirection: "row", paddingLeft: b.indent * 12 }}>
               <Text style={[TEXT_STYLE, { width: b.type === "number" ? 22 : 14 }]}>{b.type === "number" ? `${b.n}.` : "•"}</Text>
-              <Text style={[TEXT_STYLE, { flex: 1 }]}>
+              <Text selectable style={[TEXT_STYLE, { flex: 1 }]}>
                 <Inline text={b.text} />
               </Text>
             </View>
           );
         }
         return (
-          <Text key={i} style={TEXT_STYLE}>
+          <Text key={i} selectable style={TEXT_STYLE}>
             <Inline text={b.text} bold={b.type === "heading"} />
           </Text>
         );
