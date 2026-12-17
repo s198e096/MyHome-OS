@@ -643,9 +643,9 @@ export const db = {
   // insert, since it also best-effort files a GitHub issue (needs the
   // GITHUB_TOKEN secret, which only an edge function can hold).
   supportMessages: {
-    add: async ({ type, message, appVersion, platform }) => {
+    add: async ({ type, message, photoUrls = [], appVersion, platform }) => {
       const { error } = await supabase.functions.invoke("submit-support-message", {
-        body: { type, message, appVersion, platform },
+        body: { type, message, photoUrls, appVersion, platform },
       });
       if (error) throw await describeFunctionError(error);
     },

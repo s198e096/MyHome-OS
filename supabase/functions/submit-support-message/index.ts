@@ -28,9 +28,18 @@ const GITHUB_REPO = "s198e096/MyHome-OS";
 const VALID_TYPES = ["bug", "feedback"];
 const TITLE_PREFIX: Record<string, string> = { bug: "[Bug/Complaint]", feedback: "[Feedback]" };
 
+// Only accept http(s) URLs, capped, so a malformed client can't inject
+// arbitrary markdown/HTML into the issue or email.
+function cleanPhotoUrls(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter((u): u is string => typeof u === "string" && /^https:\/\/[^\s<>()"']+$/.test(u))
+    .slice(0, 5);
+}
+
 // Never throws - a failed issue creation shouldn't cost the user their
 // submission, which is already safely saved by the time this runs.
-async function createGithubIssue(type: string, message: string, meta: Record<string, string | undefined>) {
+async function createGithubIssue(type: string, message: string, meta: Record<string, string | undefined>, photoUrls: string[] = []) {
   const token = Deno.env.get("GITHUB_TOKEN");
   if (!token) {
     console.error("GITHUB_TOKEN is not configured - skipping issue creation.");
@@ -41,6 +50,7 @@ async function createGithubIssue(type: string, message: string, meta: Record<str
     const title = `${TITLE_PREFIX[type] || "[Support]"} ${firstLine}`;
     const body = [
       message.trim(),
+      ...(photoUrls.length ? ["", ...photoUrls.map((u, i) => `![Attachment ${i + 1}](${u})`)] : []),
       "",
       "---",
       `Submitted by user: ${meta.userId || "unknown"}`,
@@ -69,7 +79,7 @@ const escapeHtml = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // Never throws - the submission is already saved.
-async function sendConfirmationEmail(to: string | undefined, type: string, message: string) {
+async function sendConfirmationEmail(to: string | undefined, type: string, message: string, photoUrls: string[] = []) {
   const key = Deno.env.get("RESEND_API_KEY");
   if (!key || !to) {
     console.error("RESEND_API_KEY missing or user has no email - skipping confirmation email.");
@@ -79,8 +89,8 @@ async function sendConfirmationEmail(to: string | undefined, type: string, messa
     const isBug = type === "bug";
     const what = isBug ? "bug report/complaint" : "feedback/suggestion";
     const from = Deno.env.get("SUPPORT_FROM_EMAIL") || `MyHome OS Support <${SUPPORT_EMAIL}>`;
-    const text = `Hi,\n\nThanks for getting in touch - we've received your ${what} and our team will review it.\n\nWhat you sent us:\n\n${message}\n\nIf you need to add anything, just reply to this email.\n\nMyHome OS Support`;
-    const html = `<p>Hi,</p><p>Thanks for getting in touch - we've received your ${what} and our team will review it.</p><p><strong>What you sent us:</strong></p><blockquote style="white-space:pre-wrap">${escapeHtml(message)}</blockquote><p>If you need to add anything, just reply to this email.</p><p>MyHome OS Support</p>`;
+    const text = `Hi,\n\nThanks for getting in touch - we've received your ${what} and our team will review it.\n\nWhat you sent us:\n\n${message}${photoUrls.length ? `\n\nAttached photos:\n${photoUrls.join("\n")}` : ""}\n\nIf you need to add anything, just reply to this email.\n\nMyHome OS Support`;
+    const html = `<p>Hi,</p><p>Thanks for getting in touch - we've received your ${what} and our team will review it.</p><p><strong>What you sent us:</strong></p><blockquote style="white-space:pre-wrap">${escapeHtml(message)}</blockquote>${photoUrls.map((u) => `<p><img src="${escapeHtml(u)}" style="max-width:320px" alt="Attachment"></p>`).join("")}<p>If you need to add anything, just reply to this email.</p><p>MyHome OS Support</p>`;
     const resp = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -118,7 +128,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { type, message, appVersion, platform } = await req.json();
+    const { type, message, photoUrls: rawPhotoUrls, appVersion, platform } = await req.json();
+    const photoUrls = cleanPhotoUrls(rawPhotoUrls);
     const trimmed = String(message || "").trim();
     if (!VALID_TYPES.includes(type) || !trimmed) {
       return new Response(JSON.stringify({ error: "type and message are required" }), {
@@ -130,6 +141,7 @@ Deno.serve(async (req) => {
     const { error: insertError } = await supabaseAuthed.from("support_messages").insert({
       type,
       message: trimmed,
+      photo_urls: photoUrls,
       app_version: appVersion || null,
       platform: platform || null,
     });
@@ -137,9 +149,9 @@ Deno.serve(async (req) => {
 
     // Best-effort - awaited so logs are useful, but its own failure never
     // surfaces to the caller; the submission above already succeeded.
-    await createGithubIssue(type, trimmed, { userId: user.id, appVersion, platform });
+    await createGithubIssue(type, trimmed, { userId: user.id, appVersion, platform }, photoUrls);
 
-    await sendConfirmationEmail(user.email, type, trimmed);
+    await sendConfirmationEmail(user.email, type, trimmed, photoUrls);
 
     return new Response(JSON.stringify({ ok: true }), {
       headers: { ...CORS_HEADERS, "Content-Type": "application/json" },

@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, Pressable } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, View, Text, TextInput, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PRIMARY, STATUS_COLOR } from "../lib/constants.js";
 import BackButton from "../components/BackButton.js";
 import { formSnapshot, formChanged } from "../lib/form-changes.js";
+import MultiPhotoPicker from "../components/MultiPhotoPicker.js";
 import { useLeaveGuard } from "../lib/use-leave-guard.js";
 
 const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
@@ -28,13 +29,14 @@ const COPY = {
 export default function SupportMessageScreen({ type, onBack, onSubmit }) {
   const { title, prompt, placeholder, sent } = COPY[type];
   const [message, setMessage] = useState("");
+  const [photoUrls, setPhotoUrls] = useState([]);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const [sentMessage, setSentMessage] = useState(false);
   const insets = useSafeAreaInsets();
   // Once sent, there's nothing left to lose - the dialog shouldn't fire
   // just because the typed text is still sitting in the field.
-  const currentSnapshot = formSnapshot({ message });
+  const currentSnapshot = formSnapshot({ message, photoUrls });
   const [openedSnapshot] = useState(currentSnapshot);
   const { guard: guardLeave, dialog: leaveDialog } = useLeaveGuard(!sentMessage && formChanged(openedSnapshot, currentSnapshot));
 
@@ -43,7 +45,7 @@ export default function SupportMessageScreen({ type, onBack, onSubmit }) {
     setError("");
     setSending(true);
     try {
-      await onSubmit(message.trim());
+      await onSubmit(message.trim(), photoUrls);
       setSentMessage(true);
     } catch {
       setError("Couldn't send. Try again.");
@@ -89,6 +91,10 @@ export default function SupportMessageScreen({ type, onBack, onSubmit }) {
               className="w-full mb-3 px-3 py-2.5 rounded-lg text-[13.5px]"
               style={[fieldStyle, { minHeight: 140 }]}
             />
+
+            <View className="mb-3">
+              <MultiPhotoPicker label="Screenshots or photos (optional)" photoUrls={photoUrls} onChange={setPhotoUrls} max={5} />
+            </View>
 
             {!!error && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
 
