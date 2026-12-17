@@ -21,6 +21,7 @@ const CORS_HEADERS = {
 };
 
 const MAX_MESSAGES = 20;
+const MAX_IMAGES_PER_MESSAGE = 5;
 // Caps how many times this function will round-trip to Claude within one
 // request to execute tool calls, so a model stuck repeatedly calling tools
 // can't loop forever (and run up the bill) — it just falls back to
@@ -372,11 +373,24 @@ Problem reports: a system's "Reported problems" list below is the only record of
 Their home:
 ${homeContext}`;
 
+    const storagePrefix = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/photos`;
     // deno-lint-ignore no-explicit-any
-    let conversationMessages: any[] = messages.slice(-MAX_MESSAGES).map((m: { role: string; content: string }) => ({
-      role: m.role === "assistant" ? "assistant" : "user",
-      content: m.content,
-    }));
+    let conversationMessages: any[] = messages.slice(-MAX_MESSAGES).map((m: { role: string; content: string; images?: unknown }) => {
+      const role = m.role === "assistant" ? "assistant" : "user";
+      // Photos the user attached to a message: only links to our own photo
+      // storage are passed on to Claude, and at most MAX_IMAGES_PER_MESSAGE.
+      const imageUrls = role === "user" && Array.isArray(m.images)
+        ? m.images.filter((u): u is string => typeof u === "string" && u.startsWith(`${storagePrefix}/`)).slice(0, MAX_IMAGES_PER_MESSAGE)
+        : [];
+      if (imageUrls.length === 0) return { role, content: m.content };
+      return {
+        role,
+        content: [
+          ...imageUrls.map((url) => ({ type: "image", source: { type: "url", url } })),
+          { type: "text", text: m.content || "(photo attached)" },
+        ],
+      };
+    });
     const actionsPerformed: string[] = [];
     let reply = "";
 
