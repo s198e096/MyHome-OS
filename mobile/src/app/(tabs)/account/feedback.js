@@ -7,10 +7,12 @@ import SupportMessageScreen from "../../../screens/SupportMessageScreen.js";
 export default function Feedback() {
   const router = useRouter();
 
-  async function handleSubmit(message) {
+  async function handleSubmit(message, category, photoUrls) {
     await db.supportMessages.add({
       type: "feedback",
+      category,
       message,
+      photoUrls,
       appVersion: Constants.expoConfig?.version,
       platform: Platform.OS,
     });

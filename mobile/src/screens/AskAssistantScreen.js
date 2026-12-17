@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View, Text, TextInput, Pressable, ActivityIndicator, Modal } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, View, Text, TextInput, Pressable, ActivityIndicator, Modal, Image, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Send, Sparkles, Menu, SquarePen, Trash2, X } from "lucide-react-native";
+import { Send, Sparkles, Menu, SquarePen, Trash2, X, Plus } from "lucide-react-native";
 import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, FREE_AI_CHAT_LIMIT } from "../lib/constants.js";
 import { askAssistant } from "../lib/db.js";
 import { useChat } from "../lib/chat-context.js";
 import { useAppData } from "../lib/app-data-context.js";
 import ChatMessageText from "../components/ChatMessageText.js";
 import BackButton from "../components/BackButton.js";
+import { usePhotoUpload } from "../lib/use-photo-upload.js";
+
+const MAX_PHOTOS = 3;
 
 const EXAMPLE_QUESTIONS = [
   "When should I replace my HVAC filter?",
@@ -47,7 +50,7 @@ function greetingFor(name) {
   return `Hi ${first || "there"}, what would you like to do?`;
 }
 
-function Bubble({ role, content }) {
+function Bubble({ role, content, images }) {
   const isUser = role === "user";
   return (
     <View className={`mb-3 ${isUser ? "items-end" : "items-start"}`}>
@@ -55,8 +58,15 @@ function Bubble({ role, content }) {
         className="rounded-2xl px-3.5 py-2.5"
         style={{ maxWidth: "85%", backgroundColor: isUser ? PRIMARY : "white", borderWidth: isUser ? 0 : 1, borderColor: "#E0E8D3" }}
       >
+        {!!images?.length && (
+          <View className="flex-row flex-wrap gap-1.5" style={{ marginBottom: content ? 8 : 0 }}>
+            {images.map((url, i) => (
+              <Image key={`${url}-${i}`} source={{ uri: url }} style={{ width: 90, height: 90, borderRadius: 8 }} resizeMode="cover" />
+            ))}
+          </View>
+        )}
         {isUser ? (
-          <Text className="text-[13.5px]" style={{ color: "white", lineHeight: 19 }}>
+          !!content && <Text selectable className="text-[13.5px]" style={{ color: "white", lineHeight: 19 }}>
             {content}
           </Text>
         ) : (
@@ -133,7 +143,17 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [photoUrls, setPhotoUrls] = useState([]);
+  const { uploading, error: photoError, takePhoto, choosePhoto } = usePhotoUpload((url) => setPhotoUrls((p) => [...p, url]));
   const scrollRef = useRef(null);
+
+  function addPhoto() {
+    Alert.alert("Add a photo", undefined, [
+      { text: "Take Photo", onPress: takePhoto },
+      { text: "Choose from Library", onPress: choosePhoto },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  }
 
   // Free plan: FREE_AI_CHAT_LIMIT questions per rolling 24 hours. The server is
   // what actually enforces it; this just shows the count and stops the user
@@ -188,10 +208,13 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
   // this function already needs it).
   async function send(text, { fresh = false } = {}) {
     const question = text.trim();
-    if (!question || sending || chatLocked) return;
+    const images = fresh ? [] : photoUrls;
+    if ((!question && images.length === 0) || sending || chatLocked || uploading) return;
     setError("");
     setInput("");
-    const next = fresh ? [{ role: "user", content: question }] : [...messages, { role: "user", content: question }];
+    setPhotoUrls([]);
+    const userMessage = images.length > 0 ? { role: "user", content: question, images } : { role: "user", content: question };
+    const next = fresh ? [userMessage] : [...messages, userMessage];
     setMessages(next);
     setSending(true);
     requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
@@ -209,6 +232,7 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
         // conversation and show the upgrade card in place of the input.
         setMessages(fresh ? [] : messages);
         setInput(question);
+        setPhotoUrls(images);
         setServerLimitResetsAt(err.resetsAt ?? null);
         refreshAiUsage().catch(() => {});
       } else {
@@ -283,7 +307,7 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
           )}
 
           {messages.map((m, i) => (
-            <Bubble key={i} role={m.role} content={m.content} />
+            <Bubble key={i} role={m.role} content={m.content} images={m.images} />
           ))}
 
           {sending && (
@@ -296,6 +320,7 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
         </ScrollView>
 
         {!!error && <Text className="text-[12px] px-4 mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
+        {!!photoError && <Text className="text-[12px] px-4 mb-2" style={{ color: STATUS_COLOR.red }}>{photoError}</Text>}
 
         {chatLocked && (
           <View
@@ -326,6 +351,25 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
             free questions are used up it stays visible but disabled, with the
             upgrade card above it explaining why. It used to be swapped out for
             that card, which left a chat with no way to type into at all. */}
+        {photoUrls.length > 0 && (
+          <View className="flex-row flex-wrap gap-2 px-4" style={{ paddingTop: 8 }}>
+            {photoUrls.map((url, i) => (
+              <View key={`${url}-${i}`} style={{ width: 56, height: 56, borderRadius: 10, overflow: "hidden" }}>
+                <Image source={{ uri: url }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                <Pressable
+                  onPress={() => setPhotoUrls((p) => p.filter((_, j) => j !== i))}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove photo"
+                  className="items-center justify-center active:opacity-70"
+                  style={{ position: "absolute", top: 3, right: 3, width: 18, height: 18, borderRadius: 9, backgroundColor: "rgba(0,0,0,0.6)" }}
+                >
+                  <X size={11} color="white" />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        )}
         <View
           className="flex-row items-center gap-2 px-4"
           style={{
@@ -335,6 +379,16 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
             borderTopColor: "#E0E8D3",
           }}
         >
+          <Pressable
+            onPress={addPhoto}
+            disabled={sending || chatLocked || uploading || photoUrls.length >= MAX_PHOTOS}
+            accessibilityRole="button"
+            accessibilityLabel="Attach a photo"
+            className="rounded-full items-center justify-center active:opacity-60"
+            style={{ width: 40, height: 40, borderWidth: 1, borderColor: "#E0E8D3", backgroundColor: "white", opacity: sending || chatLocked || photoUrls.length >= MAX_PHOTOS ? 0.5 : undefined }}
+          >
+            {uploading ? <ActivityIndicator size="small" color={PRIMARY} /> : <Plus size={18} color={PRIMARY} />}
+          </Pressable>
           <TextInput
             value={input}
             onChangeText={setInput}
@@ -347,9 +401,9 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
           />
           <Pressable
             onPress={() => send(input)}
-            disabled={sending || chatLocked || !input.trim()}
+            disabled={sending || chatLocked || uploading || (!input.trim() && photoUrls.length === 0)}
             className="rounded-full items-center justify-center active:opacity-60"
-            style={{ width: 40, height: 40, backgroundColor: PRIMARY, opacity: sending || chatLocked || !input.trim() ? 0.5 : undefined }}
+            style={{ width: 40, height: 40, backgroundColor: PRIMARY, opacity: sending || chatLocked || uploading || (!input.trim() && photoUrls.length === 0) ? 0.5 : undefined }}
           >
             <Send size={17} color="white" />
           </Pressable>

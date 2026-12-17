@@ -30,6 +30,7 @@ const CORS_HEADERS = {
 };
 
 const MAX_MESSAGES = 20;
+const MAX_IMAGES_PER_MESSAGE = 5;
 // Caps how many times this function will round-trip to Claude within one
 // request to execute tool calls, so a model stuck repeatedly calling tools
 // can't loop forever (and run up the bill) — it just falls back to
@@ -375,19 +376,41 @@ Deno.serve(async (req) => {
     const homeContext = buildHomeContext(profile, systems || [], tasks || [], systemProblems || [], utcOffsetMinutes);
     const systemPrompt = buildSystemPrompt(homeContext);
 
-    const conversationMessages = messages.slice(-MAX_MESSAGES).map((m: { role: string; content: string }) => ({
-      role: m.role === "assistant" ? "assistant" : "user",
-      content: m.content,
-    }));
+    const storagePrefix = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/photos`;
+    // deno-lint-ignore no-explicit-any
+    const conversationMessages: any[] = messages.slice(-MAX_MESSAGES).map((m: { role: string; content: string; images?: unknown }) => {
+      const role = m.role === "assistant" ? "assistant" : "user";
+      // Photos the user attached to a message: only links to our own photo
+      // storage are passed on to the model, and at most MAX_IMAGES_PER_MESSAGE.
+      const imageUrls = role === "user" && Array.isArray(m.images)
+        ? m.images.filter((u): u is string => typeof u === "string" && u.startsWith(`${storagePrefix}/`)).slice(0, MAX_IMAGES_PER_MESSAGE)
+        : [];
+      if (imageUrls.length === 0) return { role, content: m.content };
+      // Responses API multimodal input: text part plus one input_image per photo.
+      return {
+        role,
+        content: [
+          { type: "input_text", text: m.content || "(photo attached)" },
+          ...imageUrls.map((url) => ({ type: "input_image", image_url: url })),
+        ],
+      };
+    });
+    // Plain text of a message for the complexity classifier, whether its
+    // content is a string or a list of input parts (photos attached).
+    // deno-lint-ignore no-explicit-any
+    const textOf = (m: any): string =>
+      typeof m?.content === "string"
+        ? m.content
+        // deno-lint-ignore no-explicit-any
+        : Array.isArray(m?.content) ? m.content.filter((p: any) => p.type === "input_text").map((p: any) => p.text).join("\n") : "";
 
-    const latestUserMessage = String(conversationMessages[conversationMessages.length - 1]?.content ?? "");
+    const latestUserMessage = textOf(conversationMessages[conversationMessages.length - 1]);
     // The assistant turn just before it, so a reply like "yes" or "no, the
     // dryer instead" is classified by what it answers, not on its own.
-    const previousAssistantMessage = String(
+    const previousAssistantMessage =
       conversationMessages[conversationMessages.length - 2]?.role === "assistant"
-        ? conversationMessages[conversationMessages.length - 2].content ?? ""
-        : ""
-    );
+        ? textOf(conversationMessages[conversationMessages.length - 2])
+        : "";
     const complexity = await classifyComplexity(openaiKey, latestUserMessage, previousAssistantMessage);
     const model = complexity === "simple" ? SIMPLE_MODEL : COMPLEX_MODEL;
     console.log(`classified as "${complexity}" -> ${model}`);
