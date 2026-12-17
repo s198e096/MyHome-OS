@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PRIMARY, STATUS_COLOR } from "../lib/constants.js";
 import BackButton from "../components/BackButton.js";
 import { formSnapshot, formChanged } from "../lib/form-changes.js";
-import MultiPhotoPicker from "../components/MultiPhotoPicker.js";
+import CompactPhotoPicker from "../components/CompactPhotoPicker.js";
 import { useLeaveGuard } from "../lib/use-leave-guard.js";
 
 const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
@@ -93,7 +93,8 @@ export default function SupportMessageScreen({ type, onBack, onSubmit }) {
             />
 
             <View className="mb-3">
-              <MultiPhotoPicker label="Screenshots or photos (optional)" photoUrls={photoUrls} onChange={setPhotoUrls} max={5} />
+              <Text className="text-[11px] text-stone-500 mb-1.5">Screenshots or photos (optional)</Text>
+              <CompactPhotoPicker photoUrls={photoUrls} onChange={setPhotoUrls} max={5} />
             </View>
 
             {!!error && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
