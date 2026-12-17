@@ -21,28 +21,28 @@ function Inline({ text, bold }) {
 }
 
 // An assistant reply shown as formatted text (bold, lists, headings) instead of
-// raw markdown with its asterisks.
+// raw markdown with its asterisks. Everything lives in ONE selectable <Text> (blocks
+// are nested Text separated by newlines) so the user can long-press and drag the
+// selection handles across any part of the reply, not just copy a single block.
 export default function ChatMessageText({ text }) {
+  const blocks = parseBlocks(text);
   return (
-    <View>
-      {parseBlocks(text).map((b, i) => {
-        if (b.type === "gap") return <View key={i} style={{ height: 6 }} />;
+    <Text selectable style={TEXT_STYLE}>
+      {blocks.map((b, i) => {
+        const nl = i < blocks.length - 1 ? "\n" : "";
+        if (b.type === "gap") return <Text key={i} style={{ fontSize: 6, lineHeight: 6 }}>{nl}</Text>;
+        let prefix = "";
         if (b.type === "bullet" || b.type === "number") {
-          return (
-            <View key={i} style={{ flexDirection: "row", paddingLeft: b.indent * 12 }}>
-              <Text style={[TEXT_STYLE, { width: b.type === "number" ? 22 : 14 }]}>{b.type === "number" ? `${b.n}.` : "•"}</Text>
-              <Text style={[TEXT_STYLE, { flex: 1 }]}>
-                <Inline text={b.text} />
-              </Text>
-            </View>
-          );
+          prefix = " ".repeat(b.indent * 3) + (b.type === "number" ? `${b.n}. ` : "•  ");
         }
         return (
-          <Text key={i} style={TEXT_STYLE}>
+          <Text key={i}>
+            {prefix}
             <Inline text={b.text} bold={b.type === "heading"} />
+            {nl}
           </Text>
         );
       })}
-    </View>
+    </Text>
   );
 }

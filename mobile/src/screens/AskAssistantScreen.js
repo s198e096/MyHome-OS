@@ -56,7 +56,7 @@ function Bubble({ role, content }) {
         style={{ maxWidth: "85%", backgroundColor: isUser ? PRIMARY : "white", borderWidth: isUser ? 0 : 1, borderColor: "#E0E8D3" }}
       >
         {isUser ? (
-          <Text className="text-[13.5px]" style={{ color: "white", lineHeight: 19 }}>
+          <Text selectable className="text-[13.5px]" style={{ color: "white", lineHeight: 19 }}>
             {content}
           </Text>
         ) : (
