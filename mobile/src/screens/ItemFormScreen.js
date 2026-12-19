@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight, HelpCircle, Sparkles } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, ELECTRICAL_CATEGORIES, STRUCTURE_CATEGORIES, GARAGE_CATEGORIES, GARDEN_CATEGORIES, APPLIANCE_NAMES, applianceIcon, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
 import { HVAC_TYPES, HVAC_GUIDE_TREE } from "../lib/system-types.js";
 import { useAppData } from "../lib/app-data-context.js";
 import ItemFields, { initWarrantyRow } from "../components/ItemFields.js";
@@ -49,6 +49,11 @@ export default function ItemFormScreen(props) {
 function categoryPickerFor(category) {
   if (category === "hvac_indoor" || category === "hvac_outdoor") return "hvac";
   if (PLUMBING_CATEGORIES.includes(category)) return "plumbing";
+  if (ELECTRICAL_CATEGORIES.includes(category)) return "electrical";
+  if (STRUCTURE_CATEGORIES.includes(category)) return "structure";
+  if (GARAGE_CATEGORIES.includes(category)) return "garage";
+  if (GARDEN_CATEGORIES.includes(category)) return "garden";
+  if (category === "appliance") return "appliance";
   return null;
 }
 
@@ -130,6 +135,24 @@ function ItemForm({
   // PLUMBING_CATEGORIES) - unlike HVAC, each one stands alone, so picking
   // one sets the category directly, same as any other tile.
   const [plumbingStep, setPlumbingStep] = useState(resumeStep === "plumbing" ? "pick" : null); // null | "pick"
+
+  // Same idea for "Electrical" (see ELECTRICAL_CATEGORIES).
+  const [electricalStep, setElectricalStep] = useState(resumeStep === "electrical" ? "pick" : null); // null | "pick"
+
+  // Same idea for "Structure" (see STRUCTURE_CATEGORIES).
+  const [structureStep, setStructureStep] = useState(resumeStep === "structure" ? "pick" : null); // null | "pick"
+
+  // Same idea for "Garage" (see GARAGE_CATEGORIES).
+  const [garageStep, setGarageStep] = useState(resumeStep === "garage" ? "pick" : null); // null | "pick"
+
+  // Same idea for "Garden / Backyard" (see GARDEN_CATEGORIES).
+  const [gardenStep, setGardenStep] = useState(resumeStep === "garden" ? "pick" : null); // null | "pick"
+
+  // "Appliance" is the one real category shared by every suggested name
+  // below - picking one just pre-fills the brand field with that name
+  // (still freely editable in the form after), rather than setting a
+  // distinct category like Plumbing/Electrical's subsystems do.
+  const [applianceStep, setApplianceStep] = useState(resumeStep === "appliance" ? "pick" : null); // null | "pick"
 
   const [title, setTitle] = useState(
     kind === "expense" ? item?.note || "" : kind === "furniture" ? item?.name || "" : item?.title || item?.label || ""
@@ -706,14 +729,28 @@ function ItemForm({
     );
   }
 
-  if (kind === "system" && !categoryChosen && plumbingStep === "pick") {
+  // Each of these groups is a tile that just opens a flat list of its own
+  // real categories - picking one sets it directly, same as any other tile,
+  // the group tile is only there to organize the grid below.
+  const groupPickers = [
+    { name: "plumbing", step: plumbingStep, setStep: setPlumbingStep, categories: PLUMBING_CATEGORIES },
+    { name: "electrical", step: electricalStep, setStep: setElectricalStep, categories: ELECTRICAL_CATEGORIES },
+    { name: "structure", step: structureStep, setStep: setStructureStep, categories: STRUCTURE_CATEGORIES },
+    { name: "garage", step: garageStep, setStep: setGarageStep, categories: GARAGE_CATEGORIES },
+    { name: "garden", question: "What would you like to add to your garden or backyard?", step: gardenStep, setStep: setGardenStep, categories: GARDEN_CATEGORIES },
+  ];
+  const activeGroup = groupPickers.find((g) => g.step === "pick");
+
+  if (kind === "system" && !categoryChosen && activeGroup) {
     return (
       <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
-        <BackButton onPress={() => setPlumbingStep(null)} className="mb-3" />
-        <Text className="text-[17px] font-semibold text-stone-900 mb-1">What type of plumbing system is this?</Text>
+        <BackButton onPress={() => groupPickers.forEach((g) => g.setStep(null))} className="mb-3" />
+        <Text className="text-[17px] font-semibold text-stone-900 mb-1">
+          {activeGroup.question || `What type of ${activeGroup.name} system is this?`}
+        </Text>
         <Text className="text-[12.5px] text-stone-500 mb-4">We&apos;ll tailor the next page to what you&apos;re adding.</Text>
         <View className="rounded-xl bg-white p-1.5 mb-6" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
-          {PLUMBING_CATEGORIES.map((key) => {
+          {activeGroup.categories.map((key) => {
             const meta = CATEGORY_META[key];
             const Icon = meta.icon;
             return (
@@ -725,7 +762,7 @@ function ItemForm({
                   const fallback = defaultExpectedLifeYears(key, sysBrand);
                   if (fallback != null) setSysLifeYears(String(fallback));
                   setCategoryChosen(true);
-                  setPlumbingStep(null);
+                  groupPickers.forEach((g) => g.setStep(null));
                 }}
                 className="flex-row items-center justify-between py-2.5 px-2.5 mb-1 rounded-lg active:opacity-60"
               >
@@ -744,9 +781,58 @@ function ItemForm({
     );
   }
 
+  if (kind === "system" && !categoryChosen && applianceStep === "pick") {
+    return (
+      <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
+        <BackButton onPress={() => setApplianceStep(null)} className="mb-3" />
+        <Text className="text-[17px] font-semibold text-stone-900 mb-1">What appliance is this?</Text>
+        <Text className="text-[12.5px] text-stone-500 mb-4">You can rename it on the next page if needed.</Text>
+        <View className="rounded-xl bg-white p-1.5 mb-6" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
+          {[...APPLIANCE_NAMES, "Other"].map((name) => {
+            const Icon = applianceIcon(name === "Other" ? "" : name);
+            return (
+              <Pressable
+                key={name}
+                onPress={() => {
+                  setSysCategory("appliance");
+                  setSysSystemType("");
+                  if (name !== "Other") {
+                    setSysBrand(name);
+                    const fallback = defaultExpectedLifeYears("appliance", name);
+                    if (fallback != null) setSysLifeYears(String(fallback));
+                  }
+                  setCategoryChosen(true);
+                  setApplianceStep(null);
+                }}
+                className="flex-row items-center justify-between py-2.5 px-2.5 mb-1 rounded-lg active:opacity-60"
+              >
+                <View className="flex-row items-center gap-2.5 flex-1">
+                  <View className="items-center justify-center rounded-lg" style={{ width: 30, height: 30, backgroundColor: "#F5F8F0" }}>
+                    <Icon size={16} color="#5F5B50" />
+                  </View>
+                  <Text className="text-[13.5px] text-stone-800">{name === "Other" ? "Other appliance" : name}</Text>
+                </View>
+                <ChevronRight size={15} color="#B8B4A8" />
+              </Pressable>
+            );
+          })}
+        </View>
+      </ScrollView>
+    );
+  }
+
   if (kind === "system" && !categoryChosen && !hvacEditingUnit) {
     const options = Object.entries(CATEGORY_META).filter(
-      ([key]) => key !== "hvac_indoor" && key !== "hvac_outdoor" && key !== "faucet" && key !== "sink" && !PLUMBING_CATEGORIES.includes(key)
+      ([key]) =>
+        key !== "hvac_indoor" &&
+        key !== "hvac_outdoor" &&
+        key !== "faucet" &&
+        key !== "sink" &&
+        !PLUMBING_CATEGORIES.includes(key) &&
+        !ELECTRICAL_CATEGORIES.includes(key) &&
+        !STRUCTURE_CATEGORIES.includes(key) &&
+        !GARAGE_CATEGORIES.includes(key) &&
+        !GARDEN_CATEGORIES.includes(key)
     );
     return (
       <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
@@ -768,13 +854,30 @@ function ItemForm({
                     setPlumbingStep("pick");
                     return;
                   }
+                  if (key === "electrical") {
+                    setElectricalStep("pick");
+                    return;
+                  }
+                  if (key === "structure") {
+                    setStructureStep("pick");
+                    return;
+                  }
+                  if (key === "garage") {
+                    setGarageStep("pick");
+                    return;
+                  }
+                  if (key === "garden") {
+                    setGardenStep("pick");
+                    return;
+                  }
+                  if (key === "appliance") {
+                    setApplianceStep("pick");
+                    return;
+                  }
                   setSysCategory(key);
                   // The previous category's type (e.g. "tankless") means
                   // nothing under a different one.
                   setSysSystemType("");
-                  // Appliances share one category, so there's nothing to
-                  // base a default life on until the user names which
-                  // appliance it is — that's filled in reactively below.
                   const fallback = defaultExpectedLifeYears(key, sysBrand);
                   if (fallback != null) setSysLifeYears(String(fallback));
                   setCategoryChosen(true);

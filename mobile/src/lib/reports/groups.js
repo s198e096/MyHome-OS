@@ -1,8 +1,14 @@
 // How systems are grouped in the reports. Everything stored in the app falls
 // into one of these buckets, in the order they are printed.
 
-const MAJOR = new Set(["hvac", "hvac_indoor", "hvac_outdoor", "water_heater", "roof", "plumbing", "electrical", "generator", "solar", "ev_charger"]);
-const STRUCTURE = new Set(["windows", "exterior", "balcony", "deck", "garden"]);
+const MAJOR = new Set([
+  "hvac", "hvac_indoor", "hvac_outdoor", "water_heater", "roof", "plumbing",
+  "electrical", "electrical_panel", "generator", "solar", "ev_charger", "battery_storage",
+]);
+const STRUCTURE = new Set([
+  "windows", "doors", "exterior", "balcony", "deck", "garden",
+  "irrigation_system", "outdoor_drainage", "fence", "landscaping", "pond", "fire_pit", "pool", "hot_tub",
+]);
 const FIXTURES = new Set(["toilet", "faucet", "sink", "water_supply", "sink_faucet", "shower_bathtub", "sump_pump", "sewage_ejector"]);
 
 export const GROUP_ORDER = ["Major systems", "Structure & exterior", "Plumbing fixtures", "Appliances"];
