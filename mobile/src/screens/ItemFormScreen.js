@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight, HelpCircle, Sparkles } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, ELECTRICAL_CATEGORIES, STRUCTURE_CATEGORIES, GARAGE_CATEGORIES, GARDEN_CATEGORIES, APPLIANCE_NAMES, applianceIcon, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, ELECTRICAL_CATEGORIES, STRUCTURE_CATEGORIES, GARAGE_CATEGORIES, GARDEN_CATEGORIES, SECURITY_CATEGORIES, FIRE_SAFETY_CATEGORIES, APPLIANCE_NAMES, applianceIcon, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
 import { HVAC_TYPES, HVAC_GUIDE_TREE } from "../lib/system-types.js";
 import { useAppData } from "../lib/app-data-context.js";
 import ItemFields, { initWarrantyRow } from "../components/ItemFields.js";
@@ -53,6 +53,8 @@ function categoryPickerFor(category) {
   if (STRUCTURE_CATEGORIES.includes(category)) return "structure";
   if (GARAGE_CATEGORIES.includes(category)) return "garage";
   if (GARDEN_CATEGORIES.includes(category)) return "garden";
+  if (SECURITY_CATEGORIES.includes(category)) return "security";
+  if (FIRE_SAFETY_CATEGORIES.includes(category)) return "fire_safety";
   if (category === "appliance") return "appliance";
   return null;
 }
@@ -147,6 +149,12 @@ function ItemForm({
 
   // Same idea for "Garden / Backyard" (see GARDEN_CATEGORIES).
   const [gardenStep, setGardenStep] = useState(resumeStep === "garden" ? "pick" : null); // null | "pick"
+
+  // Same idea for "Security and Access" (see SECURITY_CATEGORIES).
+  const [securityStep, setSecurityStep] = useState(resumeStep === "security" ? "pick" : null); // null | "pick"
+
+  // Same idea for "Fire and Life Safety" (see FIRE_SAFETY_CATEGORIES).
+  const [fireSafetyStep, setFireSafetyStep] = useState(resumeStep === "fire_safety" ? "pick" : null); // null | "pick"
 
   // "Appliance" is the one real category shared by every suggested name
   // below - picking one just pre-fills the brand field with that name
@@ -738,6 +746,8 @@ function ItemForm({
     { name: "structure", step: structureStep, setStep: setStructureStep, categories: STRUCTURE_CATEGORIES },
     { name: "garage", step: garageStep, setStep: setGarageStep, categories: GARAGE_CATEGORIES },
     { name: "garden", question: "What would you like to add to your garden or backyard?", step: gardenStep, setStep: setGardenStep, categories: GARDEN_CATEGORIES },
+    { name: "security", question: "What type of security or access system is this?", step: securityStep, setStep: setSecurityStep, categories: SECURITY_CATEGORIES },
+    { name: "fire_safety", question: "What type of fire or life safety system is this?", step: fireSafetyStep, setStep: setFireSafetyStep, categories: FIRE_SAFETY_CATEGORIES },
   ];
   const activeGroup = groupPickers.find((g) => g.step === "pick");
 
@@ -832,7 +842,9 @@ function ItemForm({
         !ELECTRICAL_CATEGORIES.includes(key) &&
         !STRUCTURE_CATEGORIES.includes(key) &&
         !GARAGE_CATEGORIES.includes(key) &&
-        !GARDEN_CATEGORIES.includes(key)
+        !GARDEN_CATEGORIES.includes(key) &&
+        !SECURITY_CATEGORIES.includes(key) &&
+        !FIRE_SAFETY_CATEGORIES.includes(key)
     );
     return (
       <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
@@ -868,6 +880,14 @@ function ItemForm({
                   }
                   if (key === "garden") {
                     setGardenStep("pick");
+                    return;
+                  }
+                  if (key === "security") {
+                    setSecurityStep("pick");
+                    return;
+                  }
+                  if (key === "fire_safety") {
+                    setFireSafetyStep("pick");
                     return;
                   }
                   if (key === "appliance") {

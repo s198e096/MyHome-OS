@@ -3,6 +3,8 @@ import {
   Refrigerator, WashingMachine, Microwave, Flame, Snowflake, Trash2, Fan, UtensilsCrossed, CloudRain, Bath, WavesArrowDown, WavesArrowUp, BatteryCharging,
   Tv, CookingPot, AirVent, Heater, Wine, RobotVacuum, DoorClosed, Cog,
   Fence, Shrub, WavesHorizontal, WavesLadder, FlameKindling,
+  Shield, Camera, Video, Radar, Siren, LockKeyhole,
+  AlarmSmoke, Gauge, FireExtinguisher, BellRing, TriangleAlert,
 } from "lucide-react-native";
 
 export const PRIMARY = "#16240F";
@@ -90,6 +92,24 @@ export const CATEGORY_META = {
   pool: { label: "Swimming Pool", icon: WavesLadder },
   hot_tub: { label: "Hot Tub/Spa", icon: Bath },
   chimney: { label: "Chimney", icon: Flame },
+  // "security" is purely the tile that opens the subsystem picker below
+  // (see SECURITY_CATEGORIES) - no system is ever actually saved under it,
+  // same as "hvac"/"structure"/"garage".
+  security: { label: "Security and Access", icon: Shield },
+  security_camera: { label: "Security Cameras", icon: Camera },
+  video_doorbell: { label: "Video Doorbells", icon: Video },
+  motion_detector: { label: "Motion Detector", icon: Radar },
+  intrusion_alarm: { label: "Intrusion Alarm System", icon: Siren },
+  smart_lock: { label: "Smart Lock and Door Access System", icon: LockKeyhole },
+  // "fire_safety" is purely the tile that opens the subsystem picker below
+  // (see FIRE_SAFETY_CATEGORIES) - no system is ever actually saved under
+  // it, same as "hvac"/"structure"/"garage"/"security".
+  fire_safety: { label: "Fire and Life Safety", icon: Flame },
+  smoke_detector: { label: "Smoke Detection System", icon: AlarmSmoke },
+  co_detector: { label: "Carbon Monoxide Detection System", icon: Gauge },
+  fire_suppression: { label: "Fire Suppression System", icon: FireExtinguisher },
+  fire_alarm: { label: "Fire Alarm and Notification System", icon: BellRing },
+  gas_detector: { label: "Gas and Combustible Gas Detection System", icon: TriangleAlert },
 };
 
 // Systems that are part of the house itself (not something bought and
@@ -174,6 +194,16 @@ export const DEFAULT_LIFE_YEARS = {
   pool: 20, // not in the NACHI table — this app's own estimate
   hot_tub: 15, // not in the NACHI table — this app's own estimate
   chimney: 50, // not in the NACHI table — this app's own estimate (masonry chimney, with periodic repairs)
+  security_camera: 7, // not in the NACHI table — this app's own estimate (tech turnover, outdoor weather wear)
+  video_doorbell: 5, // not in the NACHI table — this app's own estimate (battery/tech turnover)
+  motion_detector: 10, // not in the NACHI table — this app's own estimate
+  intrusion_alarm: 15, // not in the NACHI table — this app's own estimate (hardwired panel/system)
+  smart_lock: 7, // not in the NACHI table — this app's own estimate (battery-powered electronic lock)
+  smoke_detector: 10, // not in the NACHI table — this app's own estimate (standard manufacturer replacement interval)
+  co_detector: 7, // not in the NACHI table — this app's own estimate (typical manufacturer-rated sensor life)
+  fire_suppression: 20, // not in the NACHI table — this app's own estimate
+  fire_alarm: 15, // not in the NACHI table — this app's own estimate (central panel/notification system)
+  gas_detector: 7, // not in the NACHI table — this app's own estimate (typical manufacturer-rated sensor life)
 };
 
 // Same idea, but per-appliance-name, since "appliance" is one shared
@@ -397,6 +427,28 @@ export const COMMON_SYSTEM_TASKS = {
     { title: "Drain & refill", recurrence: "quarterly" },
   ],
   chimney: [{ title: "Inspect and clean chimney", recurrence: "annually" }],
+  security_camera: [
+    { title: "Clean lens & check field of view", recurrence: "semiannually" },
+    { title: "Check firmware updates & connectivity", recurrence: "annually" },
+  ],
+  video_doorbell: [
+    { title: "Clean lens & test chime", recurrence: "semiannually" },
+    { title: "Check or replace battery", recurrence: "annually" },
+  ],
+  motion_detector: [{ title: "Test sensor & replace battery", recurrence: "semiannually" }],
+  intrusion_alarm: [
+    { title: "Test system & backup battery", recurrence: "semiannually" },
+    { title: "Professional inspection", recurrence: "annually" },
+  ],
+  smart_lock: [{ title: "Replace batteries & test manual key override", recurrence: "semiannually" }],
+  smoke_detector: [{ title: "Test alarm & replace battery", recurrence: "semiannually" }],
+  co_detector: [{ title: "Test alarm & replace battery", recurrence: "semiannually" }],
+  fire_suppression: [{ title: "Professional inspection & test", recurrence: "annually" }],
+  fire_alarm: [
+    { title: "Test system & backup battery", recurrence: "semiannually" },
+    { title: "Professional inspection", recurrence: "annually" },
+  ],
+  gas_detector: [{ title: "Test sensor & replace battery", recurrence: "semiannually" }],
 };
 
 // Same idea as DEFAULT_APPLIANCE_LIFE_YEARS_RULES/APPLIANCE_ICON_RULES —
@@ -453,6 +505,12 @@ export const GARAGE_CATEGORIES = ["garage_door", "garage_door_opener"];
 export const GARDEN_CATEGORIES = [
   "deck", "irrigation_system", "outdoor_drainage", "fence", "landscaping", "pond", "fire_pit", "pool", "hot_tub",
 ];
+
+// Same idea for the "Security and Access" tile.
+export const SECURITY_CATEGORIES = ["security_camera", "video_doorbell", "motion_detector", "intrusion_alarm", "smart_lock"];
+
+// Same idea for the "Fire and Life Safety" tile.
+export const FIRE_SAFETY_CATEGORIES = ["smoke_detector", "co_detector", "fire_suppression", "fire_alarm", "gas_detector"];
 
 // Suggested appliance names offered under the "Appliance" tile - unlike
 // Plumbing/Electrical, these aren't separate categories (every one of them
