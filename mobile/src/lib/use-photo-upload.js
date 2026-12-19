@@ -3,10 +3,10 @@ import * as ImagePicker from "expo-image-picker";
 import { uploadPhoto } from "./db.js";
 
 // Taking a photo with the camera or choosing one from the library, then
-// uploading it. `onUploaded(url)` gets the stored photo's link. Shared by every
-// place a photo can be added or replaced (components/PhotoPicker.js and
-// components/UploadedPhoto.js), so they all ask for permission, upload and
-// report problems the same way.
+// uploading it. `onUploaded(url)` gets the stored photo's link. Used by
+// components/CompactPhotoPicker.js (the app's one photo-attachment widget),
+// so every place a photo can be added asks for permission, uploads and
+// reports problems the same way.
 export function usePhotoUpload(onUploaded) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
