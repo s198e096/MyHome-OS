@@ -435,20 +435,38 @@ export const COMMON_SYSTEM_TASKS = {
     { title: "Clean lens & test chime", recurrence: "semiannually" },
     { title: "Check or replace battery", recurrence: "annually" },
   ],
-  motion_detector: [{ title: "Test sensor & replace battery", recurrence: "semiannually" }],
+  motion_detector: [
+    { title: "Test sensor & replace battery", recurrence: "semiannually" },
+    { title: "Clean lens & verify detection range", recurrence: "annually" },
+  ],
   intrusion_alarm: [
     { title: "Test system & backup battery", recurrence: "semiannually" },
     { title: "Professional inspection", recurrence: "annually" },
   ],
-  smart_lock: [{ title: "Replace batteries & test manual key override", recurrence: "semiannually" }],
-  smoke_detector: [{ title: "Test alarm & replace battery", recurrence: "semiannually" }],
-  co_detector: [{ title: "Test alarm & replace battery", recurrence: "semiannually" }],
-  fire_suppression: [{ title: "Professional inspection & test", recurrence: "annually" }],
+  smart_lock: [
+    { title: "Replace batteries & test manual key override", recurrence: "semiannually" },
+    { title: "Check for firmware updates", recurrence: "annually" },
+  ],
+  smoke_detector: [
+    { title: "Test alarm & replace battery", recurrence: "semiannually" },
+    { title: "Vacuum or dust the detector", recurrence: "annually" },
+  ],
+  co_detector: [
+    { title: "Test alarm & replace battery", recurrence: "semiannually" },
+    { title: "Vacuum or dust the detector", recurrence: "annually" },
+  ],
+  fire_suppression: [
+    { title: "Visually inspect pressure gauge & tamper seals", recurrence: "quarterly" },
+    { title: "Professional inspection & test", recurrence: "annually" },
+  ],
   fire_alarm: [
     { title: "Test system & backup battery", recurrence: "semiannually" },
     { title: "Professional inspection", recurrence: "annually" },
   ],
-  gas_detector: [{ title: "Test sensor & replace battery", recurrence: "semiannually" }],
+  gas_detector: [
+    { title: "Test sensor & replace battery", recurrence: "semiannually" },
+    { title: "Vacuum or dust the detector", recurrence: "annually" },
+  ],
 };
 
 // Same idea as DEFAULT_APPLIANCE_LIFE_YEARS_RULES/APPLIANCE_ICON_RULES —
