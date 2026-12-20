@@ -4,7 +4,7 @@ import {
   Tv, CookingPot, AirVent, Heater, Wine, RobotVacuum, DoorClosed, Cog,
   Fence, Shrub, WavesHorizontal, WavesLadder, FlameKindling,
   Shield, Camera, Video, Radar, Siren, LockKeyhole,
-  AlarmSmoke, Gauge, FireExtinguisher, BellRing, TriangleAlert, ShowerHead, Radiation, BriefcaseMedical,
+  AlarmSmoke, Gauge, FireExtinguisher, BellRing, TriangleAlert, Radiation, BriefcaseMedical,
   Layers, Umbrella,
 } from "lucide-react-native";
 
@@ -120,17 +120,16 @@ export const CATEGORY_META = {
   fire_safety: { label: "Fire and Life Safety", icon: Flame },
   // `hint` is the one-line description shown under the name in the picker
   // that opens from the tile above, for the ones people mix up.
-  smoke_detector: { label: "Smoke Detection System", icon: AlarmSmoke, hint: "Battery-powered or hardwired smoke alarms" },
-  co_detector: { label: "Carbon Monoxide Detection System", icon: Gauge, hint: "Alarms that detect carbon monoxide" },
-  smoke_co_alarm: { label: "Smoke and CO Combo Alarm", icon: AlarmSmoke, hint: "One alarm that detects both smoke and carbon monoxide" },
+  // "smoke_detector" now covers every kind of standalone alarm (smoke, CO,
+  // gas, combos) - they are looked after the same way - and "fire_alarm"
+  // covers the built-in system (alarm panel and sprinklers). The categories
+  // they replaced are the RETIRED_CATEGORIES below.
+  smoke_detector: { label: "Smoke, CO and Gas Alarms", icon: AlarmSmoke, hint: "Smoke, carbon monoxide and gas-leak alarms, battery-powered or hardwired" },
   fire_extinguisher: { label: "Fire Extinguisher", icon: FireExtinguisher, hint: "Portable extinguishers in the kitchen, garage, etc." },
-  fire_sprinkler: { label: "Fire Sprinkler System", icon: ShowerHead, hint: "Ceiling sprinkler heads and pipes that spray water automatically" },
-  // "fire_suppression" was one category for both sprinklers and extinguishers,
-  // since split into the two above - kept (but no longer offered when adding
-  // a system) so one already saved under it still has a label and icon.
+  fire_alarm: { label: "Fire Alarm and Sprinkler System", icon: BellRing, hint: "A wired alarm panel with sirens or monitoring, and ceiling sprinklers" },
+  co_detector: { label: "Carbon Monoxide Detection System", icon: Gauge },
+  gas_detector: { label: "Gas and Combustible Gas Detection System", icon: TriangleAlert },
   fire_suppression: { label: "Fire Suppression System", icon: FireExtinguisher },
-  fire_alarm: { label: "Fire Alarm and Notification System", icon: BellRing, hint: "A wired control panel with sirens or a monitoring service" },
-  gas_detector: { label: "Gas and Combustible Gas Detection System", icon: TriangleAlert, hint: "Detects natural gas or propane leaks" },
   radon_mitigation: { label: "Radon Mitigation System", icon: Radiation, hint: "The fan, pipe and gauge that vent radon from under the house" },
   emergency_supplies: { label: "Emergency Supplies and First-Aid Kit", icon: BriefcaseMedical, hint: "First-aid kit, water, food and flashlights" },
 };
@@ -233,13 +232,11 @@ export const DEFAULT_LIFE_YEARS = {
   motion_detector: 10, // not in the NACHI table — this app's own estimate
   intrusion_alarm: 15, // not in the NACHI table — this app's own estimate (hardwired panel/system)
   smart_lock: 7, // not in the NACHI table — this app's own estimate (battery-powered electronic lock)
-  smoke_detector: 10, // not in the NACHI table — this app's own estimate (standard manufacturer replacement interval)
+  smoke_detector: 7, // not in the NACHI table — this app's own estimate: smoke alarms last about 10 years but CO and gas sensors wear out sooner (about 5-7), and this covers all three. The replace-by date is printed on each unit.
   co_detector: 7, // not in the NACHI table — this app's own estimate (typical manufacturer-rated sensor life)
-  smoke_co_alarm: 10, // not in the NACHI table — this app's own estimate (10-year sealed units are common; the replace-by date is printed on the unit)
   fire_extinguisher: 12, // not in the NACHI table — this app's own estimate (disposable units are typically good for 10-12 years)
-  fire_sprinkler: 30, // not in the NACHI table — this app's own estimate (piping lasts decades; heads are tested or replaced around 20-50 years in)
   fire_suppression: 20, // not in the NACHI table — this app's own estimate
-  fire_alarm: 15, // not in the NACHI table — this app's own estimate (central panel/notification system)
+  fire_alarm: 20, // not in the NACHI table — this app's own estimate (alarm panel about 15 years, sprinkler piping and heads far longer)
   radon_mitigation: 10, // not in the NACHI table — this app's own estimate (the fan is the part that wears out, typically 5-15 years)
   gas_detector: 7, // not in the NACHI table — this app's own estimate (typical manufacturer-rated sensor life)
 };
@@ -507,14 +504,9 @@ export const COMMON_SYSTEM_TASKS = {
   smoke_detector: [
     { title: "Press the test button on each alarm", recurrence: "monthly" },
     { title: "Replace batteries (skip if sealed 10-year alarm)", recurrence: "annually" },
-    { title: "Vacuum or dust the detector", recurrence: "annually" },
+    { title: "Vacuum or dust the alarms", recurrence: "annually" },
   ],
   co_detector: [
-    { title: "Press the test button on each alarm", recurrence: "monthly" },
-    { title: "Replace batteries (skip if sealed 10-year alarm)", recurrence: "annually" },
-    { title: "Vacuum or dust the detector", recurrence: "annually" },
-  ],
-  smoke_co_alarm: [
     { title: "Press the test button on each alarm", recurrence: "monthly" },
     { title: "Replace batteries (skip if sealed 10-year alarm)", recurrence: "annually" },
     { title: "Vacuum or dust the detector", recurrence: "annually" },
@@ -522,11 +514,6 @@ export const COMMON_SYSTEM_TASKS = {
   fire_extinguisher: [
     { title: "Check gauge is in the green & pin and seal are intact", recurrence: "monthly" },
     { title: "Check expiry date or service tag; replace or recharge if due", recurrence: "annually" },
-  ],
-  fire_sprinkler: [
-    { title: "Check main valve is open & gauge pressure is normal", recurrence: "quarterly" },
-    { title: "Check sprinkler heads are clear, unpainted & undamaged", recurrence: "semiannually" },
-    { title: "Professional inspection & flow test", recurrence: "annually" },
   ],
   radon_mitigation: [
     { title: "Check the gauge (manometer) & that the fan is running", recurrence: "quarterly" },
@@ -541,8 +528,10 @@ export const COMMON_SYSTEM_TASKS = {
     { title: "Professional inspection & test", recurrence: "annually" },
   ],
   fire_alarm: [
-    { title: "Test system & backup battery", recurrence: "semiannually" },
-    { title: "Professional inspection", recurrence: "annually" },
+    { title: "Test alarm panel & backup battery", recurrence: "semiannually" },
+    { title: "Check sprinkler main valve is open & gauge pressure is normal", recurrence: "quarterly" },
+    { title: "Check sprinkler heads are clear, unpainted & undamaged", recurrence: "semiannually" },
+    { title: "Professional inspection & test", recurrence: "annually" },
   ],
   gas_detector: [
     { title: "Test sensor & replace battery", recurrence: "semiannually" },
@@ -745,10 +734,12 @@ export const GARDEN_CATEGORIES = [
 export const SECURITY_CATEGORIES = ["security_camera", "video_doorbell", "motion_detector", "intrusion_alarm", "smart_lock"];
 
 // Same idea for the "Fire and Life Safety" tile.
-export const FIRE_SAFETY_CATEGORIES = [
-  "smoke_detector", "co_detector", "smoke_co_alarm", "fire_extinguisher", "fire_sprinkler", "fire_alarm",
-  "gas_detector", "radon_mitigation", "emergency_supplies",
-];
+export const FIRE_SAFETY_CATEGORIES = ["smoke_detector", "fire_extinguisher", "fire_alarm", "radon_mitigation", "emergency_supplies"];
+
+// Categories that were merged into others (see the note in CATEGORY_META) -
+// no longer offered when adding a system, but kept so a system already saved
+// under one still has a label, an icon and suggested tasks.
+export const RETIRED_CATEGORIES = ["co_detector", "gas_detector", "fire_suppression"];
 
 // Suggested appliance names offered under the "Appliance" tile - unlike
 // Plumbing/Electrical, these aren't separate categories (every one of them

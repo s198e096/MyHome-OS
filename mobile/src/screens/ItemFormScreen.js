@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight, HelpCircle, Sparkles } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, ELECTRICAL_CATEGORIES, STRUCTURE_CATEGORIES, ROOF_CATEGORIES, ROOF_VENTILATION_CATEGORIES, ROOF_LEAF_CATEGORIES, ROOF_NO_SERIAL_CATEGORIES, GARAGE_CATEGORIES, GARDEN_CATEGORIES, SECURITY_CATEGORIES, FIRE_SAFETY_CATEGORIES, APPLIANCE_NAMES, applianceIcon, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, ELECTRICAL_CATEGORIES, STRUCTURE_CATEGORIES, ROOF_CATEGORIES, ROOF_VENTILATION_CATEGORIES, ROOF_LEAF_CATEGORIES, ROOF_NO_SERIAL_CATEGORIES, GARAGE_CATEGORIES, GARDEN_CATEGORIES, SECURITY_CATEGORIES, FIRE_SAFETY_CATEGORIES, RETIRED_CATEGORIES, APPLIANCE_NAMES, applianceIcon, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
 import { HVAC_TYPES, HVAC_GUIDE_TREE } from "../lib/system-types.js";
 import { useAppData } from "../lib/app-data-context.js";
 import ItemFields, { initWarrantyRow } from "../components/ItemFields.js";
@@ -878,7 +878,7 @@ function ItemForm({
         key !== "hvac_outdoor" &&
         key !== "faucet" &&
         key !== "sink" &&
-        key !== "fire_suppression" &&
+        !RETIRED_CATEGORIES.includes(key) &&
         !PLUMBING_CATEGORIES.includes(key) &&
         !ELECTRICAL_CATEGORIES.includes(key) &&
         !STRUCTURE_CATEGORIES.includes(key) &&

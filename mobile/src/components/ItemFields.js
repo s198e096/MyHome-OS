@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Picker } from "@react-native-picker/picker";
 import { Sparkles, Calculator, X, Plus, ChevronDown } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, CATEGORY_META, ROOMS, FILTER_OPTIONS, RECURRENCE_OPTIONS, EXPENSE_CATEGORIES, ROOF_LEAF_CATEGORIES, ROOF_TYPE_FIELDS, ROOF_PHOTO_LABELS, ROOF_NO_SERIAL_CATEGORIES, GUTTER_TYPES, DOWNSPOUT_TYPES, isBillCategory, systemName, isHouseBuiltCategory } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, CATEGORY_META, RETIRED_CATEGORIES, ROOMS, FILTER_OPTIONS, RECURRENCE_OPTIONS, EXPENSE_CATEGORIES, ROOF_LEAF_CATEGORIES, ROOF_TYPE_FIELDS, ROOF_PHOTO_LABELS, ROOF_NO_SERIAL_CATEGORIES, GUTTER_TYPES, DOWNSPOUT_TYPES, isBillCategory, systemName, isHouseBuiltCategory } from "../lib/constants.js";
 import { TODAY } from "../lib/forecast.js";
 import { scanSystemLabel, scanWarrantyDocs } from "../lib/db.js";
 import { manufactureDateToInstalled, MANUFACTURE_DATE_NOTE } from "../lib/manufacture-date.js";
@@ -656,7 +656,7 @@ export default function ItemFields({
                 visible={categoryDropdownOpen}
                 title="System"
                 options={Object.entries(CATEGORY_META)
-                  .filter(([key]) => key !== "hvac")
+                  .filter(([key]) => key !== "hvac" && (!RETIRED_CATEGORIES.includes(key) || key === sysCategory))
                   .map(([key, meta]) => ({ value: key, label: meta.label }))}
                 selectedValue={sysCategory}
                 onSelect={(value) => {
