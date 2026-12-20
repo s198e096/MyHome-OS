@@ -5,12 +5,11 @@ import { usePhotoUpload } from "../lib/use-photo-upload.js";
 
 const SIZE = 64;
 
-// A compact row of small square thumbnails for attaching a few quick photos
-// (e.g. screenshots on a bug report) - unlike MultiPhotoPicker (full-width
-// cards meant for receipts/labels that need closer inspection), each photo
-// here is just a thumbnail with its own remove (X) badge, wrapping into a
-// grid, plus one "+" tile at the end that offers Camera/Library in a single
-// tap. `max`, when given, hides the "+" tile once reached.
+// The app's one photo-attachment widget: a compact row of small square
+// thumbnails, each with its own remove (X) badge, wrapping into a grid, plus
+// one "+" tile at the end that offers Camera/Library in a single tap.
+// PhotoPicker and MultiPhotoPicker both build on this for a single photo or
+// a labeled group. `max`, when given, hides the "+" tile once reached.
 export default function CompactPhotoPicker({ photoUrls, onChange, max }) {
   const full = max != null && photoUrls.length >= max;
   const { uploading, error, takePhoto, choosePhoto } = usePhotoUpload((url) => onChange([...photoUrls, url]));

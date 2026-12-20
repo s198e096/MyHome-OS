@@ -1,6 +1,10 @@
 import {
   Home, Wind, Droplet, Droplets, Zap, Wrench, AppWindow, PaintBucket, DoorOpen, Warehouse, Grid2x2, Trees, Toilet, Faucet, PlugZap, Sun, EvCharger,
-  Refrigerator, WashingMachine, Microwave, Flame, Snowflake, Trash2, Fan, UtensilsCrossed, CloudRain, Bath, WavesArrowDown, WavesArrowUp,
+  Refrigerator, WashingMachine, Microwave, Flame, Snowflake, Trash2, Fan, UtensilsCrossed, CloudRain, Bath, WavesArrowDown, WavesArrowUp, BatteryCharging,
+  Tv, CookingPot, AirVent, Heater, Wine, RobotVacuum, DoorClosed, Cog,
+  Fence, Shrub, WavesHorizontal, WavesLadder, FlameKindling,
+  Shield, Camera, Video, Radar, Siren, LockKeyhole,
+  AlarmSmoke, Gauge, FireExtinguisher, BellRing, TriangleAlert,
 } from "lucide-react-native";
 
 export const PRIMARY = "#16240F";
@@ -33,6 +37,10 @@ export const CATEGORY_META = {
   hvac_indoor: { label: "HVAC - Indoor Unit", icon: Wind },
   hvac_outdoor: { label: "HVAC - Outdoor Unit", icon: Wind },
   water_heater: { label: "Water Heater", icon: Droplet },
+  // "structure" is purely the tile that opens the subsystem picker below
+  // (see STRUCTURE_CATEGORIES) - unlike "plumbing"/"electrical", no system
+  // is ever actually saved under it, same as "hvac".
+  structure: { label: "Structure", icon: Home },
   roof: { label: "Roof", icon: Home },
   // "plumbing" is now just the tile that opens the subsystem picker below
   // (see PLUMBING_CATEGORIES) - kept as a real category too, since older
@@ -49,19 +57,59 @@ export const CATEGORY_META = {
   shower_bathtub: { label: "Shower and Bathtub System", icon: Bath },
   sump_pump: { label: "Sump Pump System", icon: WavesArrowDown },
   sewage_ejector: { label: "Sewage Ejector System", icon: WavesArrowUp },
+  // "electrical" is now just the tile that opens the subsystem picker below
+  // (see ELECTRICAL_CATEGORIES) - kept as a real category too, since older
+  // systems saved under it (before the split) still need a label and icon.
   electrical: { label: "Electrical", icon: Zap },
+  electrical_panel: { label: "Electrical Panel", icon: Zap },
   generator: { label: "Backup Generator", icon: PlugZap },
   solar: { label: "Solar Panels", icon: Sun },
   ev_charger: { label: "EV Charger", icon: EvCharger },
+  battery_storage: { label: "Battery Energy Storage System", icon: BatteryCharging },
   appliance: { label: "Appliance", icon: Wrench },
   windows: { label: "Windows", icon: AppWindow },
-  exterior: { label: "Exterior / Paint", icon: PaintBucket },
+  doors: { label: "Doors", icon: DoorClosed },
+  exterior: { label: "Wall Paint", icon: PaintBucket },
+  // "garage" is purely the tile that opens the subsystem picker below (see
+  // GARAGE_CATEGORIES), same as "hvac"/"structure" - no system is ever
+  // actually saved under it.
+  garage: { label: "Garage", icon: Warehouse },
   garage_door: { label: "Garage Door", icon: Warehouse },
+  garage_door_opener: { label: "Garage Door Opener", icon: Cog },
   gutters: { label: "Gutters & Downspouts", icon: CloudRain },
   balcony: { label: "Balcony", icon: DoorOpen },
   deck: { label: "Deck", icon: Grid2x2 },
+  // "garden" is now just the tile that opens the subsystem picker below
+  // (see GARDEN_CATEGORIES) - kept as a real category too, since older
+  // systems saved under it (before the split) still need a label and icon.
   garden: { label: "Garden / Backyard", icon: Trees },
+  irrigation_system: { label: "Sprinkler/Irrigation System", icon: Droplets },
+  outdoor_drainage: { label: "Outdoor Drainage", icon: WavesArrowDown },
+  fence: { label: "Fences", icon: Fence },
+  landscaping: { label: "Landscaping and Vegetation", icon: Shrub },
+  pond: { label: "Ponds", icon: WavesHorizontal },
+  fire_pit: { label: "Outdoor Fire Pit", icon: FlameKindling },
+  pool: { label: "Swimming Pool", icon: WavesLadder },
+  hot_tub: { label: "Hot Tub/Spa", icon: Bath },
   chimney: { label: "Chimney", icon: Flame },
+  // "security" is purely the tile that opens the subsystem picker below
+  // (see SECURITY_CATEGORIES) - no system is ever actually saved under it,
+  // same as "hvac"/"structure"/"garage".
+  security: { label: "Security and Access", icon: Shield },
+  security_camera: { label: "Security Cameras", icon: Camera },
+  video_doorbell: { label: "Video Doorbells", icon: Video },
+  motion_detector: { label: "Motion Detector", icon: Radar },
+  intrusion_alarm: { label: "Intrusion Alarm System", icon: Siren },
+  smart_lock: { label: "Smart Lock and Door Access System", icon: LockKeyhole },
+  // "fire_safety" is purely the tile that opens the subsystem picker below
+  // (see FIRE_SAFETY_CATEGORIES) - no system is ever actually saved under
+  // it, same as "hvac"/"structure"/"garage"/"security".
+  fire_safety: { label: "Fire and Life Safety", icon: Flame },
+  smoke_detector: { label: "Smoke Detection System", icon: AlarmSmoke },
+  co_detector: { label: "Carbon Monoxide Detection System", icon: Gauge },
+  fire_suppression: { label: "Fire Suppression System", icon: FireExtinguisher },
+  fire_alarm: { label: "Fire Alarm and Notification System", icon: BellRing },
+  gas_detector: { label: "Gas and Combustible Gas Detection System", icon: TriangleAlert },
 };
 
 // Systems that are part of the house itself (not something bought and
@@ -123,17 +171,39 @@ export const DEFAULT_LIFE_YEARS = {
   sump_pump: 10, // not in the NACHI table — this app's own estimate (typical mechanical pump lifespan)
   sewage_ejector: 10, // not in the NACHI table — this app's own estimate (typical mechanical pump lifespan)
   electrical: 60, // Service Panel: 60 years
+  electrical_panel: 60, // Service Panel: 60 years
   generator: 12, // Residential Propane Backup Generators: 12 years
   solar: 25, // Solar Panels: 20-30 years
   ev_charger: 10, // not in the NACHI table — this app's own estimate
+  battery_storage: 12, // not in the NACHI table — this app's own estimate (typical home battery warranty/lifespan)
   windows: 14, // Double-Pane: 8-20 years
+  doors: 20, // not in the NACHI table — this app's own estimate (exterior doors)
   exterior: 9, // Paint (exterior): 7-10 years
   garage_door: 23, // Garage Doors: 20-25 years
+  garage_door_opener: 13, // Garage Door Openers: 10-15 years
   gutters: 30, // Aluminum Gutters, Downspouts, Soffit and Fascia (most common material): 20-40+ years
   balcony: 20, // not in the NACHI table — using Deck's "Structural Wood" as an analog
   deck: 20, // Structural Wood: 10-30 years
   garden: 20, // not in the NACHI table — using Wood Fencing as a proxy
+  irrigation_system: 15, // not in the NACHI table — this app's own estimate (pipes last longer, but valves/heads wear sooner)
+  outdoor_drainage: 25, // not in the NACHI table — this app's own estimate
+  fence: 20, // Fencing (wood): 20 years
+  landscaping: 15, // not in the NACHI table — this app's own estimate (ongoing renewal, not a fixed lifespan)
+  pond: 15, // not in the NACHI table — this app's own estimate (liner/pump wear)
+  fire_pit: 20, // not in the NACHI table — this app's own estimate
+  pool: 20, // not in the NACHI table — this app's own estimate
+  hot_tub: 15, // not in the NACHI table — this app's own estimate
   chimney: 50, // not in the NACHI table — this app's own estimate (masonry chimney, with periodic repairs)
+  security_camera: 7, // not in the NACHI table — this app's own estimate (tech turnover, outdoor weather wear)
+  video_doorbell: 5, // not in the NACHI table — this app's own estimate (battery/tech turnover)
+  motion_detector: 10, // not in the NACHI table — this app's own estimate
+  intrusion_alarm: 15, // not in the NACHI table — this app's own estimate (hardwired panel/system)
+  smart_lock: 7, // not in the NACHI table — this app's own estimate (battery-powered electronic lock)
+  smoke_detector: 10, // not in the NACHI table — this app's own estimate (standard manufacturer replacement interval)
+  co_detector: 7, // not in the NACHI table — this app's own estimate (typical manufacturer-rated sensor life)
+  fire_suppression: 20, // not in the NACHI table — this app's own estimate
+  fire_alarm: 15, // not in the NACHI table — this app's own estimate (central panel/notification system)
+  gas_detector: 7, // not in the NACHI table — this app's own estimate (typical manufacturer-rated sensor life)
 };
 
 // Same idea, but per-appliance-name, since "appliance" is one shared
@@ -149,6 +219,17 @@ const DEFAULT_APPLIANCE_LIFE_YEARS_RULES = [
   [/oven|\brange\b/i, 14], // Gas Oven: 10-18 years / Electric Range: 13-15 years
   [/freezer/i, 15], // Freezer: 10-20 years
   [/water softener|softener/i, 20], // Water Softener: 20 years
+  // Not in the NACHI table — this app's own estimates. "Dehumidifier" is
+  // checked before "humidifier" since it would otherwise match that rule too.
+  [/\btv\b|television/i, 7],
+  [/air fryer|\bfryer\b/i, 5],
+  [/air purifier|purifier/i, 7],
+  [/dehumidifier/i, 8],
+  [/humidifier/i, 7],
+  [/space heater/i, 8],
+  [/wine cooler|wine fridge/i, 10],
+  [/ice maker/i, 8],
+  [/vacuum/i, 8],
 ];
 const DEFAULT_APPLIANCE_LIFE_YEARS_FALLBACK = 10;
 
@@ -179,9 +260,21 @@ const APPLIANCE_ICON_RULES = [
   [/oven|\brange\b/i, Flame],
   [/freezer/i, Snowflake],
   [/water softener|softener/i, Droplets],
+  [/\btv\b|television/i, Tv],
+  [/air fryer|\bfryer\b/i, CookingPot],
+  [/air purifier|purifier/i, AirVent],
+  // "Dehumidifier" is checked before "humidifier" since it would otherwise match that rule too.
+  [/dehumidifier/i, Fan],
+  [/humidifier/i, Droplets],
+  [/space heater/i, Heater],
+  [/wine cooler|wine fridge/i, Wine],
+  [/ice maker/i, Snowflake],
+  [/vacuum/i, RobotVacuum],
 ];
 
-function applianceIcon(name) {
+// Also used by the Appliances picker in ItemFormScreen to show the right
+// icon for each suggested appliance before one is actually added.
+export function applianceIcon(name) {
   if (!name) return Wrench;
   return APPLIANCE_ICON_RULES.find(([pattern]) => pattern.test(name))?.[1] || Wrench;
 }
@@ -228,6 +321,10 @@ export const COMMON_SYSTEM_TASKS = {
   // it'd otherwise be suggested twice for a house with both.
   roof: [{ title: "Inspect roof for damage", recurrence: "annually" }],
   garage_door: [{ title: "Lubricate rollers, bearings, hinges as specified by manufacturer", recurrence: "annually" }],
+  garage_door_opener: [
+    { title: "Test auto-reverse safety sensors", recurrence: "semiannually" },
+    { title: "Lubricate chain/screw drive & check belt tension", recurrence: "annually" },
+  ],
   gutters: [
     { title: "Clean gutters", recurrence: "semiannually" },
     { title: "Inspect for leaks", recurrence: "annually" },
@@ -270,7 +367,15 @@ export const COMMON_SYSTEM_TASKS = {
     { title: "Test pump & float switch", recurrence: "semiannually" },
     { title: "Inspect check valve & vent", recurrence: "annually" },
   ],
+  // "electrical" is kept only so a system already under it (before the
+  // split below) still gets suggested tasks - no longer offered when
+  // adding a new system.
   electrical: [
+    { title: "Test smoke & CO detectors", recurrence: "monthly" },
+    { title: "Test GFCI outlets", recurrence: "semiannually" },
+    { title: "Inspect electrical panel", recurrence: "annually" },
+  ],
+  electrical_panel: [
     { title: "Test smoke & CO detectors", recurrence: "monthly" },
     { title: "Test GFCI outlets", recurrence: "semiannually" },
     { title: "Inspect electrical panel", recurrence: "annually" },
@@ -284,19 +389,84 @@ export const COMMON_SYSTEM_TASKS = {
     { title: "Inspect panels & wiring", recurrence: "annually" },
   ],
   ev_charger: [{ title: "Inspect charging cable & connector", recurrence: "semiannually" }],
+  battery_storage: [
+    { title: "Check battery health via manufacturer app", recurrence: "semiannually" },
+    { title: "Inspect connections & ventilation", recurrence: "annually" },
+  ],
   appliance: [
     { title: "Clean filter/coils", recurrence: "quarterly" },
     { title: "Deep clean", recurrence: "semiannually" },
   ],
   windows: [{ title: "Inspect seals & caulking", recurrence: "annually" }],
+  doors: [{ title: "Check weatherstripping & hardware", recurrence: "annually" }],
   exterior: [{ title: "Inspect exterior paint/siding", recurrence: "annually" }],
   balcony: [{ title: "Inspect structure & railing", recurrence: "annually" }],
   deck: [
     { title: "Inspect boards & railing", recurrence: "semiannually" },
     { title: "Reseal/stain deck", recurrence: "annually" },
   ],
+  // "garden" is kept only so a system already under it (before the split
+  // below) still gets suggested tasks - no longer offered when adding a
+  // new system.
   garden: [{ title: "Trim trees & shrubs away from house", recurrence: "semiannually" }],
+  irrigation_system: [
+    { title: "Check for leaks & clogged sprinkler heads", recurrence: "semiannually" },
+    { title: "Winterize system", recurrence: "annually" },
+  ],
+  outdoor_drainage: [{ title: "Clear debris from drains & swales", recurrence: "semiannually" }],
+  fence: [{ title: "Inspect posts & hardware for rot or rust", recurrence: "annually" }],
+  landscaping: [{ title: "Trim trees & shrubs away from house", recurrence: "semiannually" }],
+  pond: [{ title: "Clean filter & check pump", recurrence: "semiannually" }],
+  fire_pit: [{ title: "Clear ash & inspect for cracks", recurrence: "annually" }],
+  pool: [
+    { title: "Clean filter & test water chemistry", recurrence: "monthly" },
+    { title: "Open/close pool for the season", recurrence: "semiannually" },
+  ],
+  hot_tub: [
+    { title: "Clean filter & test water chemistry", recurrence: "monthly" },
+    { title: "Drain & refill", recurrence: "quarterly" },
+  ],
   chimney: [{ title: "Inspect and clean chimney", recurrence: "annually" }],
+  security_camera: [
+    { title: "Clean lens & check field of view", recurrence: "semiannually" },
+    { title: "Check firmware updates & connectivity", recurrence: "annually" },
+  ],
+  video_doorbell: [
+    { title: "Clean lens & test chime", recurrence: "semiannually" },
+    { title: "Check or replace battery", recurrence: "annually" },
+  ],
+  motion_detector: [
+    { title: "Test sensor & replace battery", recurrence: "semiannually" },
+    { title: "Clean lens & verify detection range", recurrence: "annually" },
+  ],
+  intrusion_alarm: [
+    { title: "Test system & backup battery", recurrence: "semiannually" },
+    { title: "Professional inspection", recurrence: "annually" },
+  ],
+  smart_lock: [
+    { title: "Replace batteries & test manual key override", recurrence: "semiannually" },
+    { title: "Check for firmware updates", recurrence: "annually" },
+  ],
+  smoke_detector: [
+    { title: "Test alarm & replace battery", recurrence: "semiannually" },
+    { title: "Vacuum or dust the detector", recurrence: "annually" },
+  ],
+  co_detector: [
+    { title: "Test alarm & replace battery", recurrence: "semiannually" },
+    { title: "Vacuum or dust the detector", recurrence: "annually" },
+  ],
+  fire_suppression: [
+    { title: "Visually inspect pressure gauge & tamper seals", recurrence: "quarterly" },
+    { title: "Professional inspection & test", recurrence: "annually" },
+  ],
+  fire_alarm: [
+    { title: "Test system & backup battery", recurrence: "semiannually" },
+    { title: "Professional inspection", recurrence: "annually" },
+  ],
+  gas_detector: [
+    { title: "Test sensor & replace battery", recurrence: "semiannually" },
+    { title: "Vacuum or dust the detector", recurrence: "annually" },
+  ],
 };
 
 // Same idea as DEFAULT_APPLIANCE_LIFE_YEARS_RULES/APPLIANCE_ICON_RULES —
@@ -306,6 +476,10 @@ export const COMMON_SYSTEM_TASKS = {
 // suggested for every appliance.
 const COMMON_APPLIANCE_TASK_RULES = [
   [/refrigerator|fridge/i, [{ title: "Clean rubber door gasket", recurrence: "quarterly" }]],
+  [/dehumidifier/i, [{ title: "Empty & clean water tank", recurrence: "monthly" }]],
+  [/humidifier/i, [{ title: "Clean tank & descale", recurrence: "monthly" }]],
+  [/air purifier|purifier/i, [{ title: "Replace or clean filter", recurrence: "quarterly" }]],
+  [/vacuum/i, [{ title: "Empty bin & clean filter", recurrence: "monthly" }]],
 ];
 
 // The common tasks to suggest for one system: its category's list, plus —
@@ -328,10 +502,51 @@ export function recurrenceLabel(key) {
 // category directly, same as any other tile, Plumbing is only the grouping.
 export const PLUMBING_CATEGORIES = ["water_supply", "toilet", "sink_faucet", "shower_bathtub", "sump_pump", "sewage_ejector"];
 
+// Same idea for the "Electrical" tile - the panel/wiring itself is just one
+// of its subsystems now, alongside generator, solar, EV charger and battery
+// storage (each already its own category; onboarding still walks through
+// generator/solar/EV charger as their own dedicated steps, unrelated to this
+// grouping in the add-system picker).
+export const ELECTRICAL_CATEGORIES = ["electrical_panel", "generator", "solar", "ev_charger", "battery_storage"];
+
+// Same idea for the "Structure" tile. Gutters, Deck and Garden stay as
+// their own standalone tiles - not folded in here (Garage Door moved to
+// its own "Garage" grouping instead - see GARAGE_CATEGORIES).
+export const STRUCTURE_CATEGORIES = ["roof", "windows", "doors", "exterior", "balcony", "chimney"];
+
+// Same idea for the "Garage" tile.
+export const GARAGE_CATEGORIES = ["garage_door", "garage_door_opener"];
+
+// Same idea for the "Garden / Backyard" tile - "landscaping" is the direct
+// successor to the old generic "garden" category (see the note on it in
+// CATEGORY_META above).
+export const GARDEN_CATEGORIES = [
+  "deck", "irrigation_system", "outdoor_drainage", "fence", "landscaping", "pond", "fire_pit", "pool", "hot_tub",
+];
+
+// Same idea for the "Security and Access" tile.
+export const SECURITY_CATEGORIES = ["security_camera", "video_doorbell", "motion_detector", "intrusion_alarm", "smart_lock"];
+
+// Same idea for the "Fire and Life Safety" tile.
+export const FIRE_SAFETY_CATEGORIES = ["smoke_detector", "co_detector", "fire_suppression", "fire_alarm", "gas_detector"];
+
+// Suggested appliance names offered under the "Appliance" tile - unlike
+// Plumbing/Electrical, these aren't separate categories (every one of them
+// is still category "appliance", with the name in `brand`), so picking one
+// just pre-fills that field. See the appliance picker in ItemFormScreen.
+export const APPLIANCE_NAMES = [
+  "Oven", "Dishwasher", "Standalone Fridge", "Garbage Disposal", "Washer", "Dryer", "TV", "Microwave",
+  "Air Fryer", "Air Purifier", "Air Humidifier", "Space Heater", "Standalone Freezer", "Wine Cooler",
+  "Ice Maker", "Dehumidifier", "Vacuum Cleaner", "Mini Fridge", "Integrated Fridge and Freezer",
+];
+
 // Which categories each onboarding step offers, and in which order they're
 // walked through after the property step.
 export const ONBOARDING_SYSTEM_CATEGORIES = ["hvac_indoor", "hvac_outdoor", "water_heater", "plumbing", "electrical"];
-export const ONBOARDING_STRUCTURE_CATEGORIES = ["roof", "windows", "exterior", "balcony", "deck", "garden", "gutters"];
+export const ONBOARDING_STRUCTURE_CATEGORIES = [
+  "roof", "windows", "doors", "exterior", "balcony", "deck", "garden", "gutters",
+  "irrigation_system", "outdoor_drainage", "fence", "landscaping", "pond", "fire_pit", "pool", "hot_tub",
+];
 export const ONBOARDING_FIXTURE_CATEGORIES = PLUMBING_CATEGORIES;
 
 export const FILTER_OPTIONS = [
