@@ -20,9 +20,18 @@ const rowToSystem = (r) => ({
   filterSize: r.filter_size || "",
   gutterType: r.gutter_type || "",
   downspoutType: r.downspout_type || "",
+  condition: r.condition || "",
+  size: r.size || "",
   warrantyRegistered: r.warranty_registered ?? false,
   archived: r.archived ?? false,
 });
+
+// `condition` and `size` (migration 0039) are only sent when there is
+// something to write - a value, or null to clear one that was set - and left
+// out otherwise (an undefined key is dropped when the request is sent), so
+// saving a system that doesn't use them keeps working on a database the
+// migration hasn't been run on yet.
+const optionalColumn = (v) => (v === null ? null : v || undefined);
 
 const systemToRow = (s) => ({
   brand: s.brand,
@@ -40,6 +49,8 @@ const systemToRow = (s) => ({
   filter_size: s.filterSize || null,
   gutter_type: s.gutterType || null,
   downspout_type: s.downspoutType || null,
+  condition: optionalColumn(s.condition),
+  size: optionalColumn(s.size),
   warranty_registered: !!s.warrantyRegistered,
   archived: !!s.archived,
 });

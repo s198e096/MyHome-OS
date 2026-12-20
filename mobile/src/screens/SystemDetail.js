@@ -7,6 +7,7 @@ import { PRIMARY, CATEGORY_META, STATUS_COLOR, STATUS_BG, systemName, systemIcon
 import { TODAY, money, estimatedReplacementYear, replacementPlan, formatMonths, systemStatus } from "../lib/forecast.js";
 import { warrantyState } from "../lib/warranty-status.js";
 import { systemTypeSet } from "../lib/system-types.js";
+import { systemFields, conditionLabel } from "../lib/system-fields.js";
 import LedgerRow from "../components/LedgerRow.js";
 import BackButton from "../components/BackButton.js";
 
@@ -37,6 +38,7 @@ function SpecTile({ label, value, valueColor, mono }) {
 // (`problem.chatId`) are.
 export default function SystemDetail({ sys, tasks, documents, warranties, problems, onBack, onEdit, onOpenTask, onOpenProblem, onOpenDocument }) {
   const meta = CATEGORY_META[sys.category];
+  const fields = systemFields(sys.category, sys.systemType);
   const warranty = warrantyState(sys, warranties, TODAY.toISOString().slice(0, 10));
   const Icon = systemIcon(sys);
   const hasEstimate = !!sys.purchaseDate && sys.expectedLifeYears != null && sys.replacementCost != null;
@@ -153,6 +155,17 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
           const opt = set.options.find((o) => o.key === sys.systemType);
           return <SpecTile label="Type" value={opt ? opt.label : sys.systemType || "Not set"} />;
         })()}
+        {/* What it is made of or what kind it is, how it is doing and how big
+            it is - for the systems that are described by these rather than a
+            model number (see system-fields.js). */}
+        {!!fields.typeField && (
+          <SpecTile
+            label={fields.typeField.label}
+            value={fields.typeField.options.find((o) => o.key === sys.systemType)?.label || "Not set"}
+          />
+        )}
+        {fields.condition && <SpecTile label="Condition" value={conditionLabel(sys.condition) || "Not set"} />}
+        {!!fields.size && <SpecTile label={fields.size.label} value={sys.size || "Not set"} />}
         {!!sys.serialNumber && <SpecTile label="Serial" value={sys.serialNumber} mono />}
         <SpecTile
           label="Installed"

@@ -613,8 +613,7 @@ export const ROOF_VENTILATION_CATEGORIES = ["intake_vents", "exhaust_vents"];
 // end up as a system's actual `category`, as opposed to "roof" and
 // "roof_ventilation" themselves, which are purely group tiles (see
 // ROOF_CATEGORIES/ROOF_VENTILATION_CATEGORIES). None of these get a
-// Location field (see the ItemFormScreen/ItemFields checks against this
-// list) - the location is the roof itself.
+// Location field (see system-fields.js) - the location is the roof itself.
 export const ROOF_LEAF_CATEGORIES = [
   ...ROOF_CATEGORIES.filter((c) => c !== "roof_ventilation"),
   ...ROOF_VENTILATION_CATEGORIES,
@@ -692,9 +691,8 @@ export const DOWNSPOUT_TYPES = [
 ];
 
 // Which roof subsystems get a plain "type" dropdown instead of the generic
-// SystemTypePicker - see the matching checks in ItemFormScreen/ItemFields.
-// Add a category here (with its own type list) to give it the same
-// simplified form as roof_surface/roof_decking/intake_vents/exhaust_vents.
+// SystemTypePicker - see system-fields.js, which also gives the other
+// subsystems (waterproofing, gutters) and the non-roof types theirs.
 export const ROOF_TYPE_FIELDS = {
   roof_surface: { label: "Roof surface type", options: ROOF_SURFACE_TYPES },
   roof_decking: { label: "Roof decking type", options: ROOF_DECKING_TYPES },
@@ -702,13 +700,9 @@ export const ROOF_TYPE_FIELDS = {
   exhaust_vents: { label: "Vent type", options: EXHAUST_VENT_TYPES },
 };
 
-// Roof subsystems with no serial number worth tracking - a plain house
-// component rather than a labeled unit, same reasoning as
-// isHouseBuiltCategory but kept separate since these still have a
-// brand/model (or, for ones in ROOF_TYPE_FIELDS, a type) of their own.
-// Every category in ROOF_TYPE_FIELDS belongs here too, but not every
-// category here is in ROOF_TYPE_FIELDS (e.g. "waterproofing", "gutters").
-export const ROOF_NO_SERIAL_CATEGORIES = ["roof_surface", "roof_decking", "waterproofing", "intake_vents", "exhaust_vents", "gutters"];
+// Which details each roof subsystem asks for - none has a model or serial
+// number, only a type, a condition and sometimes a size - is in
+// system-fields.js, which reads ROOF_TYPE_FIELDS and ROOF_PHOTO_LABELS below.
 
 // How roof subsystems handle a photo, since none of them have a
 // manufacturer label to read (so none gets the usual "Label photos" + AI

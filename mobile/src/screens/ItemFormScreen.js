@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight, HelpCircle, Sparkles } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, ELECTRICAL_CATEGORIES, STRUCTURE_CATEGORIES, ROOF_CATEGORIES, ROOF_VENTILATION_CATEGORIES, ROOF_LEAF_CATEGORIES, ROOF_NO_SERIAL_CATEGORIES, GARAGE_CATEGORIES, GARDEN_CATEGORIES, SECURITY_CATEGORIES, FIRE_SAFETY_CATEGORIES, RETIRED_CATEGORIES, APPLIANCE_NAMES, applianceIcon, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, ELECTRICAL_CATEGORIES, STRUCTURE_CATEGORIES, ROOF_CATEGORIES, ROOF_VENTILATION_CATEGORIES, GARAGE_CATEGORIES, GARDEN_CATEGORIES, SECURITY_CATEGORIES, FIRE_SAFETY_CATEGORIES, RETIRED_CATEGORIES, APPLIANCE_NAMES, applianceIcon, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
 import { HVAC_TYPES, HVAC_GUIDE_TREE } from "../lib/system-types.js";
 import { useAppData } from "../lib/app-data-context.js";
 import ItemFields, { initWarrantyRow } from "../components/ItemFields.js";
@@ -12,6 +12,7 @@ import { TODAY } from "../lib/forecast.js";
 import { checkExpense } from "../lib/expense-check.js";
 import { checkLifeYears } from "../lib/life-check.js";
 import { newSystemProblem } from "../lib/system-info.js";
+import { systemFields } from "../lib/system-fields.js";
 import { toHours, fromHours } from "../lib/task-completion.js";
 import { formSnapshot, formChanged, newSystemTypeValues } from "../lib/form-changes.js";
 import { useLeaveGuard } from "../lib/use-leave-guard.js";
@@ -233,6 +234,10 @@ function ItemForm({
   // Only shown/saved for "gutters" - see GUTTER_TYPES/DOWNSPOUT_TYPES.
   const [sysGutterType, setSysGutterType] = useState(item?.gutterType || "");
   const [sysDownspoutType, setSysDownspoutType] = useState(item?.downspoutType || "");
+  // How it is doing and how big it is, for the systems with no model or serial
+  // number to describe them (see system-fields.js).
+  const [sysCondition, setSysCondition] = useState(item?.condition || "");
+  const [sysSize, setSysSize] = useState(item?.size || "");
   const [sysWarrantyRegistered, setSysWarrantyRegistered] = useState(!!item?.warrantyRegistered);
   const [sysManualUrl, setSysManualUrl] = useState("");
   const [receiptPhotoUrls, setReceiptPhotoUrls] = useState([]);
@@ -272,6 +277,10 @@ function ItemForm({
       ? checkLifeYears({ value: sysLifeYears, typicalYears: defaultExpectedLifeYears(sysCategory, sysBrand) })
       : null;
   const flagged = amountCheck || lifeCheck;
+  // The details this type of system asks for (a roof has no model number).
+  const fields = systemFields(sysCategory, sysSystemType);
+  // null clears a value that was saved before; undefined leaves the column out.
+  const clearIfSet = (saved) => (saved ? null : undefined);
 
   // Back asks "Continue without saving?" once anything has been changed from
   // how the form opened. (A new system's type, picked on the page before this
@@ -280,7 +289,7 @@ function ItemForm({
     title, dueDate, expenseDate, expenseTime, expenseTimeUnit, recurrence, amount, category, systemId, docType,
     photoUrl, labelPhotoUrls, expenseReceiptUrl,
     sysBrand, sysSystemType, sysModel, sysSerial, sysCategory, sysLocation, sysPurchaseDate, sysPurchasePrice, sysLifeYears,
-    sysReplacementCost, sysWarranty, sysFilterSize, sysGutterType, sysDownspoutType, sysWarrantyRegistered, sysManualUrl,
+    sysReplacementCost, sysWarranty, sysFilterSize, sysGutterType, sysDownspoutType, sysCondition, sysSize, sysWarrantyRegistered, sysManualUrl,
     receiptPhotoUrls, warrantyPhotoUrls, warrantyList,
   };
   const currentSnapshot = formSnapshot(
@@ -347,6 +356,9 @@ function ItemForm({
             brand: sysBrand,
             model: sysModel,
             serial: sysSerial,
+            systemType: sysSystemType,
+            condition: sysCondition,
+            size: sysSize,
             location: sysLocation,
             purchaseDate: sysPurchaseDate,
             purchasePrice: sysPurchasePrice,
@@ -363,12 +375,15 @@ function ItemForm({
           brand: houseBuilt ? null : sysBrand.trim() || null,
           systemType: sysSystemType || null,
           model: houseBuilt ? null : sysModel.trim() || null,
-          // Some roof subsystems have no serial number worth tracking, and
-          // none of them have a location, since it's the roof itself - see
-          // ROOF_NO_SERIAL_CATEGORIES/ROOF_LEAF_CATEGORIES.
-          serialNumber: houseBuilt || ROOF_NO_SERIAL_CATEGORIES.includes(sysCategory) ? null : sysSerial.trim() || null,
+          serialNumber: houseBuilt ? null : sysSerial.trim() || null,
           category: sysCategory,
-          location: ROOF_LEAF_CATEGORIES.includes(sysCategory) ? "" : sysLocation.trim(),
+          // A roof subsystem has no location - it's the roof itself.
+          location: fields.location ? sysLocation.trim() : "",
+          // Only for the types that ask for them (system-fields.js). Anything
+          // else is cleared if it was set, and otherwise left out entirely so
+          // a save works before the 0039 migration has been run.
+          condition: fields.condition && sysCondition ? sysCondition : clearIfSet(item?.condition),
+          size: fields.size && sysSize.trim() ? sysSize.trim() : clearIfSet(item?.size),
           // A chimney is as old as the house; it has no brand/model/serial or warranty.
           purchaseDate: houseBuilt ? houseBuiltInstallDate(houseYearBuilt) || null : sysPurchaseDate || null,
           purchasePrice: num(sysPurchasePrice),
@@ -1026,6 +1041,8 @@ function ItemForm({
         sysFilterSize={sysFilterSize} setSysFilterSize={setSysFilterSize}
         sysGutterType={sysGutterType} setSysGutterType={setSysGutterType}
         sysDownspoutType={sysDownspoutType} setSysDownspoutType={setSysDownspoutType}
+        sysCondition={sysCondition} setSysCondition={setSysCondition}
+        sysSize={sysSize} setSysSize={setSysSize}
         sysManualUrl={sysManualUrl} setSysManualUrl={setSysManualUrl}
         receiptPhotoUrls={receiptPhotoUrls} setReceiptPhotoUrls={setReceiptPhotoUrls}
         warrantyPhotoUrls={warrantyPhotoUrls} setWarrantyPhotoUrls={setWarrantyPhotoUrls}
