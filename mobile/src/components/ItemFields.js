@@ -192,9 +192,10 @@ export default function ItemFields({
   receiptPhotoUrls, setReceiptPhotoUrls,
   warrantyPhotoUrls, setWarrantyPhotoUrls,
   hideCategoryPicker,
-  // With the picker hidden: what tapping the (read-only) System row does -
-  // the add page uses it to go back and pick a different type.
-  onChangeSystemType,
+  // With the category picker hidden, still show the type picker beneath it
+  // (the add page: the category was just chosen on the page before). Left
+  // off by onboarding, whose step already says what the system is.
+  showSystemTypePicker,
   hidePhotoSection,
   // Set by a parent that runs its own label scan (onboarding); otherwise the
   // add/edit form tracks it here. The label-derived "Date installed", so the
@@ -636,10 +637,10 @@ export default function ItemFields({
 
           {/* A system is identified by what it is and who made it, in that
               order - the same order its name reads in every list ("Water
-              heater (Rheem)"). The type comes first: a dropdown when editing,
-              and, while adding (the type was just picked on the previous
-              page), a row that goes back to that page. Onboarding supplies
-              neither, since its step already says what the system is. */}
+              heater (Rheem)"). The type comes first: a dropdown when editing.
+              While adding there is no such field - the type was just picked
+              on the previous page and is in this page's heading - and
+              onboarding's step already says what the system is. */}
           {!hideCategoryPicker && (
             <>
               <Text className="text-[11px] text-stone-500 mb-1">System</Text>
@@ -667,19 +668,6 @@ export default function ItemFields({
                 }}
                 onClose={() => setCategoryDropdownOpen(false)}
               />
-            </>
-          )}
-          {hideCategoryPicker && !!onChangeSystemType && (
-            <>
-              <Text className="text-[11px] text-stone-500 mb-1">System</Text>
-              <Pressable
-                onPress={onChangeSystemType}
-                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
-                style={fieldStyle}
-              >
-                <Text className="text-[13.5px] text-stone-800">{CATEGORY_META[sysCategory]?.label || "Select type"}</Text>
-                <ChevronDown size={14} color="#78716c" />
-              </Pressable>
             </>
           )}
 
@@ -719,7 +707,7 @@ export default function ItemFields({
                 onClose={() => setRoofTypeDropdownOpen(false)}
               />
             </>
-          ) : !hideCategoryPicker || !!onChangeSystemType ? (
+          ) : !hideCategoryPicker || showSystemTypePicker ? (
             <SystemTypePicker category={sysCategory} type={sysSystemType} onPick={setSysSystemType} />
           ) : null}
           {/* Appliances share one category, so what the appliance IS (Oven,

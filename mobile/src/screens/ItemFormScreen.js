@@ -98,7 +98,7 @@ function ItemForm({
   // inside the form. Editing an existing system skips this — its category
   // is already set, and stays changeable inline as before. Upgrading a
   // system already knows the category (from the one being replaced), so
-  // it skips the gate too, but "Change type" still re-opens it.
+  // it skips the gate too.
   const [categoryChosen, setCategoryChosen] = useState(isEdit || kind !== "system" || (!!replacesSystem && !startAtTypePicker));
 
   // The "HVAC" tile doesn't pick a category by itself - it needs to know
@@ -967,7 +967,7 @@ function ItemForm({
     >
       {/* Back from a new system abandons it: the form is rebuilt empty and
           shows the type page again, so nothing typed or uploaded here is still
-          there for the next system. ("Change type" below keeps what's entered.)
+          there for the next system.
           Back out of a pending HVAC unit's details just discards this visit's
           edits and returns to the two-unit overview - nothing to abandon, since
           nothing here was created yet either way. */}
@@ -1027,7 +1027,7 @@ function ItemForm({
         warrantyPhotoUrls={warrantyPhotoUrls} setWarrantyPhotoUrls={setWarrantyPhotoUrls}
         houseYearBuilt={houseYearBuilt}
         hideCategoryPicker={kind === "system" && !isEdit}
-        onChangeSystemType={() => setCategoryChosen(false)}
+        showSystemTypePicker
       />
 
       {!!error && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}
