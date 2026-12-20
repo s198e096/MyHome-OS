@@ -42,12 +42,7 @@ const VALID_SYSTEM_CATEGORIES = [
 const VALID_RECURRENCES = ["daily", "weekly", "monthly", "quarterly", "semiannually", "annually"];
 
 // MCP's Tool shape uses "inputSchema" (camelCase) — distinct from the
-// Anthropic Messages API's "input_schema" used in ask-assistant, even
-// though these three tools are conceptually the same add_system/add_task
-// pair plus one new read-only tool: without a way to list existing
-// systems, Claude would have no way to learn a real system's id to link a
-// new task to it in this context (unlike the in-app assistant, which
-// already has the full systems list in its system prompt).
+// Anthropic Messages API's "input_schema" used in ask-assistant.
 const TOOLS = [
   {
     name: "list_systems",
@@ -95,6 +90,43 @@ const TOOLS = [
         recurrence: { type: "string", enum: VALID_RECURRENCES, description: "How often it repeats. Omit for a one-time task." },
       },
       required: ["title", "due_date"],
+    },
+  },
+  {
+    name: "list_tasks",
+    description: "Lists the user's maintenance tasks, including each one's id, title, due date, completion status, recurrence, and linked system id. Defaults to open (not yet completed) tasks, soonest due first. Call this before complete_task when the user refers to a task by name rather than id.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        include_completed: { type: "boolean", description: "Set true to also include already-completed tasks. Defaults to false (open tasks only)." },
+      },
+    },
+  },
+  {
+    name: "complete_task",
+    description: "Marks a task as done. Call this only when the user explicitly says they finished/did a task. If the task recurs, this also schedules its next occurrence as a new task, same as completing it in the app does — so no separate add_task call is needed for that. Call list_tasks first if you don't already have the task's exact id.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        task_id: { type: "string", description: "The id of the task to complete, from list_tasks." },
+        completed_date: { type: "string", description: "The date it was actually done, as YYYY-MM-DD. Defaults to today if omitted." },
+      },
+      required: ["task_id"],
+    },
+  },
+  {
+    name: "add_expense",
+    description: "Logs a home-related expense. Call this only when the user explicitly asks to log/record a cost or expense. Resolve any relative date (\"yesterday\", \"last week\") into an absolute date yourself using today's actual date. If the expense is for an existing system, call list_systems first and pass that system's exact id as system_id.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        amount: { type: "number", description: "The cost, in dollars, e.g. 149.99." },
+        date: { type: "string", description: "When it was paid/incurred, as YYYY-MM-DD. Defaults to today if omitted." },
+        category: { type: "string", description: "A short category, e.g. \"Maintenance\", \"Repair\", \"Utilities\". Omit if not given." },
+        note: { type: "string", description: "A short description, e.g. \"New HVAC filter\". Omit if not given." },
+        system_id: { type: "string", description: "The id of the system this expense is for, from list_systems. Omit for a general household expense not tied to one system." },
+      },
+      required: ["amount"],
     },
   },
 ];
@@ -169,6 +201,64 @@ async function executeTool(
         .single();
       if (error) return { ok: false, message: error.message };
       return { ok: true, message: `Added. New task id: ${data.id}, due ${data.due_date}.` };
+    }
+
+    if (name === "list_tasks") {
+      const includeCompleted = input.include_completed === true;
+      let query = admin.from("tasks").select("*").eq("user_id", userId);
+      if (!includeCompleted) query = query.eq("completed", false);
+      const { data, error } = await query.order("due_date", { ascending: true });
+      if (error) return { ok: false, message: error.message };
+      if (!data || data.length === 0) return { ok: true, message: includeCompleted ? "No tasks logged yet." : "No open tasks." };
+      const lines = data.map((t: Record<string, unknown>) => {
+        const parts = [`id: ${t.id}`, `title: ${t.title}`, `due: ${t.due_date}`, `completed: ${t.completed}`];
+        if (t.recurrence) parts.push(`recurrence: ${t.recurrence}`);
+        if (t.system_id) parts.push(`system_id: ${t.system_id}`);
+        return `- ${parts.join(", ")}`;
+      });
+      return { ok: true, message: lines.join("\n") };
+    }
+
+    if (name === "complete_task") {
+      const taskId = String(input.task_id || "").trim();
+      if (!taskId) return { ok: false, message: "task_id is required." };
+      const completedDate = input.completed_date ? String(input.completed_date) : new Date().toISOString().slice(0, 10);
+
+      // complete_task (migration 0037) marks it done and schedules a recurring
+      // task's next occurrence in one transaction. `admin` is the service role,
+      // which skips RLS, so p_user_id is what keeps this to the user's own task.
+      const { data, error } = await admin.rpc("complete_task", {
+        p_task_id: taskId,
+        p_completed_date: completedDate,
+        p_user_id: userId,
+      });
+      if (error) return { ok: false, message: error.message };
+      const { task, next_task: nextTask, already_completed: alreadyCompleted } = data;
+      if (alreadyCompleted) return { ok: true, message: `"${task.title}" was already completed.` };
+      if (nextTask) {
+        return { ok: true, message: `Completed "${task.title}". Next occurrence scheduled for ${nextTask.due_date}.` };
+      }
+      return { ok: true, message: `Completed "${task.title}".` };
+    }
+
+    if (name === "add_expense") {
+      const amount = Number(input.amount);
+      if (!input.amount || Number.isNaN(amount)) return { ok: false, message: "amount is required and must be a number." };
+      const date = input.date ? String(input.date) : new Date().toISOString().slice(0, 10);
+      const { data, error } = await admin
+        .from("expenses")
+        .insert({
+          user_id: userId,
+          amount,
+          date,
+          category: input.category ? String(input.category) : null,
+          note: input.note ? String(input.note) : null,
+          system_id: input.system_id ? String(input.system_id) : null,
+        })
+        .select()
+        .single();
+      if (error) return { ok: false, message: error.message };
+      return { ok: true, message: `Logged. New expense id: ${data.id}, amount: $${data.amount}, date: ${data.date}.` };
     }
 
     return { ok: false, message: `Unknown tool "${name}".` };

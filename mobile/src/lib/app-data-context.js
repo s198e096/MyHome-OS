@@ -6,7 +6,7 @@ import { syncTaskNotifications, clearTaskNotifications } from "./notifications.j
 import {
   db,
   loadAllData,
-  loadSystemsAndTasks,
+  loadAssistantEditableData,
   loadProfile,
   saveProfile as saveProfileRow,
   resolvePendingPropertyValue as resolvePendingPropertyValueRow,
@@ -197,25 +197,19 @@ export function AppDataProvider({ children }) {
 
   async function toggleTask(id, completedDate) {
     const t = tasks.find((t) => t.id === id);
-    const completed = !t.completed;
-    const updated = await db.tasks.setCompleted(id, completed, completed ? null : Date.now(), completedDate);
-    setTasks((ts) => ts.map((t) => (t.id === id ? updated : t)));
-    // Completing a recurring task schedules its next occurrence as a new
-    // row, rather than just pushing this one's due date forward, so it
-    // still shows up under Completed as something that was actually done.
-    if (completed && t.recurrence) {
-      const nextDueDate = nextDueAfterCompletion(t.dueDate, t.recurrence, completedDate);
-      if (nextDueDate) {
-        const created = await db.tasks.add({
-          title: t.title,
-          dueDate: nextDueDate,
-          systemId: t.systemId,
-          completed: false,
-          recurrence: t.recurrence,
-        });
-        setTasks((ts) => [...ts, created]);
-      }
+    if (t.completed) {
+      // Reopening: a plain update. Removing a spawned next occurrence is
+      // undoTaskCompletion's job.
+      const updated = await db.tasks.setCompleted(id, false, Date.now());
+      setTasks((ts) => ts.map((t) => (t.id === id ? updated : t)));
+      return;
     }
+    // Completing goes through the complete_task database function, which
+    // also schedules a recurring task's next occurrence as a new row (so
+    // this one still shows under Completed as something actually done), in
+    // one transaction. The date is the user's local day, not the server's.
+    const { task, nextTask } = await db.tasks.complete(id, completedDate || TODAY.toISOString().slice(0, 10));
+    setTasks((ts) => [...ts.map((x) => (x.id === id ? task : x)), ...(nextTask ? [nextTask] : [])]);
   }
 
   // Completing a task from the "did this cost anything?" prompt: optionally
@@ -572,11 +566,13 @@ export function AppDataProvider({ children }) {
     return list;
   }
 
-  // See loadSystemsAndTasks's own comment for why this exists.
-  async function refreshSystemsAndTasks() {
-    const { systems: nextSystems, tasks: nextTasks } = await loadSystemsAndTasks();
-    setSystems(nextSystems);
-    setTasks(nextTasks);
+  // See loadAssistantEditableData's own comment for why this exists.
+  async function refreshAssistantEditableData() {
+    const next = await loadAssistantEditableData();
+    setSystems(next.systems);
+    setTasks(next.tasks);
+    setExpenses(next.expenses);
+    setDocuments(next.documents);
   }
 
   const value = {
@@ -638,7 +634,7 @@ export function AppDataProvider({ children }) {
     activeReportPurchase,
     buyReport,
     refreshReportPurchases,
-    refreshSystemsAndTasks,
+    refreshAssistantEditableData,
   };
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;
