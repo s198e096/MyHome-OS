@@ -150,8 +150,13 @@ const OVERRIDES = {
   toilet: { serial: null, typeField: TOILET_TYPES },
   sink_faucet: { serial: null, typeField: FAUCET_FINISHES },
   shower_bathtub: { serial: null, typeField: TUB_MATERIALS },
-  windows: { serial: null, typeField: WINDOW_FRAMES, size: field("Number of windows and panes", "e.g. 12, double-pane") },
-  doors: { serial: null, typeField: DOOR_MATERIALS },
+  windows: {
+    serial: null, typeField: WINDOW_FRAMES, size: field("Number of windows and panes", "e.g. 12, double-pane"),
+    // Windows don't usually have an accessible manufacturer label to photograph.
+    photo: false,
+  },
+  // Doors don't usually have an accessible manufacturer label to photograph either.
+  doors: { serial: null, typeField: DOOR_MATERIALS, photo: false },
   exterior: { serial: null, model: field("Color name or code", "e.g. SW 7005 Pure White") },
   irrigation_system: { serial: null, size: field("Number of zones", "e.g. 6") },
   fire_pit: { serial: null },
