@@ -71,6 +71,8 @@ const CHIMNEY_TYPES = type("Chimney type",
 const KIT_TYPES = type("Kit type",
   ["first_aid", "First-aid kit"], ["water_food", "Emergency water and food"], ["flashlights", "Flashlights and batteries"],
   ["go_bag", "Go-bag or evacuation kit"], ["other", "Other"]);
+const DETECTOR_TYPES = type("Detects",
+  ["smoke", "Smoke"], ["co", "Carbon monoxide (CO)"], ["gas", "Combustible fuel gas"], ["all", "All (smoke, CO & gas)"]);
 const TOILET_TYPES = type("Toilet type",
   ["one_piece", "One-piece"], ["two_piece", "Two-piece"], ["wall_hung", "Wall-hung"], ["other", "Other"]);
 const FAUCET_FINISHES = type("Finish",
@@ -158,7 +160,7 @@ const OVERRIDES = {
   motion_detector: { serial: null },
   smart_lock: { serial: null },
   security_lighting: { serial: null },
-  smoke_detector: { serial: null },
+  smoke_detector: { serial: null, typeField: DETECTOR_TYPES },
   fire_extinguisher: { serial: null, size: field("Type & size", "e.g. ABC, 5 lb") },
   radon_mitigation: { serial: null, brand: field("Fan brand", "e.g. RadonAway"), model: field("Fan model", "e.g. RP145") },
 };
