@@ -817,7 +817,10 @@ function ItemForm({
                   <View className="items-center justify-center rounded-lg" style={{ width: 30, height: 30, backgroundColor: "#F5F8F0" }}>
                     <Icon size={16} color="#5F5B50" />
                   </View>
-                  <Text className="text-[13.5px] text-stone-800">{meta.label}</Text>
+                  <View className="flex-1">
+                    <Text className="text-[13.5px] text-stone-800">{meta.label}</Text>
+                    {!!meta.hint && <Text className="text-[11.5px] text-stone-400 mt-0.5">{meta.hint}</Text>}
+                  </View>
                 </View>
                 <ChevronRight size={15} color="#B8B4A8" />
               </Pressable>
@@ -875,6 +878,7 @@ function ItemForm({
         key !== "hvac_outdoor" &&
         key !== "faucet" &&
         key !== "sink" &&
+        key !== "fire_suppression" &&
         !PLUMBING_CATEGORIES.includes(key) &&
         !ELECTRICAL_CATEGORIES.includes(key) &&
         !STRUCTURE_CATEGORIES.includes(key) &&

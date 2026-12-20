@@ -4,7 +4,7 @@ import {
   Tv, CookingPot, AirVent, Heater, Wine, RobotVacuum, DoorClosed, Cog,
   Fence, Shrub, WavesHorizontal, WavesLadder, FlameKindling,
   Shield, Camera, Video, Radar, Siren, LockKeyhole,
-  AlarmSmoke, Gauge, FireExtinguisher, BellRing, TriangleAlert,
+  AlarmSmoke, Gauge, FireExtinguisher, BellRing, TriangleAlert, ShowerHead, Radiation, BriefcaseMedical,
   Layers, Umbrella,
 } from "lucide-react-native";
 
@@ -118,11 +118,21 @@ export const CATEGORY_META = {
   // (see FIRE_SAFETY_CATEGORIES) - no system is ever actually saved under
   // it, same as "hvac"/"structure"/"garage"/"security".
   fire_safety: { label: "Fire and Life Safety", icon: Flame },
-  smoke_detector: { label: "Smoke Detection System", icon: AlarmSmoke },
-  co_detector: { label: "Carbon Monoxide Detection System", icon: Gauge },
+  // `hint` is the one-line description shown under the name in the picker
+  // that opens from the tile above, for the ones people mix up.
+  smoke_detector: { label: "Smoke Detection System", icon: AlarmSmoke, hint: "Battery-powered or hardwired smoke alarms" },
+  co_detector: { label: "Carbon Monoxide Detection System", icon: Gauge, hint: "Alarms that detect carbon monoxide" },
+  smoke_co_alarm: { label: "Smoke and CO Combo Alarm", icon: AlarmSmoke, hint: "One alarm that detects both smoke and carbon monoxide" },
+  fire_extinguisher: { label: "Fire Extinguisher", icon: FireExtinguisher, hint: "Portable extinguishers in the kitchen, garage, etc." },
+  fire_sprinkler: { label: "Fire Sprinkler System", icon: ShowerHead, hint: "Ceiling sprinkler heads and pipes that spray water automatically" },
+  // "fire_suppression" was one category for both sprinklers and extinguishers,
+  // since split into the two above - kept (but no longer offered when adding
+  // a system) so one already saved under it still has a label and icon.
   fire_suppression: { label: "Fire Suppression System", icon: FireExtinguisher },
-  fire_alarm: { label: "Fire Alarm and Notification System", icon: BellRing },
-  gas_detector: { label: "Gas and Combustible Gas Detection System", icon: TriangleAlert },
+  fire_alarm: { label: "Fire Alarm and Notification System", icon: BellRing, hint: "A wired control panel with sirens or a monitoring service" },
+  gas_detector: { label: "Gas and Combustible Gas Detection System", icon: TriangleAlert, hint: "Detects natural gas or propane leaks" },
+  radon_mitigation: { label: "Radon Mitigation System", icon: Radiation, hint: "The fan, pipe and gauge that vent radon from under the house" },
+  emergency_supplies: { label: "Emergency Supplies and First-Aid Kit", icon: BriefcaseMedical, hint: "First-aid kit, water, food and flashlights" },
 };
 
 // Systems that are part of the house itself (not something bought and
@@ -225,8 +235,12 @@ export const DEFAULT_LIFE_YEARS = {
   smart_lock: 7, // not in the NACHI table — this app's own estimate (battery-powered electronic lock)
   smoke_detector: 10, // not in the NACHI table — this app's own estimate (standard manufacturer replacement interval)
   co_detector: 7, // not in the NACHI table — this app's own estimate (typical manufacturer-rated sensor life)
+  smoke_co_alarm: 10, // not in the NACHI table — this app's own estimate (10-year sealed units are common; the replace-by date is printed on the unit)
+  fire_extinguisher: 12, // not in the NACHI table — this app's own estimate (disposable units are typically good for 10-12 years)
+  fire_sprinkler: 30, // not in the NACHI table — this app's own estimate (piping lasts decades; heads are tested or replaced around 20-50 years in)
   fire_suppression: 20, // not in the NACHI table — this app's own estimate
   fire_alarm: 15, // not in the NACHI table — this app's own estimate (central panel/notification system)
+  radon_mitigation: 10, // not in the NACHI table — this app's own estimate (the fan is the part that wears out, typically 5-15 years)
   gas_detector: 7, // not in the NACHI table — this app's own estimate (typical manufacturer-rated sensor life)
 };
 
@@ -488,13 +502,39 @@ export const COMMON_SYSTEM_TASKS = {
     { title: "Replace batteries & test manual key override", recurrence: "semiannually" },
     { title: "Check for firmware updates", recurrence: "annually" },
   ],
+  // Fire-safety guidance is to test alarms every month, and to change the
+  // batteries about once a year (sealed 10-year units have none to change).
   smoke_detector: [
-    { title: "Test alarm & replace battery", recurrence: "semiannually" },
+    { title: "Press the test button on each alarm", recurrence: "monthly" },
+    { title: "Replace batteries (skip if sealed 10-year alarm)", recurrence: "annually" },
     { title: "Vacuum or dust the detector", recurrence: "annually" },
   ],
   co_detector: [
-    { title: "Test alarm & replace battery", recurrence: "semiannually" },
+    { title: "Press the test button on each alarm", recurrence: "monthly" },
+    { title: "Replace batteries (skip if sealed 10-year alarm)", recurrence: "annually" },
     { title: "Vacuum or dust the detector", recurrence: "annually" },
+  ],
+  smoke_co_alarm: [
+    { title: "Press the test button on each alarm", recurrence: "monthly" },
+    { title: "Replace batteries (skip if sealed 10-year alarm)", recurrence: "annually" },
+    { title: "Vacuum or dust the detector", recurrence: "annually" },
+  ],
+  fire_extinguisher: [
+    { title: "Check gauge is in the green & pin and seal are intact", recurrence: "monthly" },
+    { title: "Check expiry date or service tag; replace or recharge if due", recurrence: "annually" },
+  ],
+  fire_sprinkler: [
+    { title: "Check main valve is open & gauge pressure is normal", recurrence: "quarterly" },
+    { title: "Check sprinkler heads are clear, unpainted & undamaged", recurrence: "semiannually" },
+    { title: "Professional inspection & flow test", recurrence: "annually" },
+  ],
+  radon_mitigation: [
+    { title: "Check the gauge (manometer) & that the fan is running", recurrence: "quarterly" },
+    { title: "Retest radon levels (at least every 2 years)", recurrence: "annually" },
+  ],
+  emergency_supplies: [
+    { title: "Check expiry dates on first-aid items, water & food", recurrence: "semiannually" },
+    { title: "Test flashlights & replace batteries", recurrence: "semiannually" },
   ],
   fire_suppression: [
     { title: "Visually inspect pressure gauge & tamper seals", recurrence: "quarterly" },
@@ -521,6 +561,8 @@ const COMMON_APPLIANCE_TASK_RULES = [
   [/humidifier/i, [{ title: "Clean tank & descale", recurrence: "monthly" }]],
   [/air purifier|purifier/i, [{ title: "Replace or clean filter", recurrence: "quarterly" }]],
   [/vacuum/i, [{ title: "Empty bin & clean filter", recurrence: "monthly" }]],
+  // A clogged dryer vent is a leading cause of house fires.
+  [/dryer/i, [{ title: "Clean dryer vent duct", recurrence: "annually" }]],
 ];
 
 // The common tasks to suggest for one system: its category's list, plus —
@@ -703,7 +745,10 @@ export const GARDEN_CATEGORIES = [
 export const SECURITY_CATEGORIES = ["security_camera", "video_doorbell", "motion_detector", "intrusion_alarm", "smart_lock"];
 
 // Same idea for the "Fire and Life Safety" tile.
-export const FIRE_SAFETY_CATEGORIES = ["smoke_detector", "co_detector", "fire_suppression", "fire_alarm", "gas_detector"];
+export const FIRE_SAFETY_CATEGORIES = [
+  "smoke_detector", "co_detector", "smoke_co_alarm", "fire_extinguisher", "fire_sprinkler", "fire_alarm",
+  "gas_detector", "radon_mitigation", "emergency_supplies",
+];
 
 // Suggested appliance names offered under the "Appliance" tile - unlike
 // Plumbing/Electrical, these aren't separate categories (every one of them
