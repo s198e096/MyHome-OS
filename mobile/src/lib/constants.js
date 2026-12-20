@@ -3,7 +3,7 @@ import {
   Refrigerator, WashingMachine, Microwave, Flame, Snowflake, Trash2, Fan, UtensilsCrossed, CloudRain, Bath, WavesArrowDown, WavesArrowUp, BatteryCharging,
   Tv, CookingPot, AirVent, Heater, Wine, RobotVacuum, DoorClosed, Cog,
   Fence, Shrub, WavesHorizontal, WavesLadder, FlameKindling,
-  Shield, Camera, Video, Radar, Siren, LockKeyhole,
+  Shield, Camera, Video, Radar, Siren, LockKeyhole, Spotlight,
   AlarmSmoke, Gauge, FireExtinguisher, BellRing, TriangleAlert, Radiation, BriefcaseMedical,
   Layers, Umbrella,
 } from "lucide-react-native";
@@ -114,6 +114,7 @@ export const CATEGORY_META = {
   motion_detector: { label: "Motion Detector", icon: Radar },
   intrusion_alarm: { label: "Intrusion Alarm System", icon: Siren },
   smart_lock: { label: "Smart Lock and Door Access System", icon: LockKeyhole },
+  security_lighting: { label: "Security Floodlights", icon: Spotlight },
   // "fire_safety" is purely the tile that opens the subsystem picker below
   // (see FIRE_SAFETY_CATEGORIES) - no system is ever actually saved under
   // it, same as "hvac"/"structure"/"garage"/"security".
@@ -232,6 +233,7 @@ export const DEFAULT_LIFE_YEARS = {
   motion_detector: 10, // not in the NACHI table — this app's own estimate
   intrusion_alarm: 15, // not in the NACHI table — this app's own estimate (hardwired panel/system)
   smart_lock: 7, // not in the NACHI table — this app's own estimate (battery-powered electronic lock)
+  security_lighting: 10, // not in the NACHI table — this app's own estimate (outdoor fixture with a motion sensor; LED bulbs outlast the housing and sensor)
   smoke_detector: 7, // not in the NACHI table — this app's own estimate: smoke alarms last about 10 years but CO and gas sensors wear out sooner (about 5-7), and this covers all three. The replace-by date is printed on each unit.
   co_detector: 7, // not in the NACHI table — this app's own estimate (typical manufacturer-rated sensor life)
   fire_extinguisher: 12, // not in the NACHI table — this app's own estimate (disposable units are typically good for 10-12 years)
@@ -499,6 +501,10 @@ export const COMMON_SYSTEM_TASKS = {
     { title: "Replace batteries & test manual key override", recurrence: "semiannually" },
     { title: "Check for firmware updates", recurrence: "annually" },
   ],
+  security_lighting: [
+    { title: "Test motion sensor & replace burnt-out bulbs", recurrence: "semiannually" },
+    { title: "Clean fixture & sensor lens, check aim", recurrence: "annually" },
+  ],
   // Fire-safety guidance is to test alarms every month, and to change the
   // batteries about once a year (sealed 10-year units have none to change).
   smoke_detector: [
@@ -731,7 +737,7 @@ export const GARDEN_CATEGORIES = [
 ];
 
 // Same idea for the "Security and Access" tile.
-export const SECURITY_CATEGORIES = ["security_camera", "video_doorbell", "motion_detector", "intrusion_alarm", "smart_lock"];
+export const SECURITY_CATEGORIES = ["security_camera", "video_doorbell", "motion_detector", "intrusion_alarm", "smart_lock", "security_lighting"];
 
 // Same idea for the "Fire and Life Safety" tile.
 export const FIRE_SAFETY_CATEGORIES = ["smoke_detector", "fire_extinguisher", "fire_alarm", "radon_mitigation", "emergency_supplies"];
