@@ -5,13 +5,8 @@
 // function) or `supabase functions deploy ask-assistant`.
 // Requires the OPENAI_API_KEY secret to be set on the project.
 //
-// Cost-saving routing: a quick classification call (SIMPLE_MODEL in llm.ts)
-// decides whether the request is "simple" (directly answerable by one of
-// the tools in tools.ts — add/list a system or task, complete a task, log
-// an expense) or "complex" (anything needing real reasoning over the home
-// data). Simple requests are answered by SIMPLE_MODEL; complex ones, and
-// anything the classifier fails on, by COMPLEX_MODEL. The model that
-// answered is logged and returned as `model` in the response.
+// Every request is answered by MODEL (llm.ts); the model that answered is
+// logged and returned as `model` in the response.
 //
 // "Enforce JWT Verification" must be turned OFF for this function, since
 // Supabase's gateway checks the JWT on the CORS preflight (OPTIONS) request
@@ -21,7 +16,7 @@
 // SUPABASE_ANON_KEY that Supabase automatically injects into every function.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { classifyComplexity, COMPLEX_MODEL, runOpenAILoop, SIMPLE_MODEL } from "./llm.ts";
+import { MODEL, runOpenAILoop } from "./llm.ts";
 import { buildHomeContext, buildSystemPrompt } from "./home-context.ts";
 
 const CORS_HEADERS = {
@@ -31,6 +26,9 @@ const CORS_HEADERS = {
 
 const MAX_MESSAGES = 20;
 const MAX_IMAGES_PER_MESSAGE = 5;
+// How many of the newest expenses the home context lists (with ids, so the
+// assistant can edit or delete them); older ones are a list_expenses call away.
+const RECENT_EXPENSES = 30;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -95,14 +93,20 @@ Deno.serve(async (req) => {
     }
     claimId = claim.claimId ?? null;
 
-    const [{ data: profile }, { data: systems }, { data: tasks }, { data: systemProblems }] = await Promise.all([
-      supabaseAuthed.from("profiles").select("*").eq("user_id", user.id).maybeSingle(),
-      supabaseAuthed.from("systems").select("*").order("created_at", { ascending: true }),
-      supabaseAuthed.from("tasks").select("*").order("due_date", { ascending: true }),
-      supabaseAuthed.from("system_problems").select("*").order("created_at", { ascending: true }),
-    ]);
+    const [{ data: profile }, { data: systems }, { data: tasks }, { data: systemProblems }, { data: expenses }, { data: documents }] =
+      await Promise.all([
+        supabaseAuthed.from("profiles").select("*").eq("user_id", user.id).maybeSingle(),
+        supabaseAuthed.from("systems").select("*").order("created_at", { ascending: true }),
+        supabaseAuthed.from("tasks").select("*").order("due_date", { ascending: true }),
+        supabaseAuthed.from("system_problems").select("*").order("created_at", { ascending: true }),
+        supabaseAuthed.from("expenses").select("*").order("date", { ascending: false }).limit(RECENT_EXPENSES),
+        supabaseAuthed.from("documents").select("*").order("created_at", { ascending: true }),
+      ]);
 
-    const homeContext = buildHomeContext(profile, systems || [], tasks || [], systemProblems || [], utcOffsetMinutes);
+    const homeContext = buildHomeContext(profile, systems || [], tasks || [], systemProblems || [], utcOffsetMinutes, {
+      expenses: expenses || [],
+      documents: documents || [],
+    });
     const systemPrompt = buildSystemPrompt(homeContext);
 
     const storagePrefix = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/photos`;
@@ -115,38 +119,36 @@ Deno.serve(async (req) => {
         ? m.images.filter((u): u is string => typeof u === "string" && u.startsWith(`${storagePrefix}/`)).slice(0, MAX_IMAGES_PER_MESSAGE)
         : [];
       if (imageUrls.length === 0) return { role, content: m.content };
-      // Responses API multimodal input: text part plus one input_image per photo.
+      // Responses API multimodal input: text part plus one input_image per
+      // photo. The URLs are also listed as text, so the model can pass one
+      // to a tool (photo_url) to attach it to a system, expense or document.
+      // photoUrls is taken off again before the messages are sent.
       return {
         role,
+        photoUrls: imageUrls,
         content: [
-          { type: "input_text", text: m.content || "(photo attached)" },
+          {
+            type: "input_text",
+            text: `${m.content || "(photo attached)"}\n\n[Attached photo URLs, in order: ${imageUrls.join(" ")}]`,
+          },
           ...imageUrls.map((url) => ({ type: "input_image", image_url: url })),
         ],
       };
     });
-    // Plain text of a message for the complexity classifier, whether its
-    // content is a string or a list of input parts (photos attached).
-    // deno-lint-ignore no-explicit-any
-    const textOf = (m: any): string =>
-      typeof m?.content === "string"
-        ? m.content
-        // deno-lint-ignore no-explicit-any
-        : Array.isArray(m?.content) ? m.content.filter((p: any) => p.type === "input_text").map((p: any) => p.text).join("\n") : "";
+    // Every photo the user attached anywhere in the conversation, from their
+    // own storage folder: the only files the tools may attach to a system,
+    // expense or document.
+    const attachedPhotoUrls = conversationMessages
+      .flatMap((m) => m.photoUrls ?? [])
+      .filter((u: string) => u.startsWith(`${storagePrefix}/${user.id}/`));
+    for (const m of conversationMessages) delete m.photoUrls;
 
-    const latestUserMessage = textOf(conversationMessages[conversationMessages.length - 1]);
-    // The assistant turn just before it, so a reply like "yes" or "no, the
-    // dryer instead" is classified by what it answers, not on its own.
-    const previousAssistantMessage =
-      conversationMessages[conversationMessages.length - 2]?.role === "assistant"
-        ? textOf(conversationMessages[conversationMessages.length - 2])
-        : "";
-    const complexity = await classifyComplexity(openaiKey, latestUserMessage, previousAssistantMessage);
-    const model = complexity === "simple" ? SIMPLE_MODEL : COMPLEX_MODEL;
-    console.log(`classified as "${complexity}" -> ${model}`);
-
-    // No fallback between models: an error from either propagates to the
-    // outer catch and returns a 500, so a broken path isn't masked.
-    const { reply, actionsPerformed } = await runOpenAILoop(openaiKey, model, systemPrompt, conversationMessages, supabaseAuthed);
+    // An error propagates to the outer catch and returns a 500, so a broken
+    // path isn't masked.
+    const model = MODEL;
+    const { reply, actionsPerformed } = await runOpenAILoop(openaiKey, model, systemPrompt, conversationMessages, supabaseAuthed, {
+      attachedPhotoUrls,
+    });
     console.log(`answered by ${model}`);
 
     return new Response(JSON.stringify({ reply, actionsPerformed, model }), {

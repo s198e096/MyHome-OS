@@ -1,5 +1,5 @@
-// Golden examples as TraceRoot datasets, shared by push-to-traceroot.ts and
-// run-traceroot.ts. Same dataset name = same TraceRoot dataset; changed
+// The tool-call golden examples as a TraceRoot dataset, shared by
+// push-to-traceroot.ts and run-traceroot.ts. Same dataset name = same TraceRoot dataset; changed
 // content becomes a new version of it.
 //
 // expectedArgs values that are functions (relative dates) can't go over JSON,
@@ -7,23 +7,17 @@
 // by deserializeArgs.
 
 import { Dataset } from "npm:@traceroot-ai/traceroot@0.8.3";
-import {
-  ROUTING_EXAMPLES,
-  TOOL_CALL_EXAMPLES,
-  type RoutingExample,
-  type ToolCallExample,
-} from "./golden-examples.ts";
+import { TOOL_CALL_EXAMPLES, type ToolCallExample } from "./golden-examples.ts";
 
-export const ROUTING_DATASET = "ask-assistant-routing";
 export const TOOL_CALL_DATASET = "ask-assistant-toolcalls";
 
 type ExpectedArgs = ToolCallExample["expectedArgs"];
 type SerializedArgs = Record<string, string | number | { $daysFromToday: number }>;
 
-export type RoutingInput = { message: string; previousAssistant: string | null };
 export type ToolCallInput = Pick<ToolCallExample, "message"> & {
   history: NonNullable<ToolCallExample["history"]>;
   seed: NonNullable<ToolCallExample["seed"]>;
+  attachedPhotoUrls?: string[];
 };
 export type ToolCallExpected = {
   tool: string | null;
@@ -62,19 +56,16 @@ export function deserializeArgs(args: SerializedArgs | undefined): ExpectedArgs 
   );
 }
 
-export function buildRoutingDataset(examples: RoutingExample[] = ROUTING_EXAMPLES): Dataset {
-  const ds = new Dataset(ROUTING_DATASET, "classifyComplexity golden examples (simple vs complex)");
-  for (const ex of examples) {
-    const input: RoutingInput = { message: ex.message, previousAssistant: ex.previousAssistant ?? null };
-    ds.add(input, { id: ex.id, expected: ex.expected });
-  }
-  return ds;
-}
-
 export function buildToolCallDataset(examples: ToolCallExample[] = TOOL_CALL_EXAMPLES): Dataset {
   const ds = new Dataset(TOOL_CALL_DATASET, "runOpenAILoop tool-calling golden examples");
   for (const ex of examples) {
-    const input: ToolCallInput = { message: ex.message, history: ex.history ?? [], seed: ex.seed ?? {} };
+    const input: ToolCallInput = {
+      message: ex.message,
+      history: ex.history ?? [],
+      seed: ex.seed ?? {},
+      // Only when set, so examples without photos keep their dataset content.
+      ...(ex.attachedPhotoUrls?.length ? { attachedPhotoUrls: ex.attachedPhotoUrls } : {}),
+    };
     const expected: ToolCallExpected = {
       tool: ex.expectedTool,
       args: serializeArgs(ex.expectedArgs),

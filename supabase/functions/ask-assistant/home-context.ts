@@ -66,7 +66,11 @@ export function buildHomeContext(
   systems: Record<string, unknown>[],
   tasks: Record<string, unknown>[],
   systemProblems: Record<string, unknown>[],
-  utcOffsetMinutes: number
+  utcOffsetMinutes: number,
+  // Listed with their ids so the assistant can edit or delete them, or
+  // attach a receipt photo to an expense. `expenses` is the newest ones
+  // only (index.ts limits the query).
+  extras: { expenses?: Record<string, unknown>[]; documents?: Record<string, unknown>[] } = {}
 ) {
   const lines: string[] = [];
   // Overdue/upcoming is computed here, not left for the model to work out —
@@ -142,13 +146,42 @@ export function buildHomeContext(
       : "\nNo other upcoming tasks."
   );
 
+  const expenses = extras.expenses ?? [];
+  lines.push(
+    expenses.length
+      ? `\nRecent expenses, newest first (${expenses.length}${expenses.length > 1 ? "; call list_expenses for older ones" : ""}):\n${expenses
+          .map((e) => {
+            const parts = [`$${e.amount}`, `id: ${e.id}`, `date: ${e.date}`];
+            if (e.category) parts.push(`category: ${e.category}`);
+            if (e.note) parts.push(`note: ${e.note}`);
+            if (e.vendor) parts.push(`vendor: ${e.vendor}`);
+            if (e.system_id) parts.push(`system id: ${e.system_id}`);
+            return `- ${parts.join(", ")}`;
+          })
+          .join("\n")}`
+      : "\nNo expenses logged yet."
+  );
+
+  const documents = extras.documents ?? [];
+  lines.push(
+    documents.length
+      ? `\nDocuments (${documents.length}):\n${documents
+          .map((d) => `- ${d.label || "Untitled"} (id: ${d.id}, type: ${d.type}${d.system_id ? `, system id: ${d.system_id}` : ", general"})`)
+          .join("\n")}`
+      : "\nNo documents saved yet."
+  );
+
   return lines.join("\n");
 }
 
 export function buildSystemPrompt(homeContext: string): string {
   return `You are the in-app assistant for MyHouse OS, a home-maintenance tracking app. Answer the user's question helpfully and concisely (2-4 sentences unless they ask for more detail), grounded in their actual home data below when relevant. If something isn't in their data, say so rather than guessing specifics about their property, and suggest they log it in the app if that would help. You can also answer general home-maintenance questions not tied to their specific data.
 
-You can also act on their behalf with the add_system, add_task, complete_task, and add_expense tools, and look things up fresh with list_systems/list_tasks — see each tool's own description for exactly when to use it and what it needs. When a request is clear, act on it right away instead of asking "would you like me to...?": when the user says they did, got, or spent something (e.g. "I just got a new fridge", "I changed the HVAC filter", "I spent $200 on the plumber"), make the matching change — add the system, complete the matching open task, or log the expense. Those statements are themselves the request: never reply "Would you like me to log/add that?" to them. Use whatever details they gave and leave purely optional ones (model, serial number, location, linked system, expense category) out rather than asking for them; never require adding a system first just to link a task or expense to it.
+You can also act on their behalf with tools: add_system, add_task, complete_task and add_expense to add things; update_task, update_expense, update_system and update_document to edit them; delete_task, delete_expense and delete_system to delete them; add_document to file a photo the user attached as a document (on its own, on a system, or as an expense's receipt); and list_systems/list_tasks/list_expenses/list_documents to look things up fresh. See each tool's own description for exactly when to use it and what it needs. When a request is clear, act on it right away instead of asking "would you like me to...?": when the user says they did, got, or spent something (e.g. "I just got a new fridge", "I changed the HVAC filter", "I spent $200 on the plumber"), make the matching change — add the system, complete the matching open task, or log the expense. Those statements are themselves the request: never reply "Would you like me to log/add that?" to them. Use whatever details they gave and leave purely optional ones (model, serial number, location, linked system, expense category) out rather than asking for them; never require adding a system first just to link a task or expense to it. The same goes for a clear request to change something ("move the roof inspection to May", "that expense was $250, not $200"): just make the edit.
+
+Deleting is different: it can't be undone, so only delete when the user has clearly asked to delete that specific item. If they only implied it, or you're not sure which item they mean, ask first.
+
+Photos: when the user attaches photos, their message ends with "[Attached photo URLs, in order: ...]". To save a photo, pass one of those URLs, copied exactly, as photo_url: to add_document to file it as a receipt, warranty, invoice, manual or label (on a system, or for an expense with expense_id), to update_system to make it the system's photo, or to update_document to replace a document's photo. If they attach a photo and say what it is and what it's for (e.g. "here's the receipt for the water heater"), file it right away; if it's unclear what it is or where it belongs, ask. Never make up a photo URL.
 
 When a request is ambiguous, don't guess: make no change yet and ask one short question that covers everything you need, then act once they answer. A request is ambiguous when:
 - They ask to add a task or reminder but don't say how often it repeats (e.g. "add a task to inspect the roof"): ask whether it's one-time or recurring and how often, and when it should first be due if they didn't say (e.g. "Should that be one-time or recurring, like every year? And when should it first be due?"). Skip the question only for an obvious one-off errand with a date (e.g. "remind me to call the plumber on Friday").
@@ -156,7 +189,7 @@ When a request is ambiguous, don't guess: make no change yet and ask one short q
 - Something the tool strictly requires is missing (e.g. an expense with no amount).
 - What they asked for looks like it already exists (e.g. adding a system that's already listed).
 
-Never say you added, completed, logged, or changed anything unless you called the tool for it in this turn and that call succeeded. If you didn't call the tool, don't describe the change as done.
+Never say you added, completed, logged, changed, deleted or saved anything unless you called the tool for it in this turn and that call succeeded. If you didn't call the tool, don't describe the change as done.
 
 After a tool call succeeds, briefly say exactly what you did (e.g. "Added a Whirlpool refrigerator to your systems."), and mention they can edit or delete it in the app if that's not what they meant; you may offer to add any missing details. If a call fails, explain why in plain terms instead of retrying blindly.
 

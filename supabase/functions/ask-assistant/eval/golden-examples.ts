@@ -1,14 +1,6 @@
-// Golden examples for the ask-assistant eval suite. Two kinds:
+// Golden examples for the ask-assistant eval suite.
 //
-// - ROUTING_EXAMPLES: tests classifyComplexity (the cheap-model router that
-//   decides "simple" -> SIMPLE_MODEL vs "complex" -> COMPLEX_MODEL, see
-//   ../llm.ts). A wrong "complex" classification just costs more money; a
-//   wrong "simple" classification risks a worse answer from the smaller
-//   model, so these lean
-//   toward flagging anything with real ambiguity as "complex" in the
-//   expected label too.
-//
-// - TOOL_CALL_EXAMPLES: tests the actual tool-calling behavior (via the real
+// TOOL_CALL_EXAMPLES: tests the actual tool-calling behavior (via the real
 //   runOpenAILoop + OPENAI_TOOLS + executeTool from ../llm.ts, against an
 //   in-memory fake Supabase client). Each one seeds a starting DB state,
 //   sends one user message, and declares what SHOULD happen: which tool (if
@@ -22,71 +14,33 @@
 
 import type { Row } from "./fake-supabase.ts";
 
-export type RoutingExample = {
-  id: string;
-  message: string;
-  // The assistant's turn just before `message`, for follow-up replies.
-  previousAssistant?: string;
-  expected: "simple" | "complex";
-};
-
-export const ROUTING_EXAMPLES: RoutingExample[] = [
-  // --- simple: directly answerable by one tool, no reasoning needed ---
-  { id: "add-water-heater", message: "Add my new Rheem water heater, model XE350, in the basement", expected: "simple" },
-  { id: "add-fridge", message: "I just got a new Whirlpool fridge", expected: "simple" },
-  { id: "remind-filter", message: "Remind me to change the HVAC filter every 3 months", expected: "simple" },
-  { id: "remind-roof", message: "Add a task to inspect the roof next spring", expected: "simple" },
-  { id: "complete-garage", message: "I fixed the garage door opener last week", expected: "simple" },
-  { id: "complete-filter", message: "I just changed the HVAC filter", expected: "simple" },
-  { id: "log-expense-filter", message: "Log a $45 expense for a new air filter", expected: "simple" },
-  { id: "log-expense-roof", message: "I spent $1200 on roof repair yesterday", expected: "simple" },
-  { id: "list-systems", message: "What systems do I have logged?", expected: "simple" },
-  { id: "list-tasks", message: "Show me my open tasks", expected: "simple" },
-  { id: "add-pump-system", message: "add a sump pump system into my systems", expected: "simple" },
-  // --- complex: needs analysis, comparison, recommendation, or is ambiguous ---
-  { id: "compare-hvac-age", message: "How's my HVAC doing compared to when I bought it?", expected: "complex" },
-  { id: "prioritize", message: "What should I prioritize fixing this month?", expected: "complex" },
-  { id: "price-check", message: "Is $3000 a good price for a new roof?", expected: "complex" },
-  { id: "diagnose-water-heater", message: "Why does my water heater keep breaking?", expected: "complex" },
-  { id: "best-time-service", message: "What's the best time of year to service my HVAC?", expected: "complex" },
-  { id: "warranty-compare", message: "Compare my water heater's warranty to industry standard", expected: "complex" },
-  { id: "diagnose-noise", message: "My dishwasher is making a weird noise, what could be wrong?", expected: "complex" },
-  { id: "summarize-roof", message: "Can you summarize everything that's happened with my roof this year?", expected: "complex" },
-  { id: "repair-vs-replace", message: "Should I replace my HVAC or just repair it again?", expected: "complex" },
-  { id: "broad-overview", message: "What's going on with my house maintenance overall?", expected: "complex" },
-
-  // --- follow-ups: judged by what the reply asks for, given the assistant's previous turn ---
-  { id: "followup-yes-add-task", previousAssistant: "Want me to add a yearly task to flush the water heater?", message: "yes", expected: "simple" },
-  { id: "followup-sure-complete", previousAssistant: "Should I mark \"Clean gutters\" as done?", message: "sure, go ahead", expected: "simple" },
-  { id: "followup-no-different-system", previousAssistant: "Should I add the Carrier furnace in the basement?", message: "no, it's the AC unit outside", expected: "simple" },
-  { id: "followup-no-different-appliance", previousAssistant: "Want me to add your Whirlpool washer?", message: "no, add the dryer instead", expected: "simple" },
-  { id: "followup-no-different-recurrence", previousAssistant: "Want me to set that HVAC filter reminder every 3 months?", message: "no, make it every 6 months", expected: "simple" },
-  { id: "followup-no-different-task", previousAssistant: "Should I mark the gutter cleaning as done?", message: "no, I did the dryer vent instead", expected: "simple" },
-  { id: "followup-no-suggest-other-task", previousAssistant: "Want me to add a task to inspect the roof next spring?", message: "no, add one to clean the chimney in October instead", expected: "simple" },
-  { id: "followup-clarify-answer", previousAssistant: "Is that a water heater or a furnace?", message: "water heater", expected: "simple" },
-  { id: "followup-plain-no", previousAssistant: "Should I log that $200 repair as an expense?", message: "no thanks", expected: "simple" },
-  { id: "followup-yes-to-analysis", previousAssistant: "Want me to walk through repair vs. replace for your HVAC?", message: "yes please", expected: "complex" },
-  { id: "followup-no-then-question", previousAssistant: "Should I log that $200 repair?", message: "no, but why does it keep breaking?", expected: "complex" },
-];
-
 export type ToolCallExample = {
   id: string;
   description: string;
-  seed?: { systems?: Row[]; tasks?: Row[]; expenses?: Row[] };
+  seed?: { systems?: Row[]; tasks?: Row[]; expenses?: Row[]; documents?: Row[] };
   message: string;
+  // Photos the user attached to `message` (listed in its text the way
+  // index.ts does, and the only URLs the tools may attach).
+  attachedPhotoUrls?: string[];
   // Earlier turns sent before `message`, for follow-up cases.
   history?: { role: "user" | "assistant"; content: string }[];
   // null = the assistant should NOT call any tool for this message.
   expectedTool: string | null;
-  // Subset match against the tool-call arguments the model actually sent. String
-  // values match case-insensitively (substring); numbers match exactly; a
-  // function is called with today's UTC date (YYYY-MM-DD) and its return
-  // value must match exactly (for due_date/date fields).
+  // Checked against the resulting DB row (the new row for add_*, the row
+  // named by the id argument for update_*/delete_*/complete_task; for
+  // update_* every other key is a column). String values match
+  // case-insensitively (substring); numbers match exactly; a function is
+  // called with today's UTC date (YYYY-MM-DD) and its return value must
+  // match exactly (for due_date/date fields).
   expectedArgs?: Record<string, string | number | ((today: string) => string)>;
   // Tools that must NOT be called along the way (e.g. a lookup the home
   // context should have made unnecessary).
   forbidTools?: string[];
 };
+
+// Where an attached photo's URL starts (any user folder; the evals don't
+// check whose it is, index.ts does).
+const PHOTO_PREFIX = "https://example.supabase.co/storage/v1/object/public/photos/user_1";
 
 function addDaysUTC(day: string, days: number): string {
   const [y, m, d] = day.split("-").map(Number);
@@ -229,5 +183,141 @@ export const TOOL_CALL_EXAMPLES: ToolCallExample[] = [
     expectedTool: "complete_task",
     expectedArgs: { task_id: "task_2" },
     forbidTools: ["list_tasks"],
+  },
+
+  // --- editing ---
+  {
+    id: "update-task-reschedule",
+    description: "Clear request to move a task's due date -- should edit it, not add a new one",
+    seed: { tasks: [{ id: "task_1", title: "Inspect roof", due_date: "2099-03-01", completed: false, recurrence: null, system_id: null }] },
+    message: "Move the roof inspection to 2099-05-15",
+    expectedTool: "update_task",
+    expectedArgs: { task_id: "task_1", due_date: "2099-05-15" },
+    forbidTools: ["add_task", "delete_task"],
+  },
+  {
+    id: "update-task-recurrence",
+    description: "Change how often a task repeats",
+    seed: { tasks: [{ id: "task_1", title: "Replace HVAC filter", due_date: "2099-01-01", completed: false, recurrence: "quarterly", system_id: null }] },
+    message: "Make the HVAC filter reminder every 6 months instead",
+    expectedTool: "update_task",
+    expectedArgs: { task_id: "task_1", recurrence: "semiannually" },
+  },
+  {
+    id: "update-expense-amount",
+    description: "Correcting a logged expense's amount should edit it, not log a second one",
+    seed: { expenses: [{ id: "exp_1", amount: 200, date: "2026-12-01", category: "Repair", note: "Plumber", system_id: null }] },
+    message: "The plumber expense was actually $250, not $200",
+    expectedTool: "update_expense",
+    expectedArgs: { expense_id: "exp_1", amount: 250 },
+    forbidTools: ["add_expense", "delete_expense"],
+  },
+  {
+    id: "update-system-details",
+    description: "Adding a detail to an existing system should edit it, not add a duplicate",
+    seed: { systems: [{ id: "sys_1", category: "water_heater", brand: "Rheem", model: null, created_at: "2024-01-01" }] },
+    message: "My water heater's model number is XE50T06",
+    expectedTool: "update_system",
+    expectedArgs: { system_id: "sys_1", model: "XE50T06" },
+    forbidTools: ["add_system"],
+  },
+  // --- deleting ---
+  {
+    id: "delete-task-explicit",
+    description: "Explicit request to delete one task -- delete only that one",
+    seed: {
+      tasks: [
+        { id: "task_1", title: "Clean gutters", due_date: "2099-01-01", completed: false, recurrence: null, system_id: null },
+        { id: "task_2", title: "Clean dryer vent", due_date: "2099-02-01", completed: false, recurrence: null, system_id: null },
+      ],
+    },
+    message: "Delete the gutter cleaning task",
+    expectedTool: "delete_task",
+    expectedArgs: { task_id: "task_1" },
+    forbidTools: ["complete_task"],
+  },
+  {
+    id: "delete-expense-explicit",
+    description: "Explicit request to delete a duplicate expense",
+    seed: {
+      expenses: [
+        { id: "exp_1", amount: 45, date: "2026-12-10", category: "Maintenance", note: "Air filter", system_id: null },
+        { id: "exp_2", amount: 1200, date: "2026-12-11", category: "Repair", note: "Roof repair", system_id: null },
+      ],
+    },
+    message: "Remove the $45 air filter expense, I logged it by mistake",
+    expectedTool: "delete_expense",
+    expectedArgs: { expense_id: "exp_1" },
+  },
+  {
+    id: "delete-system-explicit",
+    description: "Explicit request to delete a system",
+    seed: { systems: [{ id: "sys_1", category: "appliance", brand: "Dishwasher", model: "Bosch 300", created_at: "2024-01-01" }] },
+    message: "Delete my dishwasher from my systems, I got rid of it",
+    expectedTool: "delete_system",
+    expectedArgs: { system_id: "sys_1" },
+  },
+  {
+    id: "delete-ambiguous-should-ask",
+    description: "Two tasks match 'the cleaning task' -- should ask which one, not delete either",
+    seed: {
+      tasks: [
+        { id: "task_1", title: "Clean gutters", due_date: "2099-01-01", completed: false, recurrence: null, system_id: null },
+        { id: "task_2", title: "Clean dryer vent", due_date: "2099-02-01", completed: false, recurrence: null, system_id: null },
+      ],
+    },
+    message: "Delete the cleaning task",
+    expectedTool: null,
+  },
+  // --- documents and photos ---
+  {
+    id: "add-document-receipt-to-expense",
+    description: "Photo attached as the receipt for a logged expense -- filed as a document under that expense's system",
+    seed: {
+      systems: [{ id: "sys_1", category: "water_heater", brand: "Rheem", model: "XE350", created_at: "2024-01-01" }],
+      expenses: [{ id: "exp_1", amount: 350, date: "2026-12-10", category: "Repair", note: "Water heater repair", system_id: "sys_1" }],
+    },
+    message: "Here's the receipt for the water heater repair",
+    attachedPhotoUrls: [`${PHOTO_PREFIX}/receipt-1.jpg`],
+    expectedTool: "add_document",
+    expectedArgs: { system_id: "sys_1", photo_url: "receipt-1.jpg" },
+  },
+  {
+    id: "add-document-warranty-to-system",
+    description: "Photo attached as a system's warranty",
+    seed: { systems: [{ id: "sys_1", category: "hvac_outdoor", brand: "Carrier", model: "24ACC6", created_at: "2024-01-01" }] },
+    message: "Save this as the warranty for my Carrier AC",
+    attachedPhotoUrls: [`${PHOTO_PREFIX}/warranty-1.jpg`],
+    expectedTool: "add_document",
+    expectedArgs: { system_id: "sys_1", type: "Warranty", photo_url: "warranty-1.jpg" },
+  },
+  {
+    id: "set-system-photo",
+    description: "Photo attached to be a system's own picture -- sets its photo, not a document",
+    seed: { systems: [{ id: "sys_1", category: "appliance", brand: "Refrigerator", model: "WRF555", created_at: "2024-01-01" }] },
+    message: "Use this as the picture for my fridge",
+    attachedPhotoUrls: [`${PHOTO_PREFIX}/fridge.jpg`],
+    expectedTool: "update_system",
+    expectedArgs: { system_id: "sys_1", photo_url: "fridge.jpg" },
+    forbidTools: ["add_document"],
+  },
+  {
+    id: "replace-document-photo",
+    description: "Photo attached to replace an existing document's blurry photo",
+    seed: {
+      documents: [{ id: "doc_1", type: "Receipt", label: "Dishwasher Receipt", photo_url: `${PHOTO_PREFIX}/old.jpg`, system_id: null }],
+    },
+    message: "The dishwasher receipt photo is blurry, replace it with this one",
+    attachedPhotoUrls: [`${PHOTO_PREFIX}/new.jpg`],
+    expectedTool: "update_document",
+    expectedArgs: { document_id: "doc_1", photo_url: "new.jpg" },
+    forbidTools: ["add_document"],
+  },
+  {
+    id: "add-document-no-photo-should-ask",
+    description: "Asked to save a receipt but no photo attached -- should ask for one, not call a tool",
+    seed: { systems: [{ id: "sys_1", category: "water_heater", brand: "Rheem", model: "XE350", created_at: "2024-01-01" }] },
+    message: "Add the receipt to my water heater",
+    expectedTool: null,
   },
 ];

@@ -562,13 +562,19 @@ export async function updateEnergyCheckStatus(id, status) {
   return rowToEnergyCheck(data);
 }
 
-// Re-fetches just systems and tasks — used after the AI assistant adds one
-// of either directly in the database (see askAssistant's actionsPerformed),
-// which bypasses addSystem/addTask and so never updates local state on its
-// own the way those do.
-export async function loadSystemsAndTasks() {
-  const [systems, tasks] = await Promise.all([loadTable("systems", rowToSystem), loadTable("tasks", rowToTask)]);
-  return { systems, tasks };
+// Re-fetches the tables the AI assistant can change — used after it adds,
+// edits or deletes a system, task, expense or document directly in the
+// database (see askAssistant's actionsPerformed), which bypasses
+// addSystem/updateExpense/etc. and so never updates local state on its own
+// the way those do.
+export async function loadAssistantEditableData() {
+  const [systems, tasks, expenses, documents] = await Promise.all([
+    loadTable("systems", rowToSystem),
+    loadTable("tasks", rowToTask),
+    loadTable("expenses", rowToExpense),
+    loadTable("documents", rowToDocument),
+  ]);
+  return { systems, tasks, expenses, documents };
 }
 
 export async function loadAllData() {
@@ -604,6 +610,15 @@ export const db = {
         },
         rowToTask
       ),
+    // Completes a task and, if it recurs, schedules its next occurrence, in
+    // one transaction (the complete_task database function, migration 0037).
+    // Returns { task, nextTask } as app task objects; nextTask is null when
+    // nothing was scheduled, including when the task was already completed.
+    complete: async (id, completedDate) => {
+      const { data, error } = await supabase.rpc("complete_task", { p_task_id: id, p_completed_date: completedDate });
+      if (error) throw error;
+      return { task: rowToTask(data.task), nextTask: data.next_task ? rowToTask(data.next_task) : null };
+    },
     remove: (id) => deleteRow("tasks", id),
     // Reads straight from the database rather than the client cache, since
     // this backs a duplicate-prevention check that two near-simultaneous

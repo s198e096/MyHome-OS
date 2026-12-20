@@ -1,4 +1,4 @@
-// Publishes the golden examples to TraceRoot cloud as two datasets (see
+// Publishes the tool-call golden examples to TraceRoot cloud as a dataset (see
 // datasets.ts). Each push creates a new immutable dataset version. Pushing
 // unchanged content does nothing. Case ids come from the example `id`, so
 // editing an example updates that case instead of adding a duplicate.
@@ -11,10 +11,10 @@
 // Set TRACEROOT_ASSUME_YES=1 to skip the "add a new version?" prompt.
 
 import { PlatformDatasetSync } from "npm:@traceroot-ai/traceroot@0.8.3";
-import { buildRoutingDataset, buildToolCallDataset } from "./datasets.ts";
+import { buildToolCallDataset } from "./datasets.ts";
 
 const sync = new PlatformDatasetSync(); // reads TRACEROOT_API_KEY / TRACEROOT_HOST_URL
-for (const ds of [buildRoutingDataset(), buildToolCallDataset()]) {
+for (const ds of [buildToolCallDataset()]) {
   const res = await ds.push(sync);
   console.log(`${ds.name}: ${res.status}, ${ds.size} cases, version ${res.versionNumber ?? "-"} (${res.datasetVersionId ?? "n/a"})`);
 }

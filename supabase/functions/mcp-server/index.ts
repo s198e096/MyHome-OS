@@ -41,48 +41,6 @@ const VALID_SYSTEM_CATEGORIES = [
 ];
 const VALID_RECURRENCES = ["daily", "weekly", "monthly", "quarterly", "semiannually", "annually"];
 
-// Same table as RECURRENCE_STEP in mobile/src/lib/forecast.js — duplicated
-// for the same reason as VALID_SYSTEM_CATEGORIES above (this Deno function
-// can't import from the Expo app's bundle).
-const RECURRENCE_STEP: Record<string, { days?: number; months?: number }> = {
-  daily: { days: 1 },
-  weekly: { days: 7 },
-  monthly: { months: 1 },
-  quarterly: { months: 3 },
-  semiannually: { months: 6 },
-  annually: { months: 12 },
-};
-
-// Port of advanceDueDate in mobile/src/lib/forecast.js: the due date one
-// repeat after `dateStr`, calendar-based and clamped to the target month's
-// length (so Jan 31 + monthly lands on Feb 28, not spills into March).
-function advanceDueDate(dateStr: string, recurrence: string): string | null {
-  const step = RECURRENCE_STEP[recurrence];
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr || "");
-  if (!step || !m) return null;
-  const y = Number(m[1]);
-  const mo = Number(m[2]) - 1;
-  const d = Number(m[3]);
-  if (step.days) return new Date(Date.UTC(y, mo, d + step.days)).toISOString().slice(0, 10);
-
-  const total = mo + (step.months || 0);
-  const ty = y + Math.floor(total / 12);
-  const tm = ((total % 12) + 12) % 12;
-  const lastDay = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
-  return `${ty}-${String(tm + 1).padStart(2, "0")}-${String(Math.min(d, lastDay)).padStart(2, "0")}`;
-}
-
-// Port of nextDueAfterCompletion in mobile/src/lib/forecast.js: normally one
-// period after the task's own due date, but if that would still be in the
-// past (the task sat overdue through several of its own periods), one
-// period after the actual completion date instead — so one real completion
-// clears every missed instance at once.
-function nextDueAfterCompletion(dueDate: string, recurrence: string, completedOn: string): string | null {
-  const next = advanceDueDate(dueDate, recurrence);
-  if (next && completedOn && next <= completedOn) return advanceDueDate(completedOn, recurrence);
-  return next;
-}
-
 // MCP's Tool shape uses "inputSchema" (camelCase) — distinct from the
 // Anthropic Messages API's "input_schema" used in ask-assistant.
 const TOOLS = [
@@ -266,35 +224,19 @@ async function executeTool(
       if (!taskId) return { ok: false, message: "task_id is required." };
       const completedDate = input.completed_date ? String(input.completed_date) : new Date().toISOString().slice(0, 10);
 
-      const { data: task, error: fetchError } = await admin
-        .from("tasks")
-        .select("*")
-        .eq("id", taskId)
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (fetchError) return { ok: false, message: fetchError.message };
-      if (!task) return { ok: false, message: `No task found with id "${taskId}".` };
-
-      const { error: updateError } = await admin
-        .from("tasks")
-        .update({ completed: true, completed_date: completedDate, reopened_at: null })
-        .eq("id", taskId);
-      if (updateError) return { ok: false, message: updateError.message };
-
-      if (task.recurrence) {
-        const nextDueDate = nextDueAfterCompletion(task.due_date, task.recurrence, completedDate);
-        if (nextDueDate) {
-          const { error: insertError } = await admin.from("tasks").insert({
-            user_id: userId,
-            title: task.title,
-            due_date: nextDueDate,
-            system_id: task.system_id,
-            completed: false,
-            recurrence: task.recurrence,
-          });
-          if (insertError) return { ok: false, message: insertError.message };
-          return { ok: true, message: `Completed "${task.title}". Next occurrence scheduled for ${nextDueDate}.` };
-        }
+      // complete_task (migration 0037) marks it done and schedules a recurring
+      // task's next occurrence in one transaction. `admin` is the service role,
+      // which skips RLS, so p_user_id is what keeps this to the user's own task.
+      const { data, error } = await admin.rpc("complete_task", {
+        p_task_id: taskId,
+        p_completed_date: completedDate,
+        p_user_id: userId,
+      });
+      if (error) return { ok: false, message: error.message };
+      const { task, next_task: nextTask, already_completed: alreadyCompleted } = data;
+      if (alreadyCompleted) return { ok: true, message: `"${task.title}" was already completed.` };
+      if (nextTask) {
+        return { ok: true, message: `Completed "${task.title}". Next occurrence scheduled for ${nextTask.due_date}.` };
       }
       return { ok: true, message: `Completed "${task.title}".` };
     }
