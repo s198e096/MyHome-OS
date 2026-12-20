@@ -2,7 +2,8 @@
 // into one of these buckets, in the order they are printed.
 
 const MAJOR = new Set([
-  "hvac", "hvac_indoor", "hvac_outdoor", "water_heater", "roof", "plumbing",
+  "hvac", "hvac_indoor", "hvac_outdoor", "water_heater", "roof",
+  "roof_surface", "roof_decking", "waterproofing", "roof_ventilation", "intake_vents", "exhaust_vents", "gutters", "plumbing",
   "electrical", "electrical_panel", "generator", "solar", "ev_charger", "battery_storage",
 ]);
 const STRUCTURE = new Set([

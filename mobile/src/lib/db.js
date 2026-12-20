@@ -18,6 +18,8 @@ const rowToSystem = (r) => ({
   warrantyExpiration: r.warranty_expiration || "",
   photoUrl: r.photo_url,
   filterSize: r.filter_size || "",
+  gutterType: r.gutter_type || "",
+  downspoutType: r.downspout_type || "",
   warrantyRegistered: r.warranty_registered ?? false,
   archived: r.archived ?? false,
 });
@@ -36,6 +38,8 @@ const systemToRow = (s) => ({
   warranty_expiration: s.warrantyExpiration || null,
   photo_url: s.photoUrl || null,
   filter_size: s.filterSize || null,
+  gutter_type: s.gutterType || null,
+  downspout_type: s.downspoutType || null,
   warranty_registered: !!s.warrantyRegistered,
   archived: !!s.archived,
 });

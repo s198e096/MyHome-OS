@@ -5,6 +5,7 @@ import {
   Fence, Shrub, WavesHorizontal, WavesLadder, FlameKindling,
   Shield, Camera, Video, Radar, Siren, LockKeyhole,
   AlarmSmoke, Gauge, FireExtinguisher, BellRing, TriangleAlert,
+  Layers, Umbrella,
 } from "lucide-react-native";
 
 export const PRIMARY = "#16240F";
@@ -41,7 +42,19 @@ export const CATEGORY_META = {
   // (see STRUCTURE_CATEGORIES) - unlike "plumbing"/"electrical", no system
   // is ever actually saved under it, same as "hvac".
   structure: { label: "Structure", icon: Home },
+  // "roof" is now just the tile that opens the subsystem picker below (see
+  // ROOF_CATEGORIES) - kept as a real category too, since older systems
+  // saved under it (before the split) still need a label and icon.
   roof: { label: "Roof", icon: Home },
+  roof_surface: { label: "Roof Surface", icon: Layers },
+  roof_decking: { label: "Roof Decking", icon: Grid2x2 },
+  waterproofing: { label: "Waterproofing", icon: Umbrella },
+  // "roof_ventilation" is purely the tile that opens the intake/exhaust
+  // subsystem picker below (see ROOF_VENTILATION_CATEGORIES) - same idea
+  // as "roof" itself, no system is ever actually saved under it.
+  roof_ventilation: { label: "Roof Ventilation", icon: Fan },
+  intake_vents: { label: "Intake Vents", icon: Wind },
+  exhaust_vents: { label: "Exhaust Vents", icon: AirVent },
   // "plumbing" is now just the tile that opens the subsystem picker below
   // (see PLUMBING_CATEGORIES) - kept as a real category too, since older
   // systems saved under it (before the split) still need a label and icon.
@@ -160,7 +173,18 @@ export const DEFAULT_LIFE_YEARS = {
   hvac_indoor: 20, // Furnace: 15-25 years
   hvac_outdoor: 14, // Condenser: 8-20 years
   water_heater: 9, // Water Heater (conventional): 6-12 years
+  // "roof" is kept only so a system already under it (before it was split
+  // into the subsystems below) still gets a default - no longer offered
+  // when adding a new system.
   roof: 30, // Asphalt Shingles (architectural): 30 years
+  roof_surface: 30, // Asphalt Shingles (architectural): 30 years
+  roof_decking: 40, // not in the NACHI table — this app's own estimate (plywood/OSB sheathing, absent water damage)
+  waterproofing: 20, // not in the NACHI table — this app's own estimate (underlayment/membrane)
+  // "roof_ventilation" is kept only for the same reason as "roof" above -
+  // it's now a group, split into "intake_vents"/"exhaust_vents" below.
+  roof_ventilation: 20, // not in the NACHI table — this app's own estimate (ridge/soffit vents and attic fans)
+  intake_vents: 20, // not in the NACHI table — this app's own estimate (soffit/gable/eave/fascia vents)
+  exhaust_vents: 20, // not in the NACHI table — this app's own estimate (ridge/turbine vents and powered attic fans)
   plumbing: 50, // Water Line (copper/plastic): 50 years
   water_supply: 50, // Water Line (copper/plastic): 50 years
   toilet: 100, // Toilets, Bidets and Urinals: 100+ years
@@ -319,7 +343,24 @@ export const COMMON_SYSTEM_TASKS = {
   // "Clean gutters" used to live here too, back when gutters had no system
   // of their own to belong to — now that they do (see "gutters" below),
   // it'd otherwise be suggested twice for a house with both.
+  // "roof" is kept only so a system already under it (before it was split
+  // into the subsystems below) still gets suggested tasks - no longer
+  // offered when adding a new system.
   roof: [{ title: "Inspect roof for damage", recurrence: "annually" }],
+  roof_surface: [{ title: "Inspect for damaged, missing, or curling shingles", recurrence: "annually" }],
+  roof_decking: [{ title: "Inspect decking/sheathing for soft spots or water damage", recurrence: "annually" }],
+  waterproofing: [{ title: "Inspect flashing, underlayment & seals for leaks", recurrence: "annually" }],
+  // "roof_ventilation" is kept only for the same reason as "roof" above -
+  // it's now a group, split into "intake_vents"/"exhaust_vents" below.
+  roof_ventilation: [
+    { title: "Clear debris from vents", recurrence: "semiannually" },
+    { title: "Check attic fan operation", recurrence: "annually" },
+  ],
+  intake_vents: [{ title: "Clear debris from vents", recurrence: "semiannually" }],
+  exhaust_vents: [
+    { title: "Clear debris from vents", recurrence: "semiannually" },
+    { title: "Check attic fan operation", recurrence: "annually" },
+  ],
   garage_door: [{ title: "Lubricate rollers, bearings, hinges as specified by manufacturer", recurrence: "annually" }],
   garage_door_opener: [
     { title: "Test auto-reverse safety sensors", recurrence: "semiannually" },
@@ -509,10 +550,144 @@ export const PLUMBING_CATEGORIES = ["water_supply", "toilet", "sink_faucet", "sh
 // grouping in the add-system picker).
 export const ELECTRICAL_CATEGORIES = ["electrical_panel", "generator", "solar", "ev_charger", "battery_storage"];
 
-// Same idea for the "Structure" tile. Gutters, Deck and Garden stay as
-// their own standalone tiles - not folded in here (Garage Door moved to
-// its own "Garage" grouping instead - see GARAGE_CATEGORIES).
+// Same idea for the "Structure" tile. Deck and Garden stay as their own
+// standalone tiles - not folded in here (Garage Door moved to its own
+// "Garage" grouping instead - see GARAGE_CATEGORIES). "Roof" is itself a
+// nested group now - see ROOF_CATEGORIES (which is also where Gutters &
+// Downspouts moved, no longer a standalone tile of its own).
 export const STRUCTURE_CATEGORIES = ["roof", "windows", "doors", "exterior", "balcony", "chimney"];
+
+// The subsystems offered under the "Roof" tile, nested one level inside
+// "Structure" - picking "Roof" from STRUCTURE_CATEGORIES opens this list
+// instead of setting a category directly, same idea as Structure itself
+// (see categoryPickerFor and groupPickers in ItemFormScreen). "gutters" is
+// a real, standalone category (see CATEGORY_META) that simply lives here
+// now instead of on the main grid. "roof_ventilation" is itself a further
+// nested group, same idea one level deeper - see ROOF_VENTILATION_CATEGORIES.
+export const ROOF_CATEGORIES = ["roof_surface", "roof_decking", "waterproofing", "roof_ventilation", "gutters"];
+
+// The subsystems offered under the "Roof Ventilation" tile, nested one
+// level inside "Roof" - picking "Roof Ventilation" from ROOF_CATEGORIES
+// opens this list instead of setting a category directly, same idea as
+// Roof itself.
+export const ROOF_VENTILATION_CATEGORIES = ["intake_vents", "exhaust_vents"];
+
+// Every real, savable roof subsystem category - i.e. everything that can
+// end up as a system's actual `category`, as opposed to "roof" and
+// "roof_ventilation" themselves, which are purely group tiles (see
+// ROOF_CATEGORIES/ROOF_VENTILATION_CATEGORIES). None of these get a
+// Location field (see the ItemFormScreen/ItemFields checks against this
+// list) - the location is the roof itself.
+export const ROOF_LEAF_CATEGORIES = [
+  ...ROOF_CATEGORIES.filter((c) => c !== "roof_ventilation"),
+  ...ROOF_VENTILATION_CATEGORIES,
+];
+
+// What a "roof_surface" system is made of - shown as its own dropdown in
+// ItemFields (not the generic SystemTypePicker/FORM_TYPE_SETS machinery in
+// system-types.js, which also writes a placeholder into `brand` for
+// onboarding's guided walkthroughs - this is just a plain field). The key,
+// not the label, is stored in `systemType` - see 0033_system_type.sql.
+const ROOF_SURFACE_TYPES = [
+  { key: "asphalt_shingles", label: "Asphalt Shingles" },
+  { key: "architectural_shingles", label: "Architectural (Dimensional) Shingles" },
+  { key: "metal", label: "Metal Roofing" },
+  { key: "clay_concrete_tile", label: "Clay or Concrete Tile" },
+  { key: "slate", label: "Slate" },
+  { key: "wood_shake", label: "Wood Shake/Shingle" },
+  { key: "flat_membrane", label: "Flat/Membrane (TPO, EPDM, PVC)" },
+  { key: "built_up", label: "Built-Up Roofing (BUR)" },
+  { key: "green_roof", label: "Green/Vegetative Roof" },
+  { key: "other", label: "Other" },
+];
+
+// Same idea for "roof_decking" - what the sheathing under the surface is made of.
+const ROOF_DECKING_TYPES = [
+  { key: "plywood", label: "Plywood" },
+  { key: "osb", label: "OSB (Oriented Strand Board)" },
+  { key: "plank", label: "Plank/Board Decking (Skip Sheathing)" },
+  { key: "tongue_groove", label: "Tongue-and-Groove" },
+  { key: "concrete", label: "Concrete" },
+  { key: "metal", label: "Metal Decking" },
+  { key: "other", label: "Other" },
+];
+
+// What kind of vent an "intake_vents" system is - air entering the attic.
+const INTAKE_VENT_TYPES = [
+  { key: "soffit_vent", label: "Soffit Vents" },
+  { key: "gable_vent", label: "Gable Vents" },
+  { key: "eave_vent", label: "Eave Vents" },
+  { key: "fascia_vent", label: "Fascia Vents" },
+];
+
+// Same idea for "exhaust_vents" - air leaving the attic. "Gable Vents" can
+// serve either role, so it's offered in both lists rather than forced into
+// one - see INTAKE_VENT_TYPES above.
+const EXHAUST_VENT_TYPES = [
+  { key: "ridge_vent", label: "Ridge Vents" },
+  { key: "static_box_vent", label: "Static/Box Vents" },
+  { key: "turbine_vent", label: "Turbine Vents" },
+  { key: "powered_attic_fan", label: "Powered Attic Fans" },
+  { key: "off_ridge_vent", label: "Off-Ridge Vents" },
+  { key: "gable_vent", label: "Gable Vents" },
+];
+
+// What profile a "gutters" system's gutters are - its own dropdown in
+// ItemFields, stored in the generic `gutter_type` column (see
+// 0038_system_gutter_downspout_type.sql). "General" comes first for
+// anyone who doesn't know or care which profile theirs is.
+export const GUTTER_TYPES = [
+  { key: "general", label: "General" },
+  { key: "k_style", label: "K-Style" },
+  { key: "half_round", label: "Half-Round" },
+  { key: "box", label: "Box/Custom Fascia" },
+  { key: "european", label: "European/Ogee" },
+];
+
+// Same idea for the downspouts - a gutter and its downspouts can be
+// different profiles, so this is tracked separately (see `downspout_type`
+// in the same migration).
+export const DOWNSPOUT_TYPES = [
+  { key: "general", label: "General" },
+  { key: "rectangular", label: "Rectangular (Corrugated)" },
+  { key: "round", label: "Round (Corrugated or Smooth)" },
+  { key: "decorative_round", label: "Decorative Round" },
+];
+
+// Which roof subsystems get a plain "type" dropdown instead of the generic
+// SystemTypePicker - see the matching checks in ItemFormScreen/ItemFields.
+// Add a category here (with its own type list) to give it the same
+// simplified form as roof_surface/roof_decking/intake_vents/exhaust_vents.
+export const ROOF_TYPE_FIELDS = {
+  roof_surface: { label: "Roof surface type", options: ROOF_SURFACE_TYPES },
+  roof_decking: { label: "Roof decking type", options: ROOF_DECKING_TYPES },
+  intake_vents: { label: "Vent type", options: INTAKE_VENT_TYPES },
+  exhaust_vents: { label: "Vent type", options: EXHAUST_VENT_TYPES },
+};
+
+// Roof subsystems with no serial number worth tracking - a plain house
+// component rather than a labeled unit, same reasoning as
+// isHouseBuiltCategory but kept separate since these still have a
+// brand/model (or, for ones in ROOF_TYPE_FIELDS, a type) of their own.
+// Every category in ROOF_TYPE_FIELDS belongs here too, but not every
+// category here is in ROOF_TYPE_FIELDS (e.g. "waterproofing", "gutters").
+export const ROOF_NO_SERIAL_CATEGORIES = ["roof_surface", "roof_decking", "waterproofing", "intake_vents", "exhaust_vents", "gutters"];
+
+// How roof subsystems handle a photo, since none of them have a
+// manufacturer label to read (so none gets the usual "Label photos" + AI
+// auto-fill): "roof_surface" still gets one plain photo of its own (just
+// labeled differently, see ItemFields); the rest skip the photo section
+// entirely - "roof_decking", "waterproofing", "intake_vents" and
+// "exhaust_vents" sit under (or inside) the roof surface where they can't
+// be seen or photographed anyway, and "gutters" simply doesn't need one.
+export const ROOF_PHOTO_LABELS = {
+  roof_surface: "Roof photo",
+  roof_decking: null,
+  waterproofing: null,
+  intake_vents: null,
+  exhaust_vents: null,
+  gutters: null,
+};
 
 // Same idea for the "Garage" tile.
 export const GARAGE_CATEGORIES = ["garage_door", "garage_door_opener"];

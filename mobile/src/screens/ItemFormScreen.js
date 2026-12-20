@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight, HelpCircle, Sparkles } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, ELECTRICAL_CATEGORIES, STRUCTURE_CATEGORIES, GARAGE_CATEGORIES, GARDEN_CATEGORIES, SECURITY_CATEGORIES, FIRE_SAFETY_CATEGORIES, APPLIANCE_NAMES, applianceIcon, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, ELECTRICAL_CATEGORIES, STRUCTURE_CATEGORIES, ROOF_CATEGORIES, ROOF_VENTILATION_CATEGORIES, ROOF_LEAF_CATEGORIES, ROOF_NO_SERIAL_CATEGORIES, GARAGE_CATEGORIES, GARDEN_CATEGORIES, SECURITY_CATEGORIES, FIRE_SAFETY_CATEGORIES, APPLIANCE_NAMES, applianceIcon, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
 import { HVAC_TYPES, HVAC_GUIDE_TREE } from "../lib/system-types.js";
 import { useAppData } from "../lib/app-data-context.js";
 import ItemFields, { initWarrantyRow } from "../components/ItemFields.js";
@@ -50,6 +50,8 @@ function categoryPickerFor(category) {
   if (category === "hvac_indoor" || category === "hvac_outdoor") return "hvac";
   if (PLUMBING_CATEGORIES.includes(category)) return "plumbing";
   if (ELECTRICAL_CATEGORIES.includes(category)) return "electrical";
+  if (ROOF_VENTILATION_CATEGORIES.includes(category)) return "roof_ventilation";
+  if (ROOF_CATEGORIES.includes(category)) return "roof";
   if (STRUCTURE_CATEGORIES.includes(category)) return "structure";
   if (GARAGE_CATEGORIES.includes(category)) return "garage";
   if (GARDEN_CATEGORIES.includes(category)) return "garden";
@@ -144,6 +146,16 @@ function ItemForm({
   // Same idea for "Structure" (see STRUCTURE_CATEGORIES).
   const [structureStep, setStructureStep] = useState(resumeStep === "structure" ? "pick" : null); // null | "pick"
 
+  // "Roof" is itself a group nested one level inside "Structure" - picking
+  // it from the Structure list opens this list instead of setting a
+  // category directly (see ROOF_CATEGORIES and the "parent" field on
+  // groupPickers below).
+  const [roofStep, setRoofStep] = useState(resumeStep === "roof" ? "pick" : null); // null | "pick"
+
+  // "Roof Ventilation" is itself a group nested one level inside "Roof" -
+  // same idea, one level deeper (see ROOF_VENTILATION_CATEGORIES).
+  const [roofVentilationStep, setRoofVentilationStep] = useState(resumeStep === "roof_ventilation" ? "pick" : null); // null | "pick"
+
   // Same idea for "Garage" (see GARAGE_CATEGORIES).
   const [garageStep, setGarageStep] = useState(resumeStep === "garage" ? "pick" : null); // null | "pick"
 
@@ -218,6 +230,9 @@ function ItemForm({
   const [sysReplacementCost, setSysReplacementCost] = useState(item?.replacementCost != null ? String(item.replacementCost) : "");
   const [sysWarranty, setSysWarranty] = useState(item?.warrantyExpiration || "");
   const [sysFilterSize, setSysFilterSize] = useState(item?.filterSize || "");
+  // Only shown/saved for "gutters" - see GUTTER_TYPES/DOWNSPOUT_TYPES.
+  const [sysGutterType, setSysGutterType] = useState(item?.gutterType || "");
+  const [sysDownspoutType, setSysDownspoutType] = useState(item?.downspoutType || "");
   const [sysWarrantyRegistered, setSysWarrantyRegistered] = useState(!!item?.warrantyRegistered);
   const [sysManualUrl, setSysManualUrl] = useState("");
   const [receiptPhotoUrls, setReceiptPhotoUrls] = useState([]);
@@ -265,7 +280,7 @@ function ItemForm({
     title, dueDate, expenseDate, expenseTime, expenseTimeUnit, recurrence, amount, category, systemId, docType,
     photoUrl, labelPhotoUrls, expenseReceiptUrl,
     sysBrand, sysSystemType, sysModel, sysSerial, sysCategory, sysLocation, sysPurchaseDate, sysPurchasePrice, sysLifeYears,
-    sysReplacementCost, sysWarranty, sysFilterSize, sysWarrantyRegistered, sysManualUrl,
+    sysReplacementCost, sysWarranty, sysFilterSize, sysGutterType, sysDownspoutType, sysWarrantyRegistered, sysManualUrl,
     receiptPhotoUrls, warrantyPhotoUrls, warrantyList,
   };
   const currentSnapshot = formSnapshot(
@@ -348,9 +363,12 @@ function ItemForm({
           brand: houseBuilt ? null : sysBrand.trim() || null,
           systemType: sysSystemType || null,
           model: houseBuilt ? null : sysModel.trim() || null,
-          serialNumber: houseBuilt ? null : sysSerial.trim() || null,
+          // Some roof subsystems have no serial number worth tracking, and
+          // none of them have a location, since it's the roof itself - see
+          // ROOF_NO_SERIAL_CATEGORIES/ROOF_LEAF_CATEGORIES.
+          serialNumber: houseBuilt || ROOF_NO_SERIAL_CATEGORIES.includes(sysCategory) ? null : sysSerial.trim() || null,
           category: sysCategory,
-          location: sysLocation.trim(),
+          location: ROOF_LEAF_CATEGORIES.includes(sysCategory) ? "" : sysLocation.trim(),
           // A chimney is as old as the house; it has no brand/model/serial or warranty.
           purchaseDate: houseBuilt ? houseBuiltInstallDate(houseYearBuilt) || null : sysPurchaseDate || null,
           purchasePrice: num(sysPurchasePrice),
@@ -359,6 +377,8 @@ function ItemForm({
           warrantyExpiration: houseBuilt ? null : sysWarranty || null,
           photoUrl: labelPhotoUrls[0] || null,
           filterSize: sysCategory === "hvac_indoor" ? sysFilterSize || null : null,
+          gutterType: sysCategory === "gutters" ? sysGutterType || null : null,
+          downspoutType: sysCategory === "gutters" ? sysDownspoutType || null : null,
           warrantyRegistered: sysWarrantyRegistered,
         };
 
@@ -739,22 +759,34 @@ function ItemForm({
 
   // Each of these groups is a tile that just opens a flat list of its own
   // real categories - picking one sets it directly, same as any other tile,
-  // the group tile is only there to organize the grid below.
+  // the group tile is only there to organize the grid below. "Roof" is the
+  // one exception: it's itself one of Structure's categories (see
+  // STRUCTURE_CATEGORIES) but also has its own group here (`parent:
+  // "structure"`) - picking "Roof" from the Structure list opens this one
+  // instead of setting a category directly, same dispatch as the top-level
+  // grid uses to open Structure itself (see the nested-group check below).
   const groupPickers = [
     { name: "plumbing", step: plumbingStep, setStep: setPlumbingStep, categories: PLUMBING_CATEGORIES },
     { name: "electrical", step: electricalStep, setStep: setElectricalStep, categories: ELECTRICAL_CATEGORIES },
     { name: "structure", step: structureStep, setStep: setStructureStep, categories: STRUCTURE_CATEGORIES },
+    { name: "roof", question: "What part of the roof is this?", step: roofStep, setStep: setRoofStep, categories: ROOF_CATEGORIES, parent: "structure" },
+    { name: "roof_ventilation", question: "Is this an intake or exhaust vent?", step: roofVentilationStep, setStep: setRoofVentilationStep, categories: ROOF_VENTILATION_CATEGORIES, parent: "roof" },
     { name: "garage", step: garageStep, setStep: setGarageStep, categories: GARAGE_CATEGORIES },
     { name: "garden", question: "What would you like to add to your garden or backyard?", step: gardenStep, setStep: setGardenStep, categories: GARDEN_CATEGORIES },
     { name: "security", question: "What type of security or access system is this?", step: securityStep, setStep: setSecurityStep, categories: SECURITY_CATEGORIES },
     { name: "fire_safety", question: "What type of fire or life safety system is this?", step: fireSafetyStep, setStep: setFireSafetyStep, categories: FIRE_SAFETY_CATEGORIES },
   ];
-  const activeGroup = groupPickers.find((g) => g.step === "pick");
+  // The deepest active group - e.g. once "Roof" opens its own list inside
+  // Structure's, both stay "pick" at once, and this shows Roof's (the one
+  // with no active child of its own) rather than Structure's underneath it.
+  const activeGroup = groupPickers.find(
+    (g) => g.step === "pick" && !groupPickers.some((child) => child.parent === g.name && child.step === "pick")
+  );
 
   if (kind === "system" && !categoryChosen && activeGroup) {
     return (
       <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
-        <BackButton onPress={() => groupPickers.forEach((g) => g.setStep(null))} className="mb-3" />
+        <BackButton onPress={() => activeGroup.setStep(null)} className="mb-3" />
         <Text className="text-[17px] font-semibold text-stone-900 mb-1">
           {activeGroup.question || `What type of ${activeGroup.name} system is this?`}
         </Text>
@@ -767,6 +799,11 @@ function ItemForm({
               <Pressable
                 key={key}
                 onPress={() => {
+                  const nested = groupPickers.find((g) => g.name === key);
+                  if (nested) {
+                    nested.setStep("pick");
+                    return;
+                  }
                   setSysCategory(key);
                   setSysSystemType("");
                   const fallback = defaultExpectedLifeYears(key, sysBrand);
@@ -841,6 +878,8 @@ function ItemForm({
         !PLUMBING_CATEGORIES.includes(key) &&
         !ELECTRICAL_CATEGORIES.includes(key) &&
         !STRUCTURE_CATEGORIES.includes(key) &&
+        !ROOF_CATEGORIES.includes(key) &&
+        !ROOF_VENTILATION_CATEGORIES.includes(key) &&
         !GARAGE_CATEGORIES.includes(key) &&
         !GARDEN_CATEGORIES.includes(key) &&
         !SECURITY_CATEGORIES.includes(key) &&
@@ -981,6 +1020,8 @@ function ItemForm({
         warranties={warrantyList} setWarranties={setWarrantyList}
         sysWarrantyRegistered={sysWarrantyRegistered} setSysWarrantyRegistered={setSysWarrantyRegistered}
         sysFilterSize={sysFilterSize} setSysFilterSize={setSysFilterSize}
+        sysGutterType={sysGutterType} setSysGutterType={setSysGutterType}
+        sysDownspoutType={sysDownspoutType} setSysDownspoutType={setSysDownspoutType}
         sysManualUrl={sysManualUrl} setSysManualUrl={setSysManualUrl}
         receiptPhotoUrls={receiptPhotoUrls} setReceiptPhotoUrls={setReceiptPhotoUrls}
         warrantyPhotoUrls={warrantyPhotoUrls} setWarrantyPhotoUrls={setWarrantyPhotoUrls}

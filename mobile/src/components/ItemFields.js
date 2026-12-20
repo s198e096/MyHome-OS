@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Picker } from "@react-native-picker/picker";
 import { Sparkles, Calculator, X, Plus, ChevronDown } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, CATEGORY_META, ROOMS, FILTER_OPTIONS, RECURRENCE_OPTIONS, EXPENSE_CATEGORIES, isBillCategory, systemName, isHouseBuiltCategory } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, CATEGORY_META, ROOMS, FILTER_OPTIONS, RECURRENCE_OPTIONS, EXPENSE_CATEGORIES, ROOF_LEAF_CATEGORIES, ROOF_TYPE_FIELDS, ROOF_PHOTO_LABELS, ROOF_NO_SERIAL_CATEGORIES, GUTTER_TYPES, DOWNSPOUT_TYPES, isBillCategory, systemName, isHouseBuiltCategory } from "../lib/constants.js";
 import { TODAY } from "../lib/forecast.js";
 import { scanSystemLabel, scanWarrantyDocs } from "../lib/db.js";
 import { manufactureDateToInstalled, MANUFACTURE_DATE_NOTE } from "../lib/manufacture-date.js";
@@ -186,6 +186,8 @@ export default function ItemFields({
   warranties, setWarranties,
   sysWarrantyRegistered, setSysWarrantyRegistered,
   sysFilterSize, setSysFilterSize,
+  sysGutterType, setSysGutterType,
+  sysDownspoutType, setSysDownspoutType,
   sysManualUrl, setSysManualUrl,
   receiptPhotoUrls, setReceiptPhotoUrls,
   warrantyPhotoUrls, setWarrantyPhotoUrls,
@@ -228,6 +230,23 @@ export default function ItemFields({
   const [systemDropdownOpen, setSystemDropdownOpen] = useState(false);
   const [docTypeDropdownOpen, setDocTypeDropdownOpen] = useState(false);
   const [expenseCategoryDropdownOpen, setExpenseCategoryDropdownOpen] = useState(false);
+  const [roofTypeDropdownOpen, setRoofTypeDropdownOpen] = useState(false);
+  const [gutterTypeDropdownOpen, setGutterTypeDropdownOpen] = useState(false);
+  const [downspoutTypeDropdownOpen, setDownspoutTypeDropdownOpen] = useState(false);
+  // Set only for roof subsystems with their own simplified type field
+  // instead of a serial number and location - see ROOF_TYPE_FIELDS.
+  const roofTypeField = ROOF_TYPE_FIELDS[sysCategory];
+  // true for every roof subsystem - even ones with no type field of their
+  // own yet (e.g. "waterproofing") - since none of them have a
+  // manufacturer label to read. The label is null for the ones that skip
+  // the photo section entirely - see ROOF_PHOTO_LABELS.
+  const hasRoofPhoto = sysCategory in ROOF_PHOTO_LABELS;
+  const roofPhotoLabel = ROOF_PHOTO_LABELS[sysCategory];
+  // Also set for roof subsystems with no type field of their own yet
+  // (e.g. "waterproofing") - see ROOF_NO_SERIAL_CATEGORIES.
+  const hasNoSerial = ROOF_NO_SERIAL_CATEGORIES.includes(sysCategory);
+  // Every roof subsystem skips Location - it's the roof itself.
+  const hasNoLocation = ROOF_LEAF_CATEGORIES.includes(sysCategory);
 
   // A different set of label photos means the last read (its confirmation, its
   // error, the manual it found) described photos that are no longer all there.
@@ -575,7 +594,10 @@ export default function ItemFields({
           {!hidePhotoSection && houseBuilt && (
             <MultiPhotoPicker label="Photo" photoUrls={labelPhotoUrls} onChange={handleLabelPhotosChange} max={1} />
           )}
-          {!hidePhotoSection && !houseBuilt && (
+          {!hidePhotoSection && !houseBuilt && hasRoofPhoto && !!roofPhotoLabel && (
+            <MultiPhotoPicker label={roofPhotoLabel} photoUrls={labelPhotoUrls} onChange={handleLabelPhotosChange} max={1} />
+          )}
+          {!hidePhotoSection && !houseBuilt && !hasRoofPhoto && (
             <>
               {/* Several photos can be read together: the model number and the
                   serial number are often on different parts of the unit. The
@@ -672,6 +694,31 @@ export default function ItemFields({
                 <Text className="text-[13.5px] font-semibold text-stone-800">{HVAC_TYPES[sysSystemType].label}</Text>
               </View>
             )
+          ) : roofTypeField ? (
+            <>
+              <Text className="text-[11px] text-stone-500 mb-1">{roofTypeField.label}</Text>
+              <Pressable
+                onPress={() => setRoofTypeDropdownOpen(true)}
+                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
+                style={fieldStyle}
+              >
+                <Text className="text-[13.5px] text-stone-800">
+                  {roofTypeField.options.find((t) => t.key === sysSystemType)?.label || "Select type"}
+                </Text>
+                <ChevronDown size={14} color="#78716c" />
+              </Pressable>
+              <SelectModal
+                visible={roofTypeDropdownOpen}
+                title={roofTypeField.label}
+                options={roofTypeField.options.map((t) => ({ value: t.key, label: t.label }))}
+                selectedValue={sysSystemType}
+                onSelect={(value) => {
+                  setSysSystemType(value);
+                  setRoofTypeDropdownOpen(false);
+                }}
+                onClose={() => setRoofTypeDropdownOpen(false)}
+              />
+            </>
           ) : !hideCategoryPicker || !!onChangeSystemType ? (
             <SystemTypePicker category={sysCategory} type={sysSystemType} onPick={setSysSystemType} />
           ) : null}
@@ -697,6 +744,8 @@ export default function ItemFields({
             className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
             style={fieldStyle}
           />
+          {!hasNoSerial && (
+            <>
           <Text className="text-[11px] text-stone-500 mb-1">Serial number (S/N)</Text>
           <TextInput
             value={sysSerial}
@@ -705,6 +754,8 @@ export default function ItemFields({
             className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
             style={fieldStyle}
           />
+            </>
+          )}
             </>
           )}
           {sysCategory === "hvac_indoor" && (
@@ -742,6 +793,58 @@ export default function ItemFields({
             </View>
           )}
 
+          {sysCategory === "gutters" && (
+            <>
+              <Text className="text-[11px] text-stone-500 mb-1">Gutter type</Text>
+              <Pressable
+                onPress={() => setGutterTypeDropdownOpen(true)}
+                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
+                style={fieldStyle}
+              >
+                <Text className="text-[13.5px] text-stone-800">
+                  {GUTTER_TYPES.find((t) => t.key === sysGutterType)?.label || "Select type"}
+                </Text>
+                <ChevronDown size={14} color="#78716c" />
+              </Pressable>
+              <SelectModal
+                visible={gutterTypeDropdownOpen}
+                title="Gutter type"
+                options={GUTTER_TYPES.map((t) => ({ value: t.key, label: t.label }))}
+                selectedValue={sysGutterType}
+                onSelect={(value) => {
+                  setSysGutterType(value);
+                  setGutterTypeDropdownOpen(false);
+                }}
+                onClose={() => setGutterTypeDropdownOpen(false)}
+              />
+
+              <Text className="text-[11px] text-stone-500 mb-1">Downspout type</Text>
+              <Pressable
+                onPress={() => setDownspoutTypeDropdownOpen(true)}
+                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
+                style={fieldStyle}
+              >
+                <Text className="text-[13.5px] text-stone-800">
+                  {DOWNSPOUT_TYPES.find((t) => t.key === sysDownspoutType)?.label || "Select type"}
+                </Text>
+                <ChevronDown size={14} color="#78716c" />
+              </Pressable>
+              <SelectModal
+                visible={downspoutTypeDropdownOpen}
+                title="Downspout type"
+                options={DOWNSPOUT_TYPES.map((t) => ({ value: t.key, label: t.label }))}
+                selectedValue={sysDownspoutType}
+                onSelect={(value) => {
+                  setSysDownspoutType(value);
+                  setDownspoutTypeDropdownOpen(false);
+                }}
+                onClose={() => setDownspoutTypeDropdownOpen(false)}
+              />
+            </>
+          )}
+
+          {!hasNoLocation && (
+            <>
           <Text className="text-[11px] text-stone-500 mb-1">Location</Text>
           <TextInput
             value={sysLocation}
@@ -750,6 +853,8 @@ export default function ItemFields({
             className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
             style={fieldStyle}
           />
+            </>
+          )}
 
           {!hidePhotoSection && !houseBuilt && (
             <View className="mb-2">
