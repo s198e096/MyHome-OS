@@ -90,6 +90,7 @@ export default function TasksScreen({ tasks, completed, systemById, onRemoveComp
           total={tutorial.total}
           text="Tap + to add a task yourself, or import common maintenance tasks for one of your systems automatically."
           onNext={tutorial.next}
+          onBack={tutorial.back}
           onSkip={tutorial.skip}
           className="mb-3"
         />

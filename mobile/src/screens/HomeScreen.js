@@ -115,6 +115,7 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
             total={tutorial.total}
             text="Tap here anytime to report a problem with a system, log an expense, upgrade a system, generate a house report, or chat with an AI that knows your home."
             onNext={tutorial.next}
+            onBack={tutorial.back}
             onSkip={tutorial.skip}
             className="w-full mt-3"
           />

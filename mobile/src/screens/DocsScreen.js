@@ -33,6 +33,7 @@ export default function DocsScreen({ documents, systems, onSelectSystem, onSelec
           total={tutorial.total}
           text="Tap + to store a warranty, receipt, or manual — they're organized by system automatically, so they're easy to find later."
           onNext={tutorial.next}
+          onBack={tutorial.back}
           onSkip={tutorial.skip}
           className="mb-3"
         />
