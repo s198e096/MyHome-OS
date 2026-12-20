@@ -28,8 +28,16 @@ export function TutorialProvider({ active, onFinish, children }) {
     }
   }
 
+  function back() {
+    if (step > 0) {
+      const n = step - 1;
+      setStep(n);
+      router.push(STEP_ROUTES[n]);
+    }
+  }
+
   return (
-    <TutorialContext.Provider value={active ? { step, total: STEP_ROUTES.length, next, skip: onFinish } : null}>
+    <TutorialContext.Provider value={active ? { step, total: STEP_ROUTES.length, next, back, skip: onFinish } : null}>
       {children}
     </TutorialContext.Provider>
   );

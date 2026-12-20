@@ -110,6 +110,7 @@ export default function AccountScreen({
           total={tutorial.total}
           text="Manage your account, house details, and plan here."
           onNext={tutorial.next}
+          onBack={tutorial.back}
           onSkip={tutorial.skip}
           className="mb-4"
         />

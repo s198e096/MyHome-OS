@@ -287,6 +287,7 @@ export default function CostsScreen({
           total={tutorial.total}
           text="See what you've spent this year, a 12-month forecast, and how much to set aside monthly for upcoming replacements."
           onNext={tutorial.next}
+          onBack={tutorial.back}
           onSkip={tutorial.skip}
           className="mb-4"
         />
