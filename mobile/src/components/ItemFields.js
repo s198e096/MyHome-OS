@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Picker } from "@react-native-picker/picker";
 import { Sparkles, Calculator, X, Plus, ChevronDown } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, CATEGORY_META, RETIRED_CATEGORIES, ROOMS, FILTER_OPTIONS, RECURRENCE_OPTIONS, EXPENSE_CATEGORIES, GUTTER_TYPES, DOWNSPOUT_TYPES, isBillCategory, systemName, isHouseBuiltCategory } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, CATEGORY_META, RETIRED_CATEGORIES, ROOMS, FILTER_OPTIONS, RECURRENCE_OPTIONS, EXPENSE_CATEGORIES, GUTTER_TYPES, DOWNSPOUT_TYPES, TASK_TITLE_MAX_LENGTH, isBillCategory, systemName, isHouseBuiltCategory } from "../lib/constants.js";
 import { TODAY } from "../lib/forecast.js";
 import { scanSystemLabel, scanWarrantyDocs } from "../lib/db.js";
 import { manufactureDateToInstalled, MANUFACTURE_DATE_NOTE } from "../lib/manufacture-date.js";
@@ -158,6 +158,7 @@ export function DateField({ label, value, onChange, optional, maxDate }) {
 export default function ItemFields({
   kind, systems,
   title, setTitle,
+  notes, setNotes,
   dueDate, setDueDate,
   recurrence, setRecurrence,
   amount, setAmount,
@@ -452,9 +453,15 @@ export default function ItemFields({
               kind === "furniture" ? "e.g. Sofa, Dining table" :
               "e.g. Water heater receipt"
             }
+            maxLength={kind === "task" ? TASK_TITLE_MAX_LENGTH : undefined}
             className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
             style={fieldStyle}
           />
+          {kind === "task" && (
+            <Text className="text-[11px] text-stone-400 mb-2 text-right" style={{ marginTop: -8 }}>
+              {title.length}/{TASK_TITLE_MAX_LENGTH}
+            </Text>
+          )}
         </>
       )}
 
@@ -482,6 +489,17 @@ export default function ItemFields({
               setRecurrenceDropdownOpen(false);
             }}
             onClose={() => setRecurrenceDropdownOpen(false)}
+          />
+          <Text className="text-[11px] text-stone-500 mb-1">Notes (optional)</Text>
+          <TextInput
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="Add any extra details about this task..."
+            multiline
+            numberOfLines={4}
+            textAlignVertical="top"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            style={[fieldStyle, { minHeight: 90 }]}
           />
         </>
       )}

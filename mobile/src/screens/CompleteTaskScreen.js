@@ -125,7 +125,7 @@ export default function CompleteTaskScreen({ task, sys, onBack, onComplete }) {
         <BackButton onPress={guardLeave(onBack)} disabled={saving} className="mb-3" />
 
         <Text className="text-[17px] font-semibold text-stone-900 mb-1">Complete task</Text>
-        <Text className="text-[12.5px] text-stone-500 mb-4" numberOfLines={1}>
+        <Text className="text-[12.5px] text-stone-500 mb-4">
           {task.title}{sys ? ` · ${systemName(sys)}` : ""}
         </Text>
 

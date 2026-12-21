@@ -232,6 +232,7 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
           <LedgerRow
             key={t.id}
             label={t.title}
+            numberOfLines={0}
             value={new Date(t.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
             onPress={onOpenTask ? () => onOpenTask(t) : undefined}
             chevron={!!onOpenTask}

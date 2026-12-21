@@ -323,6 +323,13 @@ export function systemIcon(sys) {
   return CATEGORY_META[sys.category]?.icon || Wrench;
 }
 
+// Keeps a typed task name to roughly a line and a half on the task list
+// cards, so it never gets cut off there - the list always wraps instead of
+// truncating, but a name longer than this would still run past that. Set
+// above the longest built-in common-task title (COMMON_SYSTEM_TASKS below)
+// so editing an imported task never finds its own name already over the cap.
+export const TASK_TITLE_MAX_LENGTH = 80;
+
 export const RECURRENCE_OPTIONS = [
   { key: "daily", label: "Daily" },
   { key: "weekly", label: "Weekly" },

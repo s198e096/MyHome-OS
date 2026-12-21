@@ -111,16 +111,16 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
                 >
                 <Pressable
                   onPress={() => toggle(def.title)}
-                  className="flex-row items-center justify-between py-2.5 active:opacity-60"
+                  className="flex-row items-start justify-between py-2.5 active:opacity-60"
                 >
-                  <View className="flex-row items-center gap-2.5 flex-1 min-w-0">
+                  <View className="flex-row items-start gap-2.5 flex-1 min-w-0">
                     <View
                       className="items-center justify-center rounded"
-                      style={{ width: 20, height: 20, backgroundColor: checked ? PRIMARY : "white", borderWidth: checked ? 0 : 1, borderColor: "#D8D5CB" }}
+                      style={{ width: 20, height: 20, backgroundColor: checked ? PRIMARY : "white", borderWidth: checked ? 0 : 1, borderColor: "#D8D5CB", marginTop: 1 }}
                     >
                       {checked && <Check size={14} color="white" />}
                     </View>
-                    <Text className="text-[13.5px] text-stone-800 flex-1 min-w-0" numberOfLines={1}>{def.title}</Text>
+                    <Text className="text-[13.5px] text-stone-800 flex-1 min-w-0">{def.title}</Text>
                   </View>
                   <Pressable
                     onPress={() => setEditingTitle(def.title)}

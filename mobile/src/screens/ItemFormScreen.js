@@ -178,6 +178,9 @@ function ItemForm({
   const [title, setTitle] = useState(
     kind === "expense" ? item?.note || "" : kind === "furniture" ? item?.name || "" : item?.title || item?.label || ""
   );
+  // Free-form extra detail for a task, kept off the title so the task name
+  // itself stays short - only ever seen by opening the task's own details.
+  const [notes, setNotes] = useState(item?.notes || "");
   const [dueDate, setDueDate] = useState(item?.dueDate || TODAY_KEY);
   // When the expense happened: today for a new one, editable (e.g. to log an older receipt).
   const [expenseDate, setExpenseDate] = useState(item?.date || TODAY_KEY);
@@ -286,7 +289,7 @@ function ItemForm({
   // how the form opened. (A new system's type, picked on the page before this
   // form, and the usual life filled in from it don't count as changes.)
   const formValues = {
-    title, dueDate, expenseDate, expenseTime, expenseTimeUnit, recurrence, amount, category, systemId, docType,
+    title, notes, dueDate, expenseDate, expenseTime, expenseTimeUnit, recurrence, amount, category, systemId, docType,
     photoUrl, labelPhotoUrls, expenseReceiptUrl,
     sysBrand, sysSystemType, sysModel, sysSerial, sysCategory, sysLocation, sysPurchaseDate, sysPurchasePrice, sysLifeYears,
     sysReplacementCost, sysWarranty, sysFilterSize, sysGutterType, sysDownspoutType, sysCondition, sysSize, sysWarrantyRegistered, sysManualUrl,
@@ -323,8 +326,8 @@ function ItemForm({
     try {
       if (kind === "task") {
         if (!title.trim()) return setError("Enter a task name.");
-        if (isEdit) await onUpdateTask(item.id, { title: title.trim(), dueDate, systemId: finalSystemId, recurrence: recurrence || null });
-        else await onAddTask(title.trim(), dueDate, finalSystemId, recurrence || null);
+        if (isEdit) await onUpdateTask(item.id, { title: title.trim(), notes: notes.trim() || null, dueDate, systemId: finalSystemId, recurrence: recurrence || null });
+        else await onAddTask(title.trim(), dueDate, finalSystemId, recurrence || null, notes.trim() || null);
       } else if (kind === "expense") {
         const num = parseFloat(amount);
         if (!amount || isNaN(num) || num <= 0) return setError("Enter an amount.");
@@ -1017,6 +1020,7 @@ function ItemForm({
       <ItemFields
         kind={kind} systems={systems}
         title={title} setTitle={setTitle}
+        notes={notes} setNotes={setNotes}
         dueDate={dueDate} setDueDate={setDueDate}
         recurrence={recurrence} setRecurrence={handleRecurrenceChange}
         amount={amount} setAmount={setAmount}

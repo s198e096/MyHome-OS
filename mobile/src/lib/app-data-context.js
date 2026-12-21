@@ -249,8 +249,8 @@ export function AppDataProvider({ children }) {
     await toggleTask(id, date);
   }
 
-  async function addTask(title, dueDate, systemId, recurrence) {
-    const created = await db.tasks.add({ title, dueDate, systemId, completed: false, recurrence: recurrence || null });
+  async function addTask(title, dueDate, systemId, recurrence, notes) {
+    const created = await db.tasks.add({ title, dueDate, systemId, completed: false, recurrence: recurrence || null, notes: notes || null });
     setTasks((ts) => [...ts, created]);
     return created;
   }

@@ -66,6 +66,7 @@ const rowToTask = (r) => ({
   reopenedAt: r.reopened_at ? new Date(r.reopened_at).getTime() : null,
   recurrence: r.recurrence || "",
   completedDate: r.completed_date || "",
+  notes: r.notes || "",
 });
 
 const taskToRow = (t) => ({
@@ -77,6 +78,7 @@ const taskToRow = (t) => ({
   difficulty: t.difficulty,
   reopened_at: t.reopenedAt ? new Date(t.reopenedAt).toISOString() : null,
   recurrence: t.recurrence || null,
+  notes: t.notes || null,
 });
 
 const rowToExpense = (r) => ({
