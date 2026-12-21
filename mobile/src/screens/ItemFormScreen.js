@@ -294,7 +294,14 @@ function ItemForm({
   };
   const currentSnapshot = formSnapshot(
     kind === "system" && !isEdit
-      ? { ...formValues, ...newSystemTypeValues({ lifeYears: sysLifeYears, usualLifeYears: defaultExpectedLifeYears(sysCategory, sysBrand) }) }
+      ? {
+          ...formValues,
+          ...newSystemTypeValues({
+            lifeYears: sysLifeYears,
+            usualLifeYears: defaultExpectedLifeYears(sysCategory, sysBrand),
+            brand: sysBrand,
+          }),
+        }
       : formValues
   );
   const [openedSnapshot] = useState(currentSnapshot);
