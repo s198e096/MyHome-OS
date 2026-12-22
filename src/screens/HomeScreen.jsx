@@ -1,15 +1,41 @@
-import { ChevronRight, Clock, Home, Zap, CalendarPlus } from "lucide-react";
-import { PRIMARY, HERO_BG_TOP, HERO_BG_BOTTOM, ACCENT_YELLOW, STATUS_COLOR, CATEGORY_META } from "../lib/constants.js";
-import { daysUntil, money, systemStatus } from "../lib/forecast.js";
-import { computeAutoChecks, computeEnergyScore } from "../lib/energyAudit.js";
-import { findFilterUnit, FILTER_TASK_TITLE } from "../lib/filterReminder.js";
-import StatusDot from "../components/StatusDot.jsx";
+import { useState } from "react";
+import { Clock, CheckCircle2, MessageCircle, AlertTriangle, Receipt, ArrowUpCircle, FileText, Wrench } from "lucide-react";
+import { PRIMARY, HERO_BG_TOP, HERO_BG_BOTTOM, STATUS_COLOR, systemName } from "../lib/constants.js";
+import { CURRENT_YEAR, CURRENT_MONTH, daysUntil, money } from "../lib/forecast.js";
+import { fmtPropertyName } from "../lib/address-format.js";
+import Avatar from "../components/Avatar.jsx";
+import ActionMenuModal from "../components/ActionMenuModal.jsx";
+import SelectModal from "../components/SelectModal.jsx";
 
-function HomeHero({ todoCount, overdueCount, systemsCount, profile, onOpenAccount, onNavigate }) {
+// "Report a problem" isn't built on the web yet (it's its own AI-chat-backed
+// flow); everything else maps onto a screen that already exists here.
+const HOME_ACTIONS = [
+  { value: "chat", label: "Chat with AI", description: "Ask anything about your home", icon: MessageCircle },
+  { value: "problem", label: "Report a problem", description: "Something wrong with a system", icon: AlertTriangle, disabled: true },
+  { value: "expense", label: "Report an expense", description: "Log what you spent", icon: Receipt },
+  { value: "upgrade", label: "Upgrade a system", description: "Replace or improve a system", icon: ArrowUpCircle },
+  { value: "report", label: "House Report", description: "Generate a full report", icon: FileText },
+  { value: "request-service", label: "Request service", description: "Coming soon", icon: Wrench },
+];
+
+function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedValue, onOpenAccount, onOpenAssistant, onNavigate }) {
   const greeting = overdueCount > 0 ? "Your home needs\nsome attention" : "Your home is in\ngreat shape";
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [requestServiceOpen, setRequestServiceOpen] = useState(false);
+
+  function handleAction(value) {
+    setActionsOpen(false);
+    if (value === "expense") onNavigate("expense");
+    else if (value === "upgrade") onNavigate("upgrade");
+    else if (value === "report") onNavigate("report");
+    else if (value === "request-service") setRequestServiceOpen(true);
+    else if (value === "problem") return; // not built yet - row is disabled
+    else onOpenAssistant();
+  }
+
   return (
     <div
-      className="-mx-4 mb-5 px-5 pb-4"
+      className="-mx-4 mb-5 px-4 pb-[18px]"
       style={{
         background: `linear-gradient(180deg, ${HERO_BG_TOP} 0%, ${HERO_BG_BOTTOM} 100%)`,
         borderRadius: "0 0 28px 28px",
@@ -17,38 +43,67 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, onOpenAccoun
         paddingTop: "calc(1.25rem + env(safe-area-inset-top))",
       }}
     >
-      <div className="flex items-center justify-end mb-3">
-        <button
-          onClick={onOpenAccount}
-          className="rounded-full flex items-center justify-center flex-shrink-0"
-          style={{ width: 32, height: 32, background: PRIMARY, color: "white", fontSize: 13, fontWeight: 700 }}
-        >
-          {profile.name.charAt(0).toUpperCase()}
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex-1 pr-3 min-w-0">
+          <div className="text-[16px] font-bold truncate" style={{ color: PRIMARY }}>{fmtPropertyName(profile.propertyName) || "Home"}</div>
+        </div>
+        <button onClick={onOpenAccount} className="flex-shrink-0">
+          <Avatar profile={profile} size={32} />
         </button>
       </div>
 
       <div className="text-center mb-4">
         {greeting.split("\n").map((line) => (
-          <div key={line} className="text-[22px] font-bold leading-snug" style={{ color: PRIMARY }}>
-            {line}
-          </div>
+          <div key={line} className="text-[22px] font-bold" style={{ color: PRIMARY, lineHeight: "28px" }}>{line}</div>
         ))}
       </div>
 
+      {estimatedValue != null && (
+        <div className="text-center mb-4">
+          <div className="text-[11px]" style={{ color: "#3B5169" }}>Estimated home value</div>
+          <div className="text-[26px] font-bold" style={{ color: PRIMARY }}>{money(estimatedValue)}</div>
+        </div>
+      )}
+
       <div className="flex justify-center mb-4">
         <button
-          className="flex items-center gap-2 bg-white rounded-full px-4 py-2 text-[13.5px] font-semibold"
-          style={{ color: PRIMARY, boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }}
+          onClick={() => setActionsOpen(true)}
+          className="flex items-center justify-center gap-2 bg-white rounded-2xl px-5 py-3"
         >
-          Ask Anything
-          <span
-            className="flex-shrink-0"
-            style={{ width: 16, height: 16, borderRadius: "50%", background: "radial-gradient(circle at 30% 30%, #FDE68A, #F472B6 60%, #818CF8)" }}
-          />
+          <span className="text-[15.5px] font-semibold" style={{ color: PRIMARY }}>What would you like to do?</span>
+          <span className="flex-shrink-0" style={{ width: 16, height: 16, borderRadius: 8, background: "#F472B6" }} />
         </button>
       </div>
 
-      <div className="rounded-2xl bg-white flex" style={{ boxShadow: "0 4px 14px rgba(0,0,0,0.06)" }}>
+      <ActionMenuModal
+        visible={actionsOpen}
+        title="What would you like to do?"
+        actions={HOME_ACTIONS}
+        onSelect={handleAction}
+        onClose={() => setActionsOpen(false)}
+      />
+
+      {requestServiceOpen && (
+        <div
+          className="fixed inset-0 flex items-center justify-center px-7"
+          style={{ background: "rgba(22,36,15,0.35)", zIndex: 50 }}
+          onClick={() => setRequestServiceOpen(false)}
+        >
+          <div className="bg-white rounded-2xl p-4 w-full" style={{ maxWidth: 340 }} onClick={(e) => e.stopPropagation()}>
+            <div className="text-[15px] font-semibold text-stone-900 mb-2">Request service — coming soon</div>
+            <div className="text-[12.5px] text-stone-600 mb-4" style={{ lineHeight: 1.6 }}>
+              Soon you&apos;ll be able to request service right from the app: for a specific task or system, or by
+              snapping a photo of something broken — or just something you&apos;d like worked on — to get bids from
+              nearby handymen, technicians, and contractors.
+            </div>
+            <button onClick={() => setRequestServiceOpen(false)} className="w-full py-2.5 rounded-lg text-center text-white text-[13px] font-semibold" style={{ background: PRIMARY }}>
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="rounded-2xl bg-white flex overflow-hidden">
         {[
           { label: "To-do", value: todoCount, tab: "tasks" },
           { label: "Overdue", value: overdueCount, tab: "tasks" },
@@ -69,212 +124,151 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, onOpenAccoun
   );
 }
 
-function TodayList({ tasks, systemById, onStart }) {
+function TaskRow({ task: t, sys, onComplete, onPress, overdue }) {
+  const barColor = overdue ? STATUS_COLOR.red : daysUntil(t.dueDate) < 0 ? STATUS_COLOR.red : "#D8D5CB";
+  const days = overdue ? Math.abs(daysUntil(t.dueDate)) : null;
   return (
-    <div className="mb-5">
-      <div className="flex items-center justify-between mb-2">
-        <div className="text-[15px] font-bold text-stone-900">Today</div>
-        <div className="text-[13px] text-stone-400">{tasks.length}</div>
-      </div>
-      {tasks.length === 0 && (
-        <div className="rounded-xl bg-white px-3 py-3 text-[13px] text-stone-400" style={{ border: "1px solid #E0E8D3" }}>
-          Nothing needs attention right now.
-        </div>
-      )}
-      <div className="flex flex-col gap-2">
-        {tasks.map((t, i) => {
-          const sys = systemById(t.systemId);
-          const days = daysUntil(t.dueDate);
-          const barColor = days < 0 ? STATUS_COLOR.red : i === 1 ? "#7FB7B0" : "#D8D5CB";
-          return (
-            <div key={t.id} className="rounded-xl bg-white flex items-stretch overflow-hidden" style={{ border: "1px solid #E0E8D3" }}>
-              <div style={{ width: 4, background: barColor }} />
-              <div className="flex-1 px-3 py-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-[14px] font-semibold text-stone-900 truncate">{t.title}</div>
-                    {sys && <div className="text-[12px] text-stone-400">{sys.brand} {sys.model}</div>}
-                  </div>
-                  {i === 0 && (
-                    <button
-                      onClick={() => onStart(t)}
-                      className="rounded-full px-4 py-1.5 text-[12.5px] font-semibold text-white flex-shrink-0"
-                      style={{ background: PRIMARY }}
-                    >
-                      Start
-                    </button>
-                  )}
-                </div>
-                {(t.duration || t.difficulty) && (
-                  <div
-                    className="flex items-center gap-2 mt-2 pt-2 text-[12px] text-stone-500"
-                    style={{ borderTop: "1px dashed #E7EEDB" }}
-                  >
-                    {t.duration && (
-                      <span className="flex items-center gap-1">
-                        <Clock size={12} /> {t.duration}
-                      </span>
-                    )}
-                    {t.duration && t.difficulty && <span className="text-stone-300">|</span>}
-                    {t.difficulty && <span>{t.difficulty}</span>}
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function RecommendedList({ items }) {
-  return (
-    <div className="mb-5">
-      <div className="flex items-center justify-between mb-2">
-        <div className="text-[15px] font-bold text-stone-900">Recommended for you</div>
-        <div className="text-[13px] text-stone-400">{items.length}</div>
-      </div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {items.map((r) => {
-          const Tag = r.onClick ? "button" : "div";
-          const Icon = r.icon;
-          return (
-            <Tag
-              key={r.id}
-              onClick={r.onClick}
-              className="rounded-xl p-3 flex-shrink-0 text-left"
-              style={{ width: 190, background: r.highlight ? ACCENT_YELLOW : "white", border: r.highlight ? "none" : "1px solid #E0E8D3" }}
-            >
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <div className="text-[13.5px] font-bold text-stone-900">{r.title}</div>
-                {Icon && <Icon size={15} color={PRIMARY} />}
-              </div>
-              <div className="text-[12px] text-stone-600 mb-2">{r.subtitle}</div>
-              {r.cta && (
-                <button className="rounded-full px-3 py-1 text-[11.5px] font-semibold" style={{ background: "white", color: PRIMARY }}>
-                  {r.cta}
-                </button>
-              )}
-            </Tag>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-export default function HomeScreen({ upcomingTasks, systemById, systems, tasks, spentThisYear, next12mo, monthlyReserve, profile, energyChecks, onOpenSystem, onOpenAccount, onOpenEnergyAudit, onFilterReminder, onNavigate }) {
-  const overdueCount = tasks.filter((t) => !t.completed && daysUntil(t.dueDate) < 0).length;
-
-  const { passed: energyPassed, total: energyTotal } = computeEnergyScore(computeAutoChecks(systems), energyChecks);
-  const filterUnit = findFilterUnit(systems);
-  const filterTask = filterUnit && tasks.find((t) => t.systemId === filterUnit.id && t.title === FILTER_TASK_TITLE && !t.completed);
-  let filterSubtitle = "Add your HVAC system to set up a filter reminder";
-  if (filterTask) {
-    const due = new Date(filterTask.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-    filterSubtitle = `Next change due ${due}. Tap to add it to your phone's calendar.`;
-  } else if (filterUnit) {
-    filterSubtitle = `Tap to set up a reminder for your ${filterUnit.brand} ${filterUnit.model}`;
-  }
-  const recommendations = [
-    {
-      id: "energy-audit",
-      title: "Energy audit",
-      subtitle: `${energyPassed} of ${energyTotal} checks passed`,
-      icon: Zap,
-      highlight: true,
-      onClick: onOpenEnergyAudit,
-    },
-    {
-      id: "filter-reminder",
-      title: "Filter Reminder",
-      subtitle: filterSubtitle,
-      icon: CalendarPlus,
-      highlight: false,
-      onClick: onFilterReminder,
-    },
-  ];
-  return (
-    <div>
-      <HomeHero
-        todoCount={upcomingTasks.length}
-        overdueCount={overdueCount}
-        systemsCount={systems.length}
-        profile={profile}
-        onOpenAccount={onOpenAccount}
-        onNavigate={onNavigate}
-      />
-
-      {profile.propertyValue != null && (
-        <div className="rounded-xl bg-white p-3 mb-5" style={{ border: "1px solid #E0E8D3" }}>
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-[11px] text-stone-400">Estimated property value</div>
-              <div className="text-[20px] font-bold tabular-nums" style={{ color: PRIMARY }}>{money(profile.propertyValue)}</div>
-              <div className="text-[11px] text-stone-400 truncate">{profile.address}</div>
-            </div>
-            <div className="rounded-lg p-2 flex-shrink-0" style={{ background: "#F5F8F0" }}>
-              <Home size={20} color={PRIMARY} />
-            </div>
+    <div className="rounded-xl bg-white flex overflow-hidden" style={{ border: "1px solid #E0E8D3" }}>
+      <div style={{ width: 4, background: barColor }} />
+      <button onClick={() => onPress(t)} className="flex-1 min-w-0 text-left px-3 py-2.5">
+        <div className="flex items-start gap-2.5">
+          <button
+            onClick={(e) => { e.stopPropagation(); onComplete(t); }}
+            aria-label="Mark complete"
+            className="rounded-full flex items-center justify-center flex-shrink-0"
+            style={{ width: 26, height: 26, background: "#EAF1E3" }}
+          >
+            <CheckCircle2 size={17} color={STATUS_COLOR.green} />
+          </button>
+          <div className="flex-1 min-w-0">
+            <div className="text-[14px] font-semibold text-stone-900">{t.title}</div>
+            {sys && <div className="text-[12px] text-stone-400">{systemName(sys)}</div>}
           </div>
-          {profile.propertyValueSource && (
-            <div className="text-[10px] text-stone-400 mt-2 pt-2" style={{ borderTop: "1px dashed #E7EEDB" }}>
-              Source: {profile.propertyValueSource}
+          {overdue && (
+            <div className="text-[12px] font-semibold pl-2 flex-shrink-0" style={{ color: STATUS_COLOR.red }}>
+              {days}d overdue
             </div>
           )}
         </div>
+        {!overdue && (t.duration || t.difficulty) && (
+          <div className="flex items-center gap-2 mt-2 pt-2" style={{ borderTop: "1px dashed #E7EEDB" }}>
+            {t.duration && (
+              <div className="flex items-center gap-1">
+                <Clock size={12} color="#78716c" />
+                <span className="text-[12px] text-stone-500">{t.duration}</span>
+              </div>
+            )}
+            {t.duration && t.difficulty && <span className="text-stone-300">|</span>}
+            {t.difficulty && <span className="text-[12px] text-stone-500">{t.difficulty}</span>}
+          </div>
+        )}
+      </button>
+    </div>
+  );
+}
+
+function UpcomingTasksList({ tasks, systemById, onComplete, onPressTask }) {
+  return (
+    <div className="mb-5">
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex-1 min-w-0">
+          <div className="text-[15px] font-bold text-stone-900">Upcoming tasks</div>
+          <div className="text-[11.5px] text-stone-400">Due this month</div>
+        </div>
+        <div className="text-[13px] text-stone-400">{tasks.length}</div>
+      </div>
+      {tasks.length === 0 && (
+        <div className="rounded-xl bg-white px-3 py-3" style={{ border: "1px solid #E0E8D3" }}>
+          <div className="text-[13px] text-stone-400">No tasks require your attention this month.</div>
+        </div>
       )}
-
-      <TodayList tasks={upcomingTasks.slice(0, 3)} systemById={systemById} onStart={() => {}} />
-
-      <RecommendedList items={recommendations} />
-
-      <div className="mb-5">
-        <div className="text-[12px] font-semibold text-stone-500 mb-1">Financial outlook</div>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-white p-3" style={{ border: "1px solid #E0E8D3" }}>
-            <div className="text-[11px] text-stone-400">Spent this year</div>
-            <div className="text-[18px] font-semibold tabular-nums text-stone-900">{money(spentThisYear)}</div>
-          </div>
-          <div className="rounded-xl bg-white p-3" style={{ border: "1px solid #E0E8D3" }}>
-            <div className="text-[11px] text-stone-400">Next 12 months</div>
-            <div className="text-[18px] font-semibold tabular-nums text-stone-900">{money(Math.round(next12mo))}</div>
-          </div>
-        </div>
-        <div className="rounded-xl bg-white p-3 mt-2" style={{ border: "1px solid #E0E8D3" }}>
-          <div className="text-[11px] text-stone-400">Recommended monthly reserve</div>
-          <div className="text-[18px] font-semibold tabular-nums text-stone-900">{money(monthlyReserve)}/mo</div>
-        </div>
+      <div className="flex flex-col gap-2">
+        {tasks.map((t) => (
+          <TaskRow key={t.id} task={t} sys={systemById(t.systemId)} onComplete={onComplete} onPress={onPressTask} />
+        ))}
       </div>
+    </div>
+  );
+}
 
-      <div>
-        <div className="text-[12px] font-semibold text-stone-500 mb-1">Home health</div>
-        <div className="rounded-xl bg-white px-3" style={{ border: "1px solid #E0E8D3" }}>
-          {systems.map((s) => {
-            const status = systemStatus(s, tasks);
-            const meta = CATEGORY_META[s.category];
-            const Icon = meta.icon;
-            return (
-              <button
-                key={s.id}
-                onClick={() => onOpenSystem(s)}
-                className="w-full flex items-center justify-between py-2.5"
-                style={{ borderBottom: "1px solid #E7EEDB" }}
-              >
-                <div className="flex items-center gap-2">
-                  <Icon size={16} color="#5F5B50" />
-                  <span className="text-[13.5px] text-stone-800">{meta.label}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <StatusDot status={status} />
-                  <ChevronRight size={15} color="#B8B4A8" />
-                </div>
-              </button>
-            );
-          })}
-        </div>
+function OverdueTasksList({ tasks, systemById, onComplete, onPressTask }) {
+  return (
+    <div className="mb-5">
+      <div className="flex items-center justify-between mb-2">
+        <div className="text-[15px] font-bold text-stone-900">Overdue tasks</div>
+        <div className="text-[13px] text-stone-400">{tasks.length}</div>
       </div>
+      {tasks.length === 0 && (
+        <div className="rounded-xl bg-white px-3 py-3" style={{ border: "1px solid #E0E8D3" }}>
+          <div className="text-[13px] text-stone-400">Nothing overdue — nice work.</div>
+        </div>
+      )}
+      <div className="flex flex-col gap-2">
+        {tasks.map((t) => (
+          <TaskRow key={t.id} task={t} sys={systemById(t.systemId)} onComplete={onComplete} onPress={onPressTask} overdue />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const TASK_MENU_OPTIONS = [
+  { value: "complete", label: "Complete task" },
+  { value: "edit", label: "Edit task" },
+];
+
+export default function HomeScreen({ upcomingTasks, systemById, systems, tasks, profile, onOpenAccount, onOpenAssistant, onNavigate, onCompleteTask, onEditTask }) {
+  const [taskMenuTask, setTaskMenuTask] = useState(null);
+
+  function handleTaskMenuSelect(value) {
+    const t = taskMenuTask;
+    setTaskMenuTask(null);
+    if (!t) return;
+    if (value === "complete") onCompleteTask(t);
+    else onEditTask(t);
+  }
+
+  const activeSystems = systems.filter((s) => !s.archived);
+  const overdueCount = tasks.filter((t) => !t.completed && daysUntil(t.dueDate) < 0).length;
+  const isThisMonth = (dueDate) => {
+    const d = new Date(`${dueDate}T00:00:00`);
+    return d.getFullYear() === CURRENT_YEAR && d.getMonth() === CURRENT_MONTH;
+  };
+  // Mutually exclusive with the overdue list below: a task already overdue
+  // shows there instead, even if its due date also falls in this month.
+  const thisMonthTasks = upcomingTasks.filter((t) => isThisMonth(t.dueDate) && daysUntil(t.dueDate) >= 0);
+  const overdueTasks = upcomingTasks.filter((t) => daysUntil(t.dueDate) < 0);
+  // The "To-do" count: this month's tasks plus anything overdue (which may be
+  // from an earlier month) - not every open task regardless of when it's due.
+  const todoCount = thisMonthTasks.length + overdueTasks.length;
+
+  const systemsValue = activeSystems.reduce((s, sys) => s + (sys.replacementCost || 0), 0);
+  const estimatedValue = profile.propertyValue != null ? profile.propertyValue + systemsValue : null;
+
+  return (
+    <div>
+      <HomeHero
+        todoCount={todoCount}
+        overdueCount={overdueCount}
+        systemsCount={activeSystems.length}
+        profile={profile}
+        estimatedValue={estimatedValue}
+        onOpenAccount={onOpenAccount}
+        onOpenAssistant={onOpenAssistant}
+        onNavigate={onNavigate}
+      />
+
+      <UpcomingTasksList tasks={thisMonthTasks} systemById={systemById} onComplete={onCompleteTask} onPressTask={setTaskMenuTask} />
+      <OverdueTasksList tasks={overdueTasks} systemById={systemById} onComplete={onCompleteTask} onPressTask={setTaskMenuTask} />
+
+      <SelectModal
+        visible={!!taskMenuTask}
+        title={taskMenuTask?.title || "Task"}
+        options={TASK_MENU_OPTIONS}
+        selectedValue={null}
+        onSelect={handleTaskMenuSelect}
+        onClose={() => setTaskMenuTask(null)}
+      />
     </div>
   );
 }

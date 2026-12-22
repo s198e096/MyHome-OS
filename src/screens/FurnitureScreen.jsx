@@ -30,14 +30,14 @@ export default function FurnitureScreen({ furniture, onEdit, onAdd }) {
         <div key={room} className="mb-4">
           <div className="text-[12px] font-semibold text-stone-500 mb-1">{room}</div>
           <div className="rounded-xl bg-white px-3" style={{ border: "1px solid #E0E8D3" }}>
-            {furniture
-              .filter((f) => f.room === room)
-              .map((f) => (
+            {(() => {
+              const items = furniture.filter((f) => f.room === room);
+              return items.map((f, i) => (
                 <button
                   key={f.id}
                   onClick={() => onEdit(f)}
                   className="w-full flex items-center gap-3 py-2.5 text-left"
-                  style={{ borderBottom: "1px solid #E7EEDB" }}
+                  style={{ borderBottom: i < items.length - 1 ? "1px solid #E7EEDB" : "none" }}
                 >
                   {f.photoUrl ? (
                     <img
@@ -55,7 +55,8 @@ export default function FurnitureScreen({ furniture, onEdit, onAdd }) {
                   </div>
                   <div className="text-[13px] tabular-nums text-stone-800 flex-shrink-0">{money(f.value)}</div>
                 </button>
-              ))}
+              ));
+            })()}
           </div>
         </div>
       ))}

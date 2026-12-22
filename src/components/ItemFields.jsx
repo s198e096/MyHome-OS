@@ -1,11 +1,21 @@
 import { useState } from "react";
-import { Sparkles, Calculator } from "lucide-react";
+import { Sparkles, Calculator, Plus, X } from "lucide-react";
 import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, CATEGORY_META, ROOMS, FILTER_OPTIONS } from "../lib/constants.js";
+import { systemFields, CONDITION_OPTIONS } from "../lib/system-fields.js";
+import { scannedModelNumber, labelFillSummary } from "../lib/scan-result.js";
+import { manufactureDateToInstalled } from "../lib/manufacture-date.js";
 import { scanSystemLabel } from "../lib/db.js";
 import PhotoPicker from "./PhotoPicker.jsx";
+import MultiPhotoPicker from "./MultiPhotoPicker.jsx";
+
+// Tiles that only open a sub-picker (see SystemTypePicker) never get saved as
+// a real category, so editing an existing system shouldn't offer them.
+const GROUP_ONLY_CATEGORIES = new Set([
+  "hvac", "structure", "roof", "roof_ventilation", "plumbing", "electrical", "garage", "garden", "security", "fire_safety",
+]);
 
 export default function ItemFields({
-  kind, systems,
+  kind, systems, isEdit,
   title, setTitle,
   dueDate, setDueDate,
   amount, setAmount,
@@ -13,34 +23,64 @@ export default function ItemFields({
   systemId, setSystemId,
   docType, setDocType,
   photoUrl, setPhotoUrl,
+  sysPhotoUrls, setSysPhotoUrls,
   sysBrand, setSysBrand,
   sysModel, setSysModel,
+  sysSerial, setSysSerial,
   sysCategory, setSysCategory,
+  sysSystemType, setSysSystemType,
+  sysCondition, setSysCondition,
+  sysSize, setSysSize,
   sysLocation, setSysLocation,
   sysPurchaseDate, setSysPurchaseDate,
   sysPurchasePrice, setSysPurchasePrice,
   sysLifeYears, setSysLifeYears,
   sysReplacementCost, setSysReplacementCost,
   sysWarranty, setSysWarranty,
+  sysWarrantyRegistered, setSysWarrantyRegistered,
+  warrantyList, setWarrantyList,
   sysFilterSize, setSysFilterSize,
   sysManualUrl, setSysManualUrl,
 }) {
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState("");
+  const [scanNote, setScanNote] = useState(null);
+
+  const fields = kind === "system" ? systemFields(sysCategory, sysSystemType) : null;
 
   async function handleScan() {
     setScanning(true);
     setScanError("");
+    setScanNote(null);
     setSysManualUrl("");
     try {
-      const result = await scanSystemLabel(photoUrl);
-      if (result.brand) setSysBrand(result.brand);
-      if (result.model) setSysModel(result.model);
-      if (result.category) setSysCategory(result.category);
-      if (result.manualUrl) setSysManualUrl(result.manualUrl);
-      if (!result.brand && !result.model && !result.category) {
-        setScanError("Couldn't read the label clearly. Try a closer, well-lit photo, or fill it in manually.");
+      const result = await scanSystemLabel(sysPhotoUrls);
+      const filled = [];
+      if (result.brand) {
+        setSysBrand(result.brand);
+        filled.push("brand");
       }
+      if (result.model) {
+        setSysModel(scannedModelNumber(result.brand, result.model));
+        filled.push("model number");
+      }
+      if (result.serialNumber) {
+        setSysSerial(result.serialNumber);
+        filled.push("serial number");
+      }
+      if (result.category) setSysCategory(result.category);
+      if (result.manufactureDate) {
+        const installed = manufactureDateToInstalled(result.manufactureDate);
+        if (installed) {
+          setSysPurchaseDate(installed);
+          filled.push("install date");
+        }
+      }
+      if (result.manualUrl) setSysManualUrl(result.manualUrl);
+
+      const summary = labelFillSummary(filled, { foundModel: !!result.model, foundSerial: !!result.serialNumber });
+      if (summary) setScanNote(summary);
+      else setScanError("Couldn't read the label clearly. Try a closer, well-lit photo, or fill it in manually.");
     } catch {
       setScanError("AI scan failed. You can fill in the fields manually.");
     } finally {
@@ -139,51 +179,140 @@ export default function ItemFields({
 
       {kind === "system" && (
         <>
-          <PhotoPicker photoUrl={photoUrl} onChange={setPhotoUrl} />
-
-          {photoUrl && (
-            <button
-              type="button"
-              onClick={handleScan}
-              disabled={scanning}
-              className="w-full mb-3 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[12.5px] font-semibold"
-              style={{ background: ACCENT_YELLOW, color: PRIMARY, opacity: scanning ? 0.6 : 1 }}
+          {isEdit && (
+            <select
+              value={sysCategory}
+              onChange={(e) => {
+                setSysCategory(e.target.value);
+                setSysSystemType("");
+              }}
+              className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+              style={{ border: "1px solid #E0E8D3" }}
             >
-              <Sparkles size={15} />
-              {scanning ? "Reading label..." : "Auto-fill with AI"}
-            </button>
+              {Object.entries(CATEGORY_META)
+                .filter(([key]) => !GROUP_ONLY_CATEGORIES.has(key) || key === sysCategory)
+                .map(([key, meta]) => (
+                  <option key={key} value={key}>{meta.label}</option>
+                ))}
+            </select>
           )}
-          {scanError && <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{scanError}</div>}
-          {sysManualUrl && (
-            <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.green }}>
-              Found the owner's manual — it'll be attached to this system's Documents when you save.
+
+          {fields.photo !== false && (
+            <>
+              <MultiPhotoPicker
+                photoUrls={sysPhotoUrls}
+                onChange={setSysPhotoUrls}
+                max={typeof fields.photo === "string" ? 1 : undefined}
+                label={typeof fields.photo === "string" ? fields.photo : "Label photos"}
+              />
+
+              {sysPhotoUrls.length > 0 && fields.photo === undefined && (
+                <button
+                  type="button"
+                  onClick={handleScan}
+                  disabled={scanning}
+                  className="w-full mb-3 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[12.5px] font-semibold"
+                  style={{ background: ACCENT_YELLOW, color: PRIMARY, opacity: scanning ? 0.6 : 1 }}
+                >
+                  <Sparkles size={15} />
+                  {scanning ? "Reading label..." : "Auto-fill with AI"}
+                </button>
+              )}
+              {scanNote && (
+                <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.green }}>
+                  {scanNote.message}
+                  {scanNote.hint && <div className="mt-0.5">{scanNote.hint}</div>}
+                </div>
+              )}
+              {scanError && <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{scanError}</div>}
+              {sysManualUrl && (
+                <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.green }}>
+                  Found the owner's manual — it'll be attached to this system's Documents when you save.
+                </div>
+              )}
+            </>
+          )}
+
+          {fields.brand && (
+            <input
+              value={sysBrand}
+              onChange={(e) => setSysBrand(e.target.value)}
+              placeholder={fields.brand.placeholder}
+              className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+              style={{ border: "1px solid #E0E8D3" }}
+            />
+          )}
+          {fields.model && (
+            <input
+              value={sysModel}
+              onChange={(e) => setSysModel(e.target.value)}
+              placeholder={fields.model.placeholder}
+              className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+              style={{ border: "1px solid #E0E8D3" }}
+            />
+          )}
+          {fields.serial && (
+            <input
+              value={sysSerial}
+              onChange={(e) => setSysSerial(e.target.value)}
+              placeholder={fields.serial.placeholder}
+              className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+              style={{ border: "1px solid #E0E8D3" }}
+            />
+          )}
+
+          {fields.typeField && (
+            <>
+              <div className="text-[11px] text-stone-500 mb-1">{fields.typeField.label}</div>
+              <select
+                value={sysSystemType}
+                onChange={(e) => setSysSystemType(e.target.value)}
+                className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+                style={{ border: "1px solid #E0E8D3" }}
+              >
+                <option value="">Select...</option>
+                {fields.typeField.options.map((o) => (
+                  <option key={o.key} value={o.key}>{o.label}</option>
+                ))}
+              </select>
+            </>
+          )}
+
+          {fields.condition && (
+            <div className="mb-2">
+              <div className="text-[11px] text-stone-500 mb-1">Condition</div>
+              <div className="flex flex-wrap gap-2">
+                {CONDITION_OPTIONS.map((o) => {
+                  const selected = sysCondition === o.key;
+                  return (
+                    <button
+                      key={o.key}
+                      type="button"
+                      onClick={() => setSysCondition(o.key)}
+                      className="rounded-full px-3 py-1.5 text-[12.5px] font-semibold"
+                      style={{
+                        background: selected ? PRIMARY : "white",
+                        color: selected ? "white" : "#5F5B50",
+                        border: selected ? "none" : "1px solid #D8D5CB",
+                      }}
+                    >
+                      {o.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
-          <input
-            value={sysBrand}
-            onChange={(e) => setSysBrand(e.target.value)}
-            placeholder="Brand (e.g. Carrier)"
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
-            style={{ border: "1px solid #E0E8D3" }}
-          />
-          <input
-            value={sysModel}
-            onChange={(e) => setSysModel(e.target.value)}
-            placeholder="Model (e.g. Infinity)"
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
-            style={{ border: "1px solid #E0E8D3" }}
-          />
-          <select
-            value={sysCategory}
-            onChange={(e) => setSysCategory(e.target.value)}
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
-            style={{ border: "1px solid #E0E8D3" }}
-          >
-            {Object.entries(CATEGORY_META).filter(([key]) => key !== "hvac").map(([key, meta]) => (
-              <option key={key} value={key}>{meta.label}</option>
-            ))}
-          </select>
+          {fields.size && (
+            <input
+              value={sysSize}
+              onChange={(e) => setSysSize(e.target.value)}
+              placeholder={fields.size.placeholder}
+              className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+              style={{ border: "1px solid #E0E8D3" }}
+            />
+          )}
 
           {sysCategory === "hvac_indoor" && (
             <div className="rounded-xl bg-white p-3 mb-2" style={{ border: "1px solid #E0E8D3" }}>
@@ -219,13 +348,15 @@ export default function ItemFields({
             </div>
           )}
 
-          <input
-            value={sysLocation}
-            onChange={(e) => setSysLocation(e.target.value)}
-            placeholder="Location (e.g. Attic, Garage, Kitchen)"
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
-            style={{ border: "1px solid #E0E8D3" }}
-          />
+          {fields.location && (
+            <input
+              value={sysLocation}
+              onChange={(e) => setSysLocation(e.target.value)}
+              placeholder="Location (e.g. Attic, Garage, Kitchen)"
+              className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+              style={{ border: "1px solid #E0E8D3" }}
+            />
+          )}
 
           <div className="text-[11px] text-stone-500 mb-1">Purchase date</div>
           <input
@@ -269,6 +400,57 @@ export default function ItemFields({
             className="w-full mb-3 px-3 py-2 rounded-lg text-[13.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           />
+
+          <div className="text-[13px] font-semibold text-stone-800 mb-2">Warranties (optional)</div>
+          {warrantyList.map((w, i) => (
+            <div key={i} className="rounded-lg p-2 mb-2" style={{ border: "1px solid #E0E8D3" }}>
+              <div className="flex items-center gap-2 mb-2">
+                <input
+                  value={w.type}
+                  onChange={(e) => setWarrantyList((ws) => ws.map((row, j) => (j === i ? { ...row, type: e.target.value } : row)))}
+                  placeholder="Type (e.g. Parts, Labor, Compressor)"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-lg text-[13px]"
+                  style={{ border: "1px solid #E0E8D3" }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setWarrantyList((ws) => ws.filter((_, j) => j !== i))}
+                  className="flex-shrink-0 rounded-full p-1.5"
+                  style={{ background: "#F5F8F0" }}
+                  aria-label="Remove warranty"
+                >
+                  <X size={14} color="#5F5B50" />
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={w.expirationDate}
+                  onChange={(e) => setWarrantyList((ws) => ws.map((row, j) => (j === i ? { ...row, expirationDate: e.target.value, estimated: false } : row)))}
+                  className="flex-1 min-w-0 px-3 py-2 rounded-lg text-[13px]"
+                  style={{ border: "1px solid #E0E8D3" }}
+                />
+                {w.estimated && <span className="flex-shrink-0 text-[11px] text-stone-400">Estimated</span>}
+              </div>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => setWarrantyList((ws) => [...ws, { type: "General", expirationDate: "", estimated: false }])}
+            className="w-full mb-3 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[12.5px] font-semibold"
+            style={{ border: "1px solid #D8D5CB", color: PRIMARY }}
+          >
+            <Plus size={14} /> Add warranty
+          </button>
+
+          <label className="flex items-center gap-2 mb-3 text-[12.5px] text-stone-700">
+            <input
+              type="checkbox"
+              checked={sysWarrantyRegistered}
+              onChange={(e) => setSysWarrantyRegistered(e.target.checked)}
+            />
+            Registered with the manufacturer
+          </label>
         </>
       )}
 
