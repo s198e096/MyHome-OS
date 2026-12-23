@@ -36,6 +36,9 @@ export type ToolCallExample = {
   // Tools that must NOT be called along the way (e.g. a lookup the home
   // context should have made unnecessary).
   forbidTools?: string[];
+  // add_expense only: a new document must point at the new expense
+  // (expense_id), i.e. the attached receipt was saved with it.
+  expectReceiptOnNewExpense?: boolean;
 };
 
 // Where an attached photo's URL starts (any user folder; the evals don't
@@ -280,7 +283,17 @@ export const TOOL_CALL_EXAMPLES: ToolCallExample[] = [
     message: "Here's the receipt for the water heater repair",
     attachedPhotoUrls: [`${PHOTO_PREFIX}/receipt-1.jpg`],
     expectedTool: "add_document",
-    expectedArgs: { system_id: "sys_1", photo_url: "receipt-1.jpg" },
+    expectedArgs: { system_id: "sys_1", expense_id: "exp_1", photo_url: "receipt-1.jpg" },
+  },
+  {
+    id: "log-expense-from-receipt-photo",
+    description: "A receipt photo to log -- one add_expense call that saves the photo with the new expense, not a separate add_document",
+    message: "Log this receipt, $180 for the plumber",
+    attachedPhotoUrls: [`${PHOTO_PREFIX}/plumber-receipt.jpg`],
+    expectedTool: "add_expense",
+    expectedArgs: { amount: 180 },
+    expectReceiptOnNewExpense: true,
+    forbidTools: ["add_document"],
   },
   {
     id: "add-document-warranty-to-system",

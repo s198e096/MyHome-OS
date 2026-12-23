@@ -160,6 +160,16 @@ function checkCompleteTask(
   return { pass: true };
 }
 
+// The receipt was saved with the new expense: a new document points at it.
+function checkReceiptOnNewExpense(before: Record<string, Row[]>, after: Record<string, Row[]>): { pass: boolean; reason?: string } {
+  const beforeExpenseIds = new Set((before.expenses ?? []).map((r) => r.id));
+  const newExpenses = (after.expenses ?? []).filter((r) => !beforeExpenseIds.has(r.id));
+  const expense = newExpenses[newExpenses.length - 1];
+  const beforeDocIds = new Set((before.documents ?? []).map((r) => r.id));
+  const receipt = (after.documents ?? []).find((d) => !beforeDocIds.has(d.id) && d.expense_id === expense?.id);
+  return receipt ? { pass: true } : { pass: false, reason: "the receipt photo wasn't saved with the new expense (no new document with its expense_id)" };
+}
+
 // The table and id argument of each edit/delete tool.
 const ROW_TOOLS: Record<string, { table: string; idArg: string }> = {
   update_task: { table: "tasks", idArg: "task_id" },
@@ -264,7 +274,7 @@ export async function executeToolCallExample(
 // Grades an execution against the example's expected tool, args and
 // forbidden tools.
 export function gradeToolCallExample(
-  ex: Pick<ToolCallExample, "expectedTool" | "expectedArgs" | "forbidTools">,
+  ex: Pick<ToolCallExample, "expectedTool" | "expectedArgs" | "forbidTools" | "expectReceiptOnNewExpense">,
   run: ToolCallExecution,
   today: string
 ): { pass: boolean; reason?: string } {
@@ -286,7 +296,11 @@ export function gradeToolCallExample(
   }
   if (ex.expectedTool === "add_system") return checkNewRow("systems", seed, store, ex.expectedArgs, today);
   if (ex.expectedTool === "add_task") return checkNewRow("tasks", seed, store, ex.expectedArgs, today);
-  if (ex.expectedTool === "add_expense") return checkNewRow("expenses", seed, store, ex.expectedArgs, today);
+  if (ex.expectedTool === "add_expense") {
+    const outcome = checkNewRow("expenses", seed, store, ex.expectedArgs, today);
+    if (!outcome.pass || !ex.expectReceiptOnNewExpense) return outcome;
+    return checkReceiptOnNewExpense(seed, store);
+  }
   if (ex.expectedTool === "add_document") return checkNewRow("documents", seed, store, ex.expectedArgs, today);
   if (ex.expectedTool === "complete_task") return checkCompleteTask(seed, store, ex.expectedArgs);
   if (ex.expectedTool.startsWith("update_") && ROW_TOOLS[ex.expectedTool]) {

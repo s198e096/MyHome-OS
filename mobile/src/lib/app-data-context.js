@@ -36,7 +36,7 @@ export function useAppData() {
   return value;
 }
 
-const NO_AI_USAGE = { chatUsed: 0, chatResetsAt: null, fillUsed: 0 };
+const NO_AI_USAGE = { chatTokensUsed: 0, chatResetsAt: null, fillUsed: 0 };
 
 export function AppDataProvider({ children }) {
   const { session, signOut } = useSession();
@@ -243,7 +243,7 @@ export function AppDataProvider({ children }) {
       // its own "Maintenance Invoices" document category rather than
       // "Receipt", since it's evidence of a job done, not a purchase.
       if (cost.receiptPhotoUrl) {
-        await addDocument(t?.title ? `${t.title} Invoice` : "Maintenance Invoice", "Maintenance Invoice", t?.systemId || null, cost.receiptPhotoUrl, id);
+        await addDocument(t?.title ? `${t.title} Invoice` : "Maintenance Invoice", "Maintenance Invoice", t?.systemId || null, cost.receiptPhotoUrl, id, created.id);
       }
     }
     await toggleTask(id, date);
@@ -323,10 +323,14 @@ export function AppDataProvider({ children }) {
   async function deleteExpense(id) {
     await db.expenses.remove(id);
     setExpenses((es) => es.filter((e) => e.id !== id));
+    // Its receipt stays in Documents; the database unlinks it (on delete set
+    // null), so mirror that locally.
+    setDocuments((ds) => ds.map((d) => (d.expenseId === id ? { ...d, expenseId: null } : d)));
   }
 
-  async function addDocument(label, type, systemId, photoUrl, taskId) {
-    const created = await db.documents.add({ label, type, systemId, photoUrl: photoUrl || null, taskId: taskId || null });
+  // `expenseId`: the expense this is the receipt for, so the expense shows it.
+  async function addDocument(label, type, systemId, photoUrl, taskId, expenseId) {
+    const created = await db.documents.add({ label, type, systemId, photoUrl: photoUrl || null, taskId: taskId || null, expenseId: expenseId || null });
     setDocuments((ds) => [...ds, created]);
     return created;
   }

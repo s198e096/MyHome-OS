@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Anything token usage</title>
+<!--
+  Admin dashboard: Ask Anything token use per user per day.
+
+  Open this file in a browser and sign in with an account listed in
+  public.admin_users (see supabase/migrations/0040_admin_token_dashboard.sql).
+  The data comes from the admin_ai_token_usage database function, which
+  refuses anyone else, so the page itself holds nothing secret: the Supabase
+  URL and publishable key it asks for once are the same public values the app
+  ships with (EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY),
+  kept in this browser's localStorage.
+
+  Days are UTC days. The free limit is 100,000 tokens per rolling 24 hours,
+  so the limit line on a user's chart is a guide, not the exact rule.
+-->
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f6f6f4;
+    --surface-1: #ffffff;
+    --border: #e4e4e0;
+    --grid: #ececea;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --series-1: #257de0;
+    --series-1-hover: #1b64be;
+    --selected-row: #eef5fd;
+    --critical: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #111111;
+      --surface-1: #191919;
+      --border: #2c2c2c;
+      --grid: #262626;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --series-1: #338ced;
+      --series-1-hover: #6aabf1;
+      --selected-row: #1c2a3b;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page: #111111;
+    --surface-1: #191919;
+    --border: #2c2c2c;
+    --grid: #262626;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --series-1-hover: #6aabf1;
+    --selected-row: #1c2a3b;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viz-root {
+    min-height: 100vh;
+    background: var(--page);
+    color: var(--text-primary);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 24px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 4px; }
+  .muted { color: var(--text-secondary); }
+  .small { font-size: 12px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .controls { margin-bottom: 16px; }
+  button, select, input {
+    font: inherit; color: var(--text-primary); background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
+  }
+  button { cursor: pointer; }
+  button.chip[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+  button.link { border: none; background: none; padding: 0; color: var(--series-1); text-decoration: underline; }
+  input { width: 100%; }
+  label { display: block; font-size: 12px; color: var(--text-secondary); margin: 10px 0 4px; }
+  .form { max-width: 420px; }
+  .error { color: var(--critical); margin-top: 8px; white-space: pre-wrap; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .tile .value { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .chart { position: relative; width: 100%; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart .bar { fill: var(--series-1); }
+  .chart .hit { fill: transparent; cursor: pointer; }
+  .chart .hit:hover + .bar, .chart .bar.selected { fill: var(--series-1-hover); }
+  .chart .gridline { stroke: var(--grid); stroke-width: 1; }
+  .chart .axis-text { fill: var(--text-secondary); font-size: 11px; }
+  .chart .ref { stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .chart .ref-text { fill: var(--text-secondary); font-size: 11px; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.12); white-space: nowrap; display: none; z-index: 2;
+  }
+  .tooltip b { font-variant-numeric: tabular-nums; }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  th:first-child, td:first-child { text-align: left; }
+  td.plan, th.plan { text-align: left; }
+  tbody tr.clickable { cursor: pointer; }
+  tbody tr.clickable:hover, tbody tr.selected { background: var(--selected-row); }
+  .table-scroll { overflow-x: auto; }
+  .empty { padding: 24px 0; text-align: center; color: var(--text-secondary); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Ask Anything token usage</h1>
+      <div class="muted small">Per user, per day (UTC). Free limit: 100,000 tokens per rolling 24 hours.</div>
+    </div>
+    <div class="row small" id="session-bar">
+      <span class="muted" id="signed-in-as"></span>
+      <button id="sign-out" class="hidden">Sign out</button>
+      <button id="reset-config" class="link">Change project</button>
+    </div>
+  </header>
+
+  <!-- 1. Supabase project (asked once) -->
+  <section class="card form hidden" id="config-view">
+    <h2>Connect to your Supabase project</h2>
+    <div class="muted small">The same public values the app uses (EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY). Saved in this browser only.</div>
+    <label for="cfg-url">Project URL</label>
+    <input id="cfg-url" placeholder="https://xxxx.supabase.co" autocomplete="off">
+    <label for="cfg-key">Publishable (anon) key</label>
+    <input id="cfg-key" placeholder="sb_publishable_… or eyJ…" autocomplete="off">
+    <div class="row" style="margin-top:12px"><button id="cfg-save">Save</button></div>
+    <div class="error" id="cfg-error"></div>
+  </section>
+
+  <!-- 2. Sign in -->
+  <section class="card form hidden" id="signin-view">
+    <h2>Sign in</h2>
+    <div class="muted small">Use an account listed in public.admin_users.</div>
+    <label for="si-email">Email</label>
+    <input id="si-email" type="email" autocomplete="username">
+    <label for="si-password">Password</label>
+    <input id="si-password" type="password" autocomplete="current-password">
+    <div class="row" style="margin-top:12px"><button id="si-submit">Sign in</button></div>
+    <div class="error" id="si-error"></div>
+  </section>
+
+  <!-- 3. Dashboard -->
+  <section class="hidden" id="dash-view">
+    <div class="row controls" role="group" aria-label="Date range">
+      <span class="muted small">Range:</span>
+      <button class="chip" data-days="7">7 days</button>
+      <button class="chip" data-days="14">14 days</button>
+      <button class="chip" data-days="30">30 days</button>
+      <button class="chip" data-days="90">90 days</button>
+      <button id="refresh" style="margin-left:auto">Refresh</button>
+    </div>
+    <div class="error" id="dash-error"></div>
+
+    <div class="tiles">
+      <div class="tile"><div class="muted small">Total tokens</div><div class="value" id="t-total">–</div></div>
+      <div class="tile"><div class="muted small">Users with requests</div><div class="value" id="t-users">–</div></div>
+      <div class="tile"><div class="muted small">Requests</div><div class="value" id="t-requests">–</div></div>
+      <div class="tile"><div class="muted small">Avg tokens per request</div><div class="value" id="t-avg">–</div></div>
+    </div>
+
+    <div class="card">
+      <h2>All users, tokens per day</h2>
+      <div class="muted small">Click a day to see its users below.</div>
+      <div class="chart" id="chart-all"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h2>Users on <span id="day-title"></span></h2>
+          <div class="muted small">Click a user to see their days.</div>
+        </div>
+        <div class="row">
+          <label for="day-select" style="margin:0">Day</label>
+          <select id="day-select"></select>
+        </div>
+      </div>
+      <div class="table-scroll"><table id="day-table"></table></div>
+    </div>
+
+    <div class="card" id="user-card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h2>One user over time</h2>
+          <div class="muted small" id="user-summary"></div>
+        </div>
+        <div class="row">
+          <label for="user-select" style="margin:0">User</label>
+          <select id="user-select"></select>
+        </div>
+      </div>
+      <div class="chart" id="chart-user"></div>
+      <div class="table-scroll"><table id="user-table"></table></div>
+    </div>
+  </section>
+
+</div>
+</div>
+
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const FREE_TOKEN_LIMIT = 100000;
+const CONFIG_KEY = "tokenDashboard.config";
+
+const $ = (id) => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle("hidden", !on);
+const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+const compact = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : String(n));
+
+// Builds an element with text content only: emails are user-entered, so
+// nothing from the data is ever inserted as HTML.
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for (const c of children) node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return node;
+}
+
+// ---------- dates (UTC days) ----------
+const isoDay = (d) => d.toISOString().slice(0, 10);
+const todayUTC = () => isoDay(new Date());
+function addDays(day, n) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return isoDay(d);
+}
+function daysBetween(from, to) {
+  const out = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+const shortDay = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const longDay = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+// ---------- state ----------
+let supabase = null;
+const state = { rangeDays: 14, rows: [], days: [], selectedDay: null, selectedUser: null };
+
+// ---------- bar chart ----------
+// data: [{ key, label, value, tooltip: [lines] }]. One series, so one color
+// and no legend; the tables below are the table view.
+function niceMax(v) {
+  if (v <= 0) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+function barPath(x, y, w, h, r) {
+  if (h <= 0) return "";
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function renderBarChart(container, data, { refLine = null, selectedKey = null, onSelect = null } = {}) {
+  container.replaceChildren();
+  const width = Math.max(320, container.clientWidth);
+  const height = 220;
+  const m = { top: 16, right: refLine ? 96 : 12, bottom: 28, left: 48 };
+  const plotW = width - m.left - m.right;
+  const plotH = height - m.top - m.bottom;
+  const maxVal = niceMax(Math.max(...data.map((d) => d.value), refLine ? refLine.value : 0));
+  const yOf = (v) => m.top + plotH - (v / maxVal) * plotH;
+
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("height", height);
+  svg.setAttribute("role", "img");
+  const add = (parent, tag, attrs, text) => {
+    const n = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (text !== undefined) n.textContent = text;
+    parent.append(n);
+    return n;
+  };
+
+  for (let i = 0; i <= 4; i++) {
+    const v = (maxVal / 4) * i;
+    const y = yOf(v);
+    add(svg, "line", { class: "gridline", x1: m.left, x2: m.left + plotW, y1: y, y2: y });
+    add(svg, "text", { class: "axis-text", x: m.left - 8, y: y + 4, "text-anchor": "end" }, compact(v));
+  }
+
+  const band = plotW / data.length;
+  const barW = Math.max(2, Math.min(24, band * 0.6));
+  const labelEvery = Math.ceil(data.length / Math.max(1, Math.floor(plotW / 56)));
+  const tooltip = el("div", { class: "tooltip" });
+
+  data.forEach((d, i) => {
+    const cx = m.left + band * i + band / 2;
+    const y = yOf(d.value);
+    // Hit target: the whole column band, bigger than the bar.
+    const hit = add(svg, "rect", { class: "hit", x: m.left + band * i, y: m.top, width: band, height: plotH });
+    add(svg, "path", { class: `bar${d.key === selectedKey ? " selected" : ""}`, d: barPath(cx - barW / 2, y, barW, m.top + plotH - y, 4) });
+    if (i % labelEvery === 0) add(svg, "text", { class: "axis-text", x: cx, y: height - 8, "text-anchor": "middle" }, d.label);
+
+    const showTip = () => {
+      tooltip.replaceChildren(...d.tooltip.map((line, j) => el("div", {}, j === 0 ? el("b", {}, line) : line)));
+      tooltip.style.display = "block";
+      const tw = tooltip.offsetWidth;
+      tooltip.style.left = `${Math.min(Math.max(0, (cx / width) * container.clientWidth - tw / 2), container.clientWidth - tw)}px`;
+      tooltip.style.top = `${Math.max(0, (y / height) * height - 52)}px`;
+    };
+    hit.addEventListener("mouseenter", showTip);
+    hit.addEventListener("mouseleave", () => (tooltip.style.display = "none"));
+    if (onSelect) hit.addEventListener("click", () => onSelect(d.key));
+  });
+
+  if (refLine) {
+    const y = yOf(refLine.value);
+    add(svg, "line", { class: "ref", x1: m.left, x2: m.left + plotW, y1: y, y2: y });
+    add(svg, "text", { class: "ref-text", x: m.left + plotW + 6, y: y + 4 }, `${refLine.label} ${compact(refLine.value)}`);
+  }
+
+  container.append(svg, tooltip);
+}
+
+// ---------- tables ----------
+const TOKEN_COLS = [
+  ["requests", "Requests"],
+  ["input_tokens", "Input"],
+  ["cached_input_tokens", "Cached input"],
+  ["output_tokens", "Output"],
+  ["reasoning_tokens", "Reasoning"],
+  ["total_tokens", "Total"],
+];
+const pctOfLimit = (r) => (r.plan === "free" ? `${((100 * r.total_tokens) / FREE_TOKEN_LIMIT).toFixed(1)}%` : "–");
+
+function renderDayTable() {
+  const day = state.selectedDay;
+  $("day-title").textContent = day ? longDay(day) : "–";
+  const rows = state.rows.filter((r) => r.day === day).sort((a, b) => b.total_tokens - a.total_tokens);
+  const table = $("day-table");
+  table.replaceChildren(
+    el("thead", {}, el("tr", {},
+      el("th", {}, "User"), el("th", { class: "plan" }, "Plan"),
+      ...TOKEN_COLS.map(([, h]) => el("th", {}, h)),
+      el("th", { title: "Of the free plan's 100,000 tokens (that day only; the real limit is rolling 24 hours)" }, "% of free limit"),
+    )),
+    el("tbody", {}, ...(rows.length
+      ? rows.map((r) => el("tr", {
+          class: `clickable${r.user_id === state.selectedUser ? " selected" : ""}`,
+          onclick: () => selectUser(r.user_id, true),
+        },
+          el("td", {}, r.email || r.user_id), el("td", { class: "plan" }, r.plan),
+          ...TOKEN_COLS.map(([k]) => el("td", {}, fmt(r[k]))),
+          el("td", {}, pctOfLimit(r)),
+        ))
+      : [el("tr", {}, el("td", { colspan: 9, class: "empty" }, "No Ask Anything requests on this day."))])),
+  );
+}
+
+function usersInRange() {
+  const byUser = new Map();
+  for (const r of state.rows) {
+    const u = byUser.get(r.user_id) || { user_id: r.user_id, email: r.email, plan: r.plan, total: 0 };
+    u.total += r.total_tokens;
+    byUser.set(r.user_id, u);
+  }
+  return [...byUser.values()].sort((a, b) => b.total - a.total);
+}
+
+function renderUser() {
+  const users = usersInRange();
+  const select = $("user-select");
+  select.replaceChildren(...users.map((u) => el("option", { value: u.user_id }, `${u.email || u.user_id} (${compact(u.total)})`)));
+  if (!users.some((u) => u.user_id === state.selectedUser)) state.selectedUser = users[0]?.user_id ?? null;
+  show("user-card", !!state.selectedUser);
+  if (!state.selectedUser) return;
+  select.value = state.selectedUser;
+
+  const user = users.find((u) => u.user_id === state.selectedUser);
+  const byDay = new Map(state.rows.filter((r) => r.user_id === state.selectedUser).map((r) => [r.day, r]));
+  const perDay = state.days.map((day) => byDay.get(day) || { day, requests: 0, input_tokens: 0, cached_input_tokens: 0, output_tokens: 0, reasoning_tokens: 0, total_tokens: 0 });
+  const activeDays = perDay.filter((d) => d.requests > 0);
+  const total = activeDays.reduce((n, d) => n + d.total_tokens, 0);
+  const peak = activeDays.reduce((best, d) => (d.total_tokens > (best?.total_tokens ?? -1) ? d : best), null);
+  $("user-summary").textContent =
+    `${user.email || user.user_id} · ${user.plan} plan · ${fmt(total)} tokens over ${activeDays.length} active day${activeDays.length === 1 ? "" : "s"}` +
+    (peak ? ` · busiest ${shortDay(peak.day)} (${fmt(peak.total_tokens)})` : "");
+
+  renderBarChart($("chart-user"),
+    perDay.map((d) => ({
+      key: d.day, label: shortDay(d.day), value: d.total_tokens,
+      tooltip: [`${fmt(d.total_tokens)} tokens`, longDay(d.day), `${fmt(d.requests)} request${d.requests === 1 ? "" : "s"}`],
+    })),
+    { refLine: user.plan === "free" ? { value: FREE_TOKEN_LIMIT, label: "Free limit" } : null, selectedKey: state.selectedDay, onSelect: selectDay },
+  );
+
+  $("user-table").replaceChildren(
+    el("thead", {}, el("tr", {}, el("th", {}, "Day"), ...TOKEN_COLS.map(([, h]) => el("th", {}, h)), el("th", {}, "% of free limit"))),
+    el("tbody", {}, ...[...activeDays].reverse().map((d) =>
+      el("tr", { class: `clickable${d.day === state.selectedDay ? " selected" : ""}`, onclick: () => selectDay(d.day) },
+        el("td", {}, longDay(d.day)),
+        ...TOKEN_COLS.map(([k]) => el("td", {}, fmt(d[k]))),
+        el("td", {}, user.plan === "free" ? pctOfLimit({ ...d, plan: "free" }) : "–"),
+      ))),
+  );
+}
+
+function renderAll() {
+  const rows = state.rows;
+  const total = rows.reduce((n, r) => n + r.total_tokens, 0);
+  const requests = rows.reduce((n, r) => n + r.requests, 0);
+  $("t-total").textContent = fmt(total);
+  $("t-users").textContent = fmt(new Set(rows.map((r) => r.user_id)).size);
+  $("t-requests").textContent = fmt(requests);
+  $("t-avg").textContent = requests ? fmt(Math.round(total / requests)) : "–";
+
+  const byDay = new Map(state.days.map((d) => [d, { tokens: 0, requests: 0, users: 0 }]));
+  for (const r of rows) {
+    const d = byDay.get(r.day);
+    if (!d) continue;
+    d.tokens += r.total_tokens; d.requests += r.requests; d.users += 1;
+  }
+  renderBarChart($("chart-all"),
+    state.days.map((day) => {
+      const d = byDay.get(day);
+      return {
+        key: day, label: shortDay(day), value: d.tokens,
+        tooltip: [`${fmt(d.tokens)} tokens`, longDay(day), `${fmt(d.users)} user${d.users === 1 ? "" : "s"}, ${fmt(d.requests)} request${d.requests === 1 ? "" : "s"}`],
+      };
+    }),
+    { selectedKey: state.selectedDay, onSelect: selectDay },
+  );
+
+  $("day-select").replaceChildren(...[...state.days].reverse().map((day) => el("option", { value: day }, longDay(day))));
+  $("day-select").value = state.selectedDay;
+  renderDayTable();
+  renderUser();
+}
+
+function selectDay(day) {
+  state.selectedDay = day;
+  renderAll();
+}
+function selectUser(userId, scroll) {
+  state.selectedUser = userId;
+  renderDayTable();
+  renderUser();
+  if (scroll) $("user-card").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ---------- data ----------
+async function load() {
+  $("dash-error").textContent = "";
+  const to = todayUTC();
+  const from = addDays(to, -(state.rangeDays - 1));
+  state.days = daysBetween(from, to);
+  document.querySelectorAll("button.chip").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.days) === state.rangeDays)));
+
+  const { data, error } = await supabase.rpc("admin_ai_token_usage", { p_from: from, p_to: to });
+  if (error) {
+    $("dash-error").textContent = error.message === "Not allowed"
+      ? "This account isn't an admin. Add it to public.admin_users (see migration 0040)."
+      : `Couldn't load usage: ${error.message}`;
+    state.rows = [];
+  } else {
+    state.rows = data.map((r) => ({
+      ...r,
+      requests: Number(r.requests), input_tokens: Number(r.input_tokens), cached_input_tokens: Number(r.cached_input_tokens),
+      output_tokens: Number(r.output_tokens), reasoning_tokens: Number(r.reasoning_tokens), total_tokens: Number(r.total_tokens),
+    }));
+  }
+  if (!state.days.includes(state.selectedDay)) {
+    // Default to the latest day that has data, else today.
+    state.selectedDay = state.rows.length ? state.rows.map((r) => r.day).sort().at(-1) : to;
+  }
+  renderAll();
+}
+
+// ---------- views ----------
+async function route() {
+  const config = JSON.parse(localStorage.getItem(CONFIG_KEY) || "null");
+  show("config-view", !config);
+  show("reset-config", !!config);
+  if (!config) { show("signin-view", false); show("dash-view", false); show("sign-out", false); $("signed-in-as").textContent = ""; return; }
+
+  if (!supabase) supabase = createClient(config.url, config.key, { auth: { persistSession: true, storageKey: "tokenDashboard.auth" } });
+  const { data: { session } } = await supabase.auth.getSession();
+  show("signin-view", !session);
+  show("dash-view", !!session);
+  show("sign-out", !!session);
+  $("signed-in-as").textContent = session ? `Signed in as ${session.user.email}` : "";
+  if (session) await load();
+}
+
+$("cfg-save").addEventListener("click", () => {
+  const url = $("cfg-url").value.trim().replace(/\/+$/, "");
+  const key = $("cfg-key").value.trim();
+  if (!/^https:\/\/.+/.test(url) || !key) { $("cfg-error").textContent = "Enter the project URL (https://…) and the publishable key."; return; }
+  localStorage.setItem(CONFIG_KEY, JSON.stringify({ url, key }));
+  route();
+});
+$("reset-config").addEventListener("click", async () => {
+  if (supabase) await supabase.auth.signOut();
+  supabase = null;
+  localStorage.removeItem(CONFIG_KEY);
+  route();
+});
+$("si-submit").addEventListener("click", async () => {
+  $("si-error").textContent = "";
+  const { error } = await supabase.auth.signInWithPassword({ email: $("si-email").value.trim(), password: $("si-password").value });
+  if (error) { $("si-error").textContent = error.message; return; }
+  $("si-password").value = "";
+  route();
+});
+$("si-password").addEventListener("keydown", (e) => { if (e.key === "Enter") $("si-submit").click(); });
+$("sign-out").addEventListener("click", async () => { await supabase.auth.signOut(); route(); });
+$("refresh").addEventListener("click", load);
+document.querySelectorAll("button.chip").forEach((b) => b.addEventListener("click", () => { state.rangeDays = Number(b.dataset.days); load(); }));
+$("day-select").addEventListener("change", (e) => selectDay(e.target.value));
+$("user-select").addEventListener("change", (e) => selectUser(e.target.value, false));
+
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => state.rows && !$("dash-view").classList.contains("hidden") && renderAll(), 150); });
+
+route();
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@ import * as Linking from "expo-linking";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { supabase } from "./supabase.js";
 import { storedPhotoPath } from "./manual-links.js";
+import { FREE_AI_CHAT_TOKEN_LIMIT } from "./constants.js";
 
 const rowToSystem = (r) => ({
   id: r.id,
@@ -114,6 +115,8 @@ const rowToDocument = (r) => ({
   id: r.id,
   systemId: r.system_id,
   taskId: r.task_id,
+  // The expense this is the receipt for, if any (migration 0038).
+  expenseId: r.expense_id || null,
   type: r.type,
   label: r.label,
   photoUrl: r.photo_url,
@@ -122,6 +125,7 @@ const rowToDocument = (r) => ({
 const documentToRow = (d) => ({
   system_id: d.systemId || null,
   task_id: d.taskId || null,
+  expense_id: d.expenseId || null,
   type: d.type,
   label: d.label,
   photo_url: d.photoUrl || null,
@@ -447,17 +451,31 @@ export async function loadPlan(userId) {
 }
 
 // How much of the Free plan's AI allowance the signed-in user has used:
-// questions asked in the last 24 hours (and when the oldest one frees up) and
-// AI auto-fills used in total. Read-only - the edge functions write these rows,
-// and only for Free accounts, so a paid account just comes back as zeros.
+// Ask Anything tokens over the last 24 hours (and when enough of them age out
+// to be under the limit again), and AI auto-fills used in total. Read-only -
+// the edge functions write these rows. Same rules as claim_ai_use (migration
+// 0039), which is what actually enforces the limit.
 export async function loadAiUsage() {
-  const { data, error } = await supabase.from("ai_usage").select("kind, used_at").order("used_at", { ascending: true });
+  const { data, error } = await supabase.from("ai_usage").select("kind, used_at, total_tokens").order("used_at", { ascending: true });
   if (error) throw error;
   const DAY = 24 * 60 * 60 * 1000;
   const chat = data.filter((r) => r.kind === "chat" && new Date(r.used_at).getTime() > Date.now() - DAY);
+  const chatTokensUsed = chat.reduce((sum, r) => sum + (r.total_tokens || 0), 0);
+  // Oldest first: once the oldest requests age out, is what's left under the limit?
+  let chatResetsAt = null;
+  if (chatTokensUsed >= FREE_AI_CHAT_TOKEN_LIMIT) {
+    let remaining = chatTokensUsed;
+    for (const r of chat) {
+      remaining -= r.total_tokens || 0;
+      if (remaining < FREE_AI_CHAT_TOKEN_LIMIT) {
+        chatResetsAt = new Date(new Date(r.used_at).getTime() + DAY).toISOString();
+        break;
+      }
+    }
+  }
   return {
-    chatUsed: chat.length,
-    chatResetsAt: chat.length ? new Date(new Date(chat[0].used_at).getTime() + DAY).toISOString() : null,
+    chatTokensUsed,
+    chatResetsAt,
     fillUsed: data.filter((r) => r.kind === "fill").length,
   };
 }
