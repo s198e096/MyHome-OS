@@ -3,7 +3,7 @@ import { Camera, Upload, Image as ImageIcon } from "lucide-react";
 import { PRIMARY, STATUS_COLOR } from "../lib/constants.js";
 import { uploadPhoto } from "../lib/db.js";
 
-export default function PhotoPicker({ photoUrl, onChange }) {
+export default function PhotoPicker({ photoUrl, onChange, label }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
@@ -41,7 +41,7 @@ export default function PhotoPicker({ photoUrl, onChange }) {
       )}
 
       <div className="text-[12px] text-stone-500 text-center">
-        {uploading ? "Uploading..." : photoUrl ? "Replace photo" : "Take a photo or upload one"}
+        {uploading ? "Uploading..." : photoUrl ? "Replace photo" : label || "Take a photo or upload one"}
       </div>
 
       {error && <div className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</div>}
