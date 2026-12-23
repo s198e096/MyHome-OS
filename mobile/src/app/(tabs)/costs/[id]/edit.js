@@ -6,8 +6,10 @@ import ItemFormScreen from "../../../../screens/ItemFormScreen.js";
 export default function EditExpense() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
-  const { systems, expenses, updateExpense, deleteExpense, addDocument } = useAppData();
+  const { systems, expenses, documents, updateExpense, deleteExpense, addDocument, updateDocument, deleteDocument } = useAppData();
   const expense = expenses.find((e) => e.id === id);
+  // Its receipt photo, if one was saved with it (see ItemFormScreen).
+  const receiptDocument = documents.find((d) => d.expenseId === id) || null;
 
   if (!expense) {
     return (
@@ -25,6 +27,9 @@ export default function EditExpense() {
       onBack={() => router.back()}
       onUpdateExpense={updateExpense}
       onAddDocument={addDocument}
+      receiptDocument={receiptDocument}
+      onUpdateDocument={updateDocument}
+      onDeleteDocument={deleteDocument}
       // The form already steps back as soon as Delete is confirmed, so this
       // must not navigate as well (a second back skips the expense log).
       onDeleteExpense={deleteExpense}

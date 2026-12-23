@@ -203,7 +203,7 @@ export const TOOLS = [
   {
     name: "add_expense",
     description:
-      "Logs a home-related expense. Call this only when the user explicitly asks to log/record a cost or expense. Resolve any relative date (\"yesterday\", \"last week\") into an absolute date yourself using today's date from the home context above — never pass the relative phrase through. If the expense is for an existing system, pass that system's id exactly as listed in the home context.",
+      "Logs a home-related expense. Call this only when the user explicitly asks to log/record a cost or expense, or sends a photo of a receipt or invoice to log. When the expense comes from an attached receipt photo, pass that photo as photo_url so it's saved with the expense. Resolve any relative date (\"yesterday\", \"last week\") into an absolute date yourself using today's date from the home context above — never pass the relative phrase through. If the expense is for an existing system, pass that system's id exactly as listed in the home context.",
     input_schema: {
       type: "object",
       properties: {
@@ -212,6 +212,16 @@ export const TOOLS = [
         category: { type: "string", description: "A short category, e.g. \"Maintenance\", \"Repair\", \"Utilities\". Omit if not given." },
         note: { type: "string", description: "A short description, e.g. \"New HVAC filter\". Omit if not given." },
         system_id: { type: "string", description: "The id of the system this expense is for, exactly as listed in the home context. Omit for a general household expense not tied to one system." },
+        photo_url: {
+          type: "string",
+          description:
+            "A photo of its receipt or invoice: one of the photo URLs the user attached in this conversation, copied exactly. It's saved with the expense (and filed in Documents), so don't also call add_document for the same photo.",
+        },
+        receipt_type: {
+          type: "string",
+          enum: ["Maintenance Invoice", "Receipt"],
+          description: "Only with photo_url: \"Maintenance Invoice\" for work/labor (the default), \"Receipt\" for a purchase.",
+        },
       },
       required: ["amount"],
     },
@@ -321,7 +331,7 @@ export const TOOLS = [
     name: "add_document",
     description:
       "Files a photo the user attached in this conversation as a document (receipt, warranty, invoice, manual, label) — on its own, on a system, or for an expense. Call this when the user asks to save, attach or add a photo/document/receipt to something. Every document needs a photo: if none is attached, ask them to attach one. For more than one photo, call this once per photo." +
-      " For an expense, pass expense_id: the document is filed under that expense's system, as \"<expense note> Invoice\" unless you give a label, the same way the app files a receipt photo logged with an expense.",
+      " For an expense that's already logged, pass expense_id: the photo is saved as that expense's receipt (filed under its system, as \"<expense note> Invoice\" unless you give a label). When you're logging a new expense from the photo, pass photo_url to add_expense instead of calling this.",
     input_schema: {
       type: "object",
       properties: {
@@ -475,6 +485,15 @@ export async function executeTool(
       const amount = Number(input.amount);
       if (!input.amount || Number.isNaN(amount)) return { ok: false, message: "amount is required and must be a number." };
       const date = input.date ? String(input.date) : new Date().toISOString().slice(0, 10);
+      // Checked before anything is saved, so a bad photo doesn't leave the
+      // expense logged without its receipt.
+      let receiptUrl: string | null = null;
+      if (input.photo_url) {
+        const photo = checkPhotoUrl(input.photo_url, ctx);
+        if ("error" in photo) return { ok: false, message: photo.error };
+        receiptUrl = photo.url;
+      }
+      const receiptType = input.receipt_type === "Receipt" ? "Receipt" : "Maintenance Invoice";
       const { data, error } = await supabaseAuthed
         .from("expenses")
         .insert({
@@ -487,7 +506,18 @@ export async function executeTool(
         .select()
         .single();
       if (error) return { ok: false, message: error.message };
-      return { ok: true, message: `Logged. New expense id: ${data.id}, amount: $${data.amount}, date: ${data.date}.` };
+      const logged = `Logged. New expense id: ${data.id}, amount: $${data.amount}, date: ${data.date}.`;
+      if (!receiptUrl) return { ok: true, message: logged };
+      // Same label and filing as the app's own expense form.
+      const { error: docError } = await supabaseAuthed.from("documents").insert({
+        type: receiptType,
+        label: `${data.note || data.category || "Expense"} Invoice`,
+        photo_url: receiptUrl,
+        system_id: data.system_id ?? null,
+        expense_id: data.id,
+      });
+      if (docError) return { ok: true, message: `${logged} But its receipt photo couldn't be saved: ${docError.message}` };
+      return { ok: true, message: `${logged} Receipt photo saved with it.` };
     }
 
     if (name === "update_task") {
@@ -648,6 +678,7 @@ export async function executeTool(
       const lines = data.map((d: Record<string, unknown>) => {
         const parts = [`id: ${d.id}`, `type: ${d.type}`, `label: ${d.label}`];
         if (d.system_id) parts.push(`system_id: ${d.system_id}`);
+        if (d.expense_id) parts.push(`receipt for expense_id: ${d.expense_id}`);
         return `- ${parts.join(", ")}`;
       });
       return { ok: true, message: lines.join("\n") };
@@ -660,6 +691,7 @@ export async function executeTool(
       if (!VALID_DOCUMENT_TYPES.includes(type)) return { ok: false, message: `"${type}" isn't a valid document type.` };
       let systemId = input.system_id ? String(input.system_id) : null;
       let taskId: string | null = null;
+      let expenseIdForDoc: string | null = null;
       let label = String(input.label || "").trim();
       if (input.expense_id) {
         const expenseId = String(input.expense_id);
@@ -668,16 +700,20 @@ export async function executeTool(
         if (!expense) return { ok: false, message: `No expense found with id "${expenseId}".` };
         systemId = systemId ?? expense.system_id ?? null;
         taskId = expense.task_id ?? null;
+        expenseIdForDoc = expense.id;
         if (!label) label = `${expense.note || expense.category || "Expense"} Invoice`;
       }
       if (!label) return { ok: false, message: "label is required (unless expense_id is given)." };
       const { data, error } = await supabaseAuthed
         .from("documents")
-        .insert({ type, label, photo_url: photo.url, system_id: systemId, task_id: taskId })
+        .insert({ type, label, photo_url: photo.url, system_id: systemId, task_id: taskId, expense_id: expenseIdForDoc })
         .select()
         .single();
       if (error) return { ok: false, message: error.message };
-      return { ok: true, message: `Saved document "${data.label}" (${data.type}), id: ${data.id}${data.system_id ? `, on system ${data.system_id}` : ", as a general document"}.` };
+      return {
+        ok: true,
+        message: `Saved document "${data.label}" (${data.type}), id: ${data.id}${data.expense_id ? `, as the receipt for expense ${data.expense_id}` : ""}${data.system_id ? `, on system ${data.system_id}` : ", as a general document"}.`,
+      };
     }
 
     if (name === "update_document") {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text, TextInput, Pressable, ActivityIndicator, Modal, Image, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Send, Sparkles, Menu, SquarePen, Trash2, X, Plus } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, FREE_AI_CHAT_LIMIT } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, FREE_AI_CHAT_TOKEN_LIMIT } from "../lib/constants.js";
 import { askAssistant } from "../lib/db.js";
 import { useChat } from "../lib/chat-context.js";
 import { useAppData } from "../lib/app-data-context.js";
@@ -32,8 +32,8 @@ function chatErrorText(err) {
     : base;
 }
 
-// "in about 3 hours" - when the oldest of today's questions ages out and a
-// free question comes back.
+// "in about 3 hours" - when enough of the last 24 hours' usage ages out for
+// the free allowance to open up again.
 function resetsInText(iso) {
   if (!iso) return "tomorrow";
   const mins = Math.max(1, Math.round((new Date(iso).getTime() - Date.now()) / 60000));
@@ -155,13 +155,15 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
     ]);
   }
 
-  // Free plan: FREE_AI_CHAT_LIMIT questions per rolling 24 hours. The server is
-  // what actually enforces it; this just shows the count and stops the user
-  // typing a question that would be turned away.
-  const questionsLeft = Math.max(0, FREE_AI_CHAT_LIMIT - aiUsage.chatUsed);
+  // Free plan: FREE_AI_CHAT_TOKEN_LIMIT tokens per rolling 24 hours. The server
+  // is what actually enforces it; this just shows how much is left and stops
+  // the user typing a question that would be turned away. Shown as a
+  // percentage, since a token count means little to most people.
+  const tokensLeft = Math.max(0, FREE_AI_CHAT_TOKEN_LIMIT - aiUsage.chatTokensUsed);
+  const percentLeft = Math.floor((100 * tokensLeft) / FREE_AI_CHAT_TOKEN_LIMIT);
   const limitResetsAt = serverLimitResetsAt !== undefined ? serverLimitResetsAt : aiUsage.chatResetsAt;
   const limitStillOn = !limitResetsAt || new Date(limitResetsAt).getTime() > Date.now();
-  const chatLocked = isFreePlan && limitStillOn && (serverLimitResetsAt !== undefined || questionsLeft === 0);
+  const chatLocked = isFreePlan && limitStillOn && (serverLimitResetsAt !== undefined || tokensLeft === 0);
 
   // Jump straight to the latest message when reopening a conversation that
   // already has history, instead of landing scrolled to the top.
@@ -329,7 +331,7 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
           >
             <View className="rounded-2xl p-3.5" style={{ backgroundColor: ACCENT_YELLOW }}>
               <Text className="text-[13.5px] font-semibold mb-1" style={{ color: PRIMARY }}>
-                You&apos;ve used your {FREE_AI_CHAT_LIMIT} free questions for today
+                You&apos;ve used today&apos;s free Ask Anything allowance
               </Text>
               <Text className="text-[12.5px] mb-3" style={{ color: PRIMARY, lineHeight: 18 }}>
                 You can ask again {resetsInText(limitResetsAt)}, or upgrade for unlimited questions.
@@ -343,7 +345,7 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
 
         {isFreePlan && !chatLocked && (
           <Text className="text-[11.5px] text-stone-400 text-center mb-1.5">
-            {questionsLeft} of {FREE_AI_CHAT_LIMIT} free questions left today
+            {percentLeft}% of today&apos;s free allowance left
           </Text>
         )}
 
@@ -392,7 +394,7 @@ export default function AskAssistantScreen({ onBack, onUpgrade, initialInput, na
           <TextInput
             value={input}
             onChangeText={setInput}
-            placeholder={chatLocked ? "No free questions left today" : "Ask anything..."}
+            placeholder={chatLocked ? "Free allowance used up for today" : "Ask anything..."}
             className="flex-1 px-3.5 py-2.5 rounded-full text-[13.5px]"
             style={{ borderWidth: 1, borderColor: "#E0E8D3", backgroundColor: chatLocked ? "#F0F0EA" : "white" }}
             returnKeyType="send"

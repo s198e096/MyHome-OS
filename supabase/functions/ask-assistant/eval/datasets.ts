@@ -23,6 +23,7 @@ export type ToolCallExpected = {
   tool: string | null;
   args?: SerializedArgs;
   forbidTools: string[];
+  expectReceiptOnNewExpense?: boolean;
 };
 
 function addDaysUTC(day: string, days: number): string {
@@ -70,6 +71,8 @@ export function buildToolCallDataset(examples: ToolCallExample[] = TOOL_CALL_EXA
       tool: ex.expectedTool,
       args: serializeArgs(ex.expectedArgs),
       forbidTools: ex.forbidTools ?? [],
+      // Only when set, so other examples keep their dataset content.
+      ...(ex.expectReceiptOnNewExpense ? { expectReceiptOnNewExpense: true } : {}),
     };
     ds.add(input, { id: ex.id, expected, metadata: { description: ex.description } });
   }

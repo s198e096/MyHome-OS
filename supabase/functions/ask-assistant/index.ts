@@ -35,11 +35,12 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: CORS_HEADERS });
   }
 
-  // The Free plan allows 10 questions per rolling 24 hours. The count lives in
-  // the database (claim_ai_use, migration 0031) so it can't be bypassed from
-  // the app; paid plans come back as unlimited. A use is claimed up front and
-  // handed back below if the question then fails, so errors don't cost the
-  // user one of their questions.
+  // The Free plan allows 100,000 tokens per rolling 24 hours. The check lives
+  // in the database (claim_ai_use, migrations 0031 and 0039) so it can't be
+  // bypassed from the app; paid plans come back as unlimited. Every request
+  // (paid ones too, for monitoring) gets an ai_usage row up front, which the
+  // tokens it used are written to once it's answered. The row is removed if
+  // the question fails, so errors don't count against the user.
   // deno-lint-ignore no-explicit-any
   let admin: any = null;
   let claimId: string | null = null;
@@ -82,7 +83,7 @@ Deno.serve(async (req) => {
     if (!claim.allowed) {
       return new Response(
         JSON.stringify({
-          error: `You've used your ${claim.limit} free questions for today.`,
+          error: "You've used today's free Ask Anything allowance.",
           code: "limit_reached",
           kind: "chat",
           limit: claim.limit,
@@ -146,10 +147,27 @@ Deno.serve(async (req) => {
     // An error propagates to the outer catch and returns a 500, so a broken
     // path isn't masked.
     const model = MODEL;
-    const { reply, actionsPerformed } = await runOpenAILoop(openaiKey, model, systemPrompt, conversationMessages, supabaseAuthed, {
+    const { reply, actionsPerformed, usage } = await runOpenAILoop(openaiKey, model, systemPrompt, conversationMessages, supabaseAuthed, {
       attachedPhotoUrls,
     });
-    console.log(`answered by ${model}`);
+    console.log(`answered by ${model}, tokens:`, JSON.stringify(usage));
+
+    // Best-effort: the answer is already paid for, so a failed write here
+    // shouldn't take it away from the user. It's logged instead.
+    if (claimId) {
+      const { error: usageError } = await admin
+        .from("ai_usage")
+        .update({
+          model,
+          input_tokens: usage.input,
+          cached_input_tokens: usage.cachedInput,
+          output_tokens: usage.output,
+          reasoning_tokens: usage.reasoning,
+          total_tokens: usage.total,
+        })
+        .eq("id", claimId);
+      if (usageError) console.log("Could not record token usage:", usageError.message);
+    }
 
     return new Response(JSON.stringify({ reply, actionsPerformed, model }), {
       headers: { ...CORS_HEADERS, "Content-Type": "application/json" },

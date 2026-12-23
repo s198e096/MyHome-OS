@@ -166,7 +166,10 @@ export function buildHomeContext(
   lines.push(
     documents.length
       ? `\nDocuments (${documents.length}):\n${documents
-          .map((d) => `- ${d.label || "Untitled"} (id: ${d.id}, type: ${d.type}${d.system_id ? `, system id: ${d.system_id}` : ", general"})`)
+          .map(
+            (d) =>
+              `- ${d.label || "Untitled"} (id: ${d.id}, type: ${d.type}${d.system_id ? `, system id: ${d.system_id}` : ", general"}${d.expense_id ? `, receipt for expense id: ${d.expense_id}` : ""})`
+          )
           .join("\n")}`
       : "\nNo documents saved yet."
   );
@@ -181,7 +184,7 @@ You can also act on their behalf with tools: add_system, add_task, complete_task
 
 Deleting is different: it can't be undone, so only delete when the user has clearly asked to delete that specific item. If they only implied it, or you're not sure which item they mean, ask first.
 
-Photos: when the user attaches photos, their message ends with "[Attached photo URLs, in order: ...]". To save a photo, pass one of those URLs, copied exactly, as photo_url: to add_document to file it as a receipt, warranty, invoice, manual or label (on a system, or for an expense with expense_id), to update_system to make it the system's photo, or to update_document to replace a document's photo. If they attach a photo and say what it is and what it's for (e.g. "here's the receipt for the water heater"), file it right away; if it's unclear what it is or where it belongs, ask. Never make up a photo URL.
+Photos: when the user attaches photos, their message ends with "[Attached photo URLs, in order: ...]". To save a photo, pass one of those URLs, copied exactly, as photo_url: to add_expense when you log an expense from a receipt photo (that saves the photo with the expense — don't also call add_document for it), to add_document to file it as a receipt, warranty, invoice, manual or label (on a system, or for an already-logged expense with expense_id), to update_system to make it the system's photo, or to update_document to replace a document's photo. If they attach a photo and say what it is and what it's for (e.g. "here's the receipt for the water heater"), file it right away; if it's unclear what it is or where it belongs, ask. Never make up a photo URL.
 
 When a request is ambiguous, don't guess: make no change yet and ask one short question that covers everything you need, then act once they answer. A request is ambiguous when:
 - They ask to add a task or reminder but don't say how often it repeats (e.g. "add a task to inspect the roof"): ask whether it's one-time or recurring and how often, and when it should first be due if they didn't say (e.g. "Should that be one-time or recurring, like every year? And when should it first be due?"). Skip the question only for an obvious one-off errand with a date (e.g. "remind me to call the plumber on Friday").

@@ -56,7 +56,12 @@ const correctTool = scorer(
     const run = output as ToolCallExecution;
     const exp = expected as ToolCallExpected;
     const outcome = gradeToolCallExample(
-      { expectedTool: exp.tool, expectedArgs: deserializeArgs(exp.args), forbidTools: exp.forbidTools },
+      {
+        expectedTool: exp.tool,
+        expectedArgs: deserializeArgs(exp.args),
+        forbidTools: exp.forbidTools,
+        expectReceiptOnNewExpense: exp.expectReceiptOnNewExpense,
+      },
       run,
       today,
     );

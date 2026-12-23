@@ -85,6 +85,9 @@ function ItemForm({
   // system asks what to do with them.
   linkedDocuments = [],
   linkedTasks = [],
+  // An edited expense's receipt document (the one whose expenseId is this
+  // expense), so its photo shows in the form and can be replaced or removed.
+  receiptDocument = null,
   onAddFurniture, onUpdateFurniture, onDeleteFurniture,
 }) {
   const isEdit = !!item;
@@ -190,7 +193,7 @@ function ItemForm({
   // A system's label photos. The first is the system's own photo; any more are
   // kept as documents (see handleSubmit). Read together by the AI auto-fill.
   const [labelPhotoUrls, setLabelPhotoUrls] = useState(item?.photoUrl ? [item.photoUrl] : []);
-  const [expenseReceiptUrl, setExpenseReceiptUrl] = useState("");
+  const [expenseReceiptUrl, setExpenseReceiptUrl] = useState(receiptDocument?.photoUrl || "");
 
   const [sysBrand, setSysBrand] = useState(item?.brand || "");
   // Which specific type this is (e.g. "tankless" for a water heater) - kept
@@ -301,14 +304,24 @@ function ItemForm({
         const note = title.trim() || category;
         // Time logged here is the owner's own, so it counts as a do-it-yourself job.
         const timeHours = showExpenseTime ? toHours(expenseTime, expenseTimeUnit) : null;
+        let expenseId = item?.id;
         if (isEdit) {
           const timePatch = expenseTimeApplies ? { timeSpentHours: timeHours, diy: timeHours ? true : item.diy ?? null } : {};
           await onUpdateExpense(item.id, { amount: num, category, note, systemId: finalSystemId, date: expenseDate, ...timePatch });
-        } else await onAddExpense(num, category, note, finalSystemId, expenseDate, timeHours);
-        // A photo of the receipt, if one was taken — filed under its own
-        // "Maintenance Invoices" document category, same as the one
-        // attachable when completing a task.
-        if (expenseReceiptUrl) await onAddDocument(`${note} Invoice`, "Maintenance Invoice", finalSystemId, expenseReceiptUrl);
+        } else {
+          const created = await onAddExpense(num, category, note, finalSystemId, expenseDate, timeHours);
+          expenseId = created?.id;
+        }
+        // A photo of the receipt, filed under its own "Maintenance Invoices"
+        // document category (same as the one attachable when completing a
+        // task) and linked to the expense, so the expense shows it. An
+        // existing receipt is replaced, or removed if the photo was cleared.
+        if (receiptDocument) {
+          if (!expenseReceiptUrl) await onDeleteDocument(receiptDocument.id);
+          else if (expenseReceiptUrl !== receiptDocument.photoUrl) await onUpdateDocument(receiptDocument.id, { photoUrl: expenseReceiptUrl });
+        } else if (expenseReceiptUrl) {
+          await onAddDocument(`${note} Invoice`, "Maintenance Invoice", finalSystemId, expenseReceiptUrl, null, expenseId);
+        }
       } else if (kind === "doc") {
         if (!title.trim()) return setError("Enter a document label.");
         if (!isEdit && !photoUrl) return setError("Add a photo of the document.");
