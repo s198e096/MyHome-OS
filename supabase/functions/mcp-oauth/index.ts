@@ -4,7 +4,8 @@
 // the first version used. Acts as its own mini-router under one function:
 //
 //   GET  /mcp-oauth/.well-known/oauth-authorization-server  - AS metadata
-//   POST /mcp-oauth/register                                - Dynamic Client Registration (RFC 7591)
+//   POST /mcp-oauth/register                                - Dynamic Client Registration (RFC 7591),
+//                                                              limited to Claude/ChatGPT (see redirect-uris.ts)
 //   GET  /mcp-oauth/authorize                                - redirects to the login page (see LOGIN_PAGE_URL)
 //   POST /mcp-oauth/authorize                                - verifies login, issues a code, redirects back
 //   POST /mcp-oauth/token                                    - exchanges a code (or refresh_token) for an access token
@@ -17,6 +18,7 @@
 // Requires migration 0032_mcp_oauth.sql (mcp_oauth_clients/_codes/_tokens).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isAllowedRedirectUri, matchesRegisteredUri } from "./redirect-uris.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -94,7 +96,7 @@ async function handleAuthorizeGet(url: URL) {
   }
 
   const { data: client } = await admin().from("mcp_oauth_clients").select("*").eq("client_id", clientId).maybeSingle();
-  if (!client || !client.redirect_uris.includes(redirectUri)) {
+  if (!client || !matchesRegisteredUri(redirectUri, client.redirect_uris)) {
     return html("<p>Unknown client or redirect_uri.</p>", 400);
   }
 
@@ -119,7 +121,7 @@ async function handleAuthorizeGet(url: URL) {
 // background fetch() isn't a top-level navigation, so it isn't subject to
 // that restriction; only the final window.location.href assignment is,
 // and that one goes straight to the allowed redirect_uri.
-async function handleAuthorizePost(req: Request) {
+async function handleAuthorizePost(req: Request, url: URL) {
   // deno-lint-ignore no-explicit-any
   const body: any = await req.json();
   const email = String(body.email || "").trim();
@@ -131,7 +133,7 @@ async function handleAuthorizePost(req: Request) {
   const codeChallengeMethod = String(body.code_challenge_method || "S256");
 
   const { data: client } = await admin().from("mcp_oauth_clients").select("*").eq("client_id", clientId).maybeSingle();
-  if (!client || !client.redirect_uris.includes(redirectUri)) {
+  if (!client || !matchesRegisteredUri(redirectUri, client.redirect_uris)) {
     return json({ error: "invalid_request", error_description: "Unknown client or redirect_uri." }, 400);
   }
 
@@ -159,6 +161,8 @@ async function handleAuthorizePost(req: Request) {
   const redirect = new URL(redirectUri);
   redirect.searchParams.set("code", code);
   if (state) redirect.searchParams.set("state", state);
+  // RFC 9207: must exactly equal the metadata's issuer, or ChatGPT rejects it.
+  redirect.searchParams.set("iss", issuer(url));
   return json({ redirect_to: redirect.toString() });
 }
 
@@ -173,6 +177,10 @@ async function handleRegister(req: Request) {
   const redirectUris = Array.isArray(body.redirect_uris) ? body.redirect_uris.map(String) : [];
   if (redirectUris.length === 0) {
     return json({ error: "invalid_client_metadata", error_description: "redirect_uris is required." }, 400);
+  }
+  if (!redirectUris.every(isAllowedRedirectUri)) {
+    console.warn("Rejected client registration", { client_name: body.client_name, redirect_uris: redirectUris });
+    return json({ error: "invalid_redirect_uri", error_description: "This server only accepts connections from Claude and ChatGPT." }, 400);
   }
 
   const { data, error } = await admin()
@@ -258,6 +266,16 @@ async function handleToken(req: Request) {
     const { data: tokenRow } = await admin().from("mcp_oauth_tokens").select("*").eq("refresh_token_hash", refreshHash).maybeSingle();
     if (!tokenRow || tokenRow.revoked_at) return json({ error: "invalid_grant" }, 400);
 
+    // Refresh tokens don't expire, so without this a client registered
+    // before the allowlist existed would keep its access forever.
+    const { data: client, error: clientError } = await admin()
+      .from("mcp_oauth_clients")
+      .select("redirect_uris")
+      .eq("client_id", tokenRow.client_id)
+      .maybeSingle();
+    if (clientError) return json({ error: "server_error", error_description: clientError.message }, 500);
+    if (!client || !client.redirect_uris.every(isAllowedRedirectUri)) return json({ error: "invalid_grant" }, 400);
+
     const newAccessToken = randomToken();
     const { error: updateError } = await admin()
       .from("mcp_oauth_tokens")
@@ -288,8 +306,12 @@ function publicOrigin(url: URL) {
   return `https://${url.host}`;
 }
 
+function issuer(url: URL) {
+  return `${publicOrigin(url)}/functions/v1/mcp-oauth`;
+}
+
 function metadata(url: URL) {
-  const base = `${publicOrigin(url)}/functions/v1/mcp-oauth`;
+  const base = issuer(url);
   return json({
     issuer: base,
     authorization_endpoint: `${base}/authorize`,
@@ -299,6 +321,7 @@ function metadata(url: URL) {
     grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"],
     token_endpoint_auth_methods_supported: ["none"],
+    authorization_response_iss_parameter_supported: true,
   });
 }
 
@@ -326,7 +349,7 @@ Deno.serve(async (req) => {
     }
     if (path === "/register" && req.method === "POST") return await handleRegister(req);
     if (path === "/authorize" && req.method === "GET") return await handleAuthorizeGet(url);
-    if (path === "/authorize" && req.method === "POST") return await handleAuthorizePost(req);
+    if (path === "/authorize" && req.method === "POST") return await handleAuthorizePost(req, url);
     if (path === "/token" && req.method === "POST") return await handleToken(req);
     return json({ error: "not_found", path }, 404);
   } catch (err) {
