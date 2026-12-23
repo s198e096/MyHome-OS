@@ -3,6 +3,7 @@ import { TAB_ORDER, FREE_SYSTEM_LIMIT, FILTER_OPTIONS, systemName } from "../lib
 import { TODAY, CURRENT_YEAR, daysUntil, yearOf, computeForecast, nextDueAfterCompletion } from "../lib/forecast.js";
 import { supabase } from "../lib/supabase.js";
 import { FILTER_TASK_TITLE } from "../lib/filterReminder.js";
+import { problemMessage } from "../lib/problem-chat.js";
 import { db, loadAllData, loadProfile, saveProfile as saveProfileRow, createCheckoutSession, createPortalSession, loadEnergyChecks, updateEnergyCheckStatus, deleteAccount, submitSupportMessage } from "../lib/db.js";
 import AuthScreen from "../screens/AuthScreen.jsx";
 import ResetPasswordScreen from "../screens/ResetPasswordScreen.jsx";
@@ -30,6 +31,7 @@ import EnergyAuditScreen from "../screens/EnergyAuditScreen.jsx";
 import UpgradeSystemScreen from "../screens/UpgradeSystemScreen.jsx";
 import CompleteTaskScreen from "../screens/CompleteTaskScreen.jsx";
 import AskAssistantScreen from "../screens/AskAssistantScreen.jsx";
+import ReportProblemScreen from "../screens/ReportProblemScreen.jsx";
 import HouseReportsScreen from "../screens/HouseReportsScreen.jsx";
 import { ChatProvider } from "../lib/chat-context.jsx";
 
@@ -61,6 +63,7 @@ export default function MyHouseOS() {
   const [documents, setDocuments] = useState([]);
   const [furniture, setFurniture] = useState([]);
   const [warranties, setWarranties] = useState([]);
+  const [systemProblems, setSystemProblems] = useState([]);
   const [energyChecks, setEnergyChecks] = useState([]);
   const [selectedSystem, setSelectedSystem] = useState(null);
   // Stack of pushed screens ({ kind, item, hint }), so a feature (e.g. Account) can push
@@ -87,6 +90,7 @@ export default function MyHouseOS() {
       setDocuments([]);
       setFurniture([]);
       setWarranties([]);
+      setSystemProblems([]);
       setEnergyChecks([]);
       setProfile(null);
       return;
@@ -110,6 +114,7 @@ export default function MyHouseOS() {
       setDocuments(all.documents);
       setFurniture(all.furniture);
       setWarranties(all.warranties);
+      setSystemProblems(all.systemProblems);
       setEnergyChecks(checksResult);
       setProfile({ ...profileRow, email: session.user.email, memberSince: session.user.created_at });
       setDataLoaded(true);
@@ -209,8 +214,19 @@ export default function MyHouseOS() {
     pushScreen({ kind: "completeTask", item: task });
   }
 
-  function openAskAssistant() {
-    pushScreen({ kind: "askAssistant" });
+  function openAskAssistant(opts) {
+    pushScreen({ kind: "askAssistant", ...opts });
+  }
+
+  function openReportProblem() {
+    pushScreen({ kind: "reportProblem" });
+  }
+
+  // Opens the chat a reported problem started, from that problem's row on the
+  // system's own page - AskAssistantScreen does the actual lookup (it's the
+  // one with access to the saved conversations).
+  function openProblemChat(problem, sys) {
+    openAskAssistant({ openProblem: { problem, systemName: systemName(sys) } });
   }
 
   function openHouseReports() {
@@ -398,8 +414,8 @@ export default function MyHouseOS() {
     await toggleTask(id);
   }
 
-  async function addTask(title, dueDate, systemId) {
-    const created = await db.tasks.add({ title, dueDate, systemId, completed: false });
+  async function addTask(title, dueDate, systemId, recurrence, notes) {
+    const created = await db.tasks.add({ title, dueDate, systemId, completed: false, recurrence: recurrence || null, notes: notes || null });
     setTasks((ts) => [...ts, created]);
     closeForm();
   }
@@ -508,10 +524,17 @@ export default function MyHouseOS() {
     if (days) await upsertFilterTask(sys, days, true);
   }
 
-  async function addSystem(sys) {
+  // Split from addSystem below so the HVAC "add both units" batch can create
+  // two systems in a row without the form closing after the first one.
+  async function addSystemSilent(sys) {
     const created = await db.systems.add(sys);
     setSystems((ss) => [...ss, created]);
     await syncFilterReminder(created);
+    return created;
+  }
+
+  async function addSystem(sys) {
+    const created = await addSystemSilent(sys);
     closeForm();
     return created;
   }
@@ -558,6 +581,26 @@ export default function MyHouseOS() {
     const created = await db.warranties.add({ systemId, type, expirationDate, estimated });
     setWarranties((ws) => [...ws, created]);
     return created;
+  }
+
+  async function addSystemProblem(systemId, description) {
+    const created = await db.systemProblems.add({ systemId, description });
+    setSystemProblems((ps) => [...ps, created]);
+    return created;
+  }
+
+  // Reached from ReportProblemScreen: logs the problem against the chosen
+  // system, then hands off to the AI chat, already sent as the first message
+  // of a fresh conversation.
+  async function handleReportProblem(sys, description) {
+    const problem = await addSystemProblem(sys.id, description);
+    closeForm();
+    openAskAssistant({
+      initialInput: problemMessage(systemName(sys), description),
+      autoSend: true,
+      startNew: true,
+      problemId: problem.id,
+    });
   }
 
   async function deleteWarranty(id) {
@@ -693,8 +736,20 @@ export default function MyHouseOS() {
             />
           ) : formItem?.kind === "askAssistant" ? (
             <ChatProvider userId={session.user.id}>
-              <AskAssistantScreen onBack={closeForm} onUpgrade={openPlan} name={profile.name} isFreePlan={profile.plan === "free"} />
+              <AskAssistantScreen
+                onBack={closeForm}
+                onUpgrade={openPlan}
+                name={profile.name}
+                isFreePlan={profile.plan === "free"}
+                initialInput={formItem.initialInput}
+                autoSend={formItem.autoSend}
+                startNew={formItem.startNew}
+                problemId={formItem.problemId}
+                openProblem={formItem.openProblem}
+              />
             </ChatProvider>
+          ) : formItem?.kind === "reportProblem" ? (
+            <ReportProblemScreen systems={activeSystems} onBack={closeForm} onSubmit={handleReportProblem} />
           ) : formItem?.kind === "houseReports" ? (
             <HouseReportsScreen
               onBack={closeForm}
@@ -751,9 +806,15 @@ export default function MyHouseOS() {
               onUpdateDocument={updateDocument}
               onDeleteDocument={deleteDocument}
               onAddSystem={formItem.replacesSystem ? (payload) => addSystemReplacing(payload, formItem.replacesSystem.id) : addSystem}
+              onAddSystemSilent={addSystemSilent}
               onAttachManual={attachManualDocument}
               onUpdateSystem={updateSystem}
               onDeleteSystem={deleteSystem}
+              onOpenSystem={(sys) => {
+                closeForm();
+                goToTab("systems");
+                openSystem(sys);
+              }}
               linkedTasks={formItem.item ? tasks.filter((t) => t.systemId === formItem.item.id && !t.completed) : []}
               linkedDocuments={formItem.item ? documents.filter((d) => d.systemId === formItem.item.id) : []}
               warranties={formItem.item ? warranties.filter((w) => w.systemId === formItem.item.id) : []}
@@ -781,6 +842,7 @@ export default function MyHouseOS() {
                     else if (target === "expense") openAdd("expense");
                     else if (target === "upgrade") openUpgradeSystem();
                     else if (target === "report") openHouseReports();
+                    else if (target === "problem") openReportProblem();
                   }}
                 />
               )}
@@ -803,10 +865,15 @@ export default function MyHouseOS() {
               {tab === "systems" && selectedSystem && (
                 <SystemDetail
                   sys={selectedSystem}
-                  tasks={tasks.filter((t) => t.systemId === selectedSystem.id)}
+                  tasks={tasks.filter((t) => t.systemId === selectedSystem.id && !t.completed)}
                   documents={documents.filter((d) => d.systemId === selectedSystem.id)}
+                  warranties={warranties.filter((w) => w.systemId === selectedSystem.id)}
+                  problems={systemProblems.filter((p) => p.systemId === selectedSystem.id)}
                   onBack={closeSystem}
                   onEdit={() => openEdit("system", selectedSystem)}
+                  onEditTask={() => goToTab("tasks")}
+                  onEditDocument={() => openSystemDocs(selectedSystem)}
+                  onOpenProblem={(p) => openProblemChat(p, selectedSystem)}
                 />
               )}
               {tab === "tasks" && (

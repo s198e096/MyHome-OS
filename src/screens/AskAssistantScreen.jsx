@@ -3,6 +3,7 @@ import { ChevronLeft, Send, Sparkles, Menu, SquarePen, Trash2, X } from "lucide-
 import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, FREE_AI_CHAT_LIMIT } from "../lib/constants.js";
 import { askAssistant, loadAiUsage, uploadPhoto } from "../lib/db.js";
 import { useChat } from "../lib/chat-context.jsx";
+import { findProblemConversation } from "../lib/problem-chat.js";
 import ChatMessageText from "../components/ChatMessageText.jsx";
 import MultiPhotoPicker from "../components/MultiPhotoPicker.jsx";
 
@@ -108,9 +109,9 @@ function ConversationDrawer({ visible, conversations, activeId, onSelect, onNew,
   );
 }
 
-export default function AskAssistantScreen({ onBack, onUpgrade, name, isFreePlan }) {
+export default function AskAssistantScreen({ onBack, onUpgrade, name, isFreePlan, initialInput, autoSend, startNew, problemId, openProblem }) {
   const { messages, setMessages, conversations, activeId, startNewConversation, switchConversation, deleteConversation } = useChat();
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(autoSend ? "" : initialInput || "");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -151,6 +152,34 @@ export default function AskAssistantScreen({ onBack, onUpgrade, name, isFreePlan
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only: later changes are handled by send()
   }, []);
 
+  // Reached from "Report a problem": starts a fresh conversation (so the
+  // report doesn't land inside whatever chat was last open) and sends the
+  // pre-built message immediately, rather than just prefilling the box.
+  // Reached from a reported problem on a system's page: opens the chat that
+  // report started, instead of whichever one was last open (if it can't be
+  // found - deleted, or reported before this linking existed and no longer
+  // matches - this just falls through to whatever was last open).
+  const mountEffectRan = useRef(false);
+  useEffect(() => {
+    // Guards against React StrictMode's dev-only double-invoke of mount
+    // effects, which would otherwise start two conversations and send the
+    // auto-send message twice (no-op in production, where StrictMode never
+    // double-invokes effects).
+    if (mountEffectRan.current) return;
+    mountEffectRan.current = true;
+    if (openProblem) {
+      const found = findProblemConversation(conversations, openProblem.problem, openProblem.systemName);
+      if (found) {
+        switchConversation(found.id);
+        requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight }));
+      }
+      return;
+    }
+    if (startNew) startNewConversation({ problemId });
+    if (autoSend && initialInput) send(initialInput, { fresh: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only
+  }, []);
+
   function handleSelectConversation(id) {
     switchConversation(id);
     setInput("");
@@ -169,15 +198,20 @@ export default function AskAssistantScreen({ onBack, onUpgrade, name, isFreePlan
     if (isFreePlan) loadAiUsage().then(setAiUsage).catch(() => {});
   }
 
-  async function send(text) {
+  // `fresh` skips the current `messages` (used when starting a brand new
+  // conversation in the same tick as startNewConversation(), since that
+  // resets the active conversation via a ref synchronously but this
+  // component won't re-render with the now-empty `messages` until after this
+  // function already needs it).
+  async function send(text, { fresh = false } = {}) {
     const question = text.trim();
-    const images = photoUrls;
+    const images = fresh ? [] : photoUrls;
     if ((!question && images.length === 0) || sending || chatLocked) return;
     setError("");
     setInput("");
     setPhotoUrls([]);
     const userMessage = images.length > 0 ? { role: "user", content: question, images } : { role: "user", content: question };
-    const next = [...messages, userMessage];
+    const next = fresh ? [userMessage] : [...messages, userMessage];
     setMessages(next);
     setSending(true);
     requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }));

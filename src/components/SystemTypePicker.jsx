@@ -18,9 +18,10 @@ import {
 // Groups that open a sub-list instead of setting a category directly. "roof"
 // nests inside "structure", and "roof_ventilation" nests inside "roof" -
 // rendering just walks into whichever one is active (see GROUPS lookups
-// below), so the extra nesting needs no special-casing here.
+// below), so the extra nesting needs no special-casing here. HVAC isn't here:
+// it doesn't open a sub-list of its own categories, it starts the HVAC
+// configuration wizard (see onPickHvac).
 const GROUPS = {
-  hvac: { label: CATEGORY_META.hvac.label, categories: ["hvac_indoor", "hvac_outdoor"] },
   structure: { label: CATEGORY_META.structure.label, categories: STRUCTURE_CATEGORIES },
   roof: { label: CATEGORY_META.roof.label, categories: ROOF_CATEGORIES },
   roof_ventilation: { label: CATEGORY_META.roof_ventilation.label, categories: ROOF_VENTILATION_CATEGORIES },
@@ -59,9 +60,11 @@ function Tile({ label, hint, Icon, nested, onClick }) {
 // open a nested sub-list), instead of a flat dropdown of every category at
 // once. `onPick(category, extra)` fires once a real, savable category is
 // chosen - `extra` carries `{ brand }` when picking an appliance name should
-// pre-fill the Brand field. `onBack` is called when backing out of the very
-// top of the grid (i.e. abandoning the add-system flow entirely).
-export default function SystemTypePicker({ onPick, onBack }) {
+// pre-fill the Brand field. `onPickHvac()` fires instead when "HVAC" is
+// tapped - it doesn't pick a category by itself (see the HVAC wizard in
+// ItemFormScreen). `onBack` is called when backing out of the very top of
+// the grid (i.e. abandoning the add-system flow entirely).
+export default function SystemTypePicker({ onPick, onPickHvac, onBack }) {
   const [groupStack, setGroupStack] = useState([]);
   const activeGroup = groupStack[groupStack.length - 1] || null;
 
@@ -75,6 +78,9 @@ export default function SystemTypePicker({ onPick, onBack }) {
 
   if (!activeGroup) {
     tiles = TOP_TILES.map((key) => {
+      if (key === "hvac") {
+        return <Tile key={key} label={CATEGORY_META.hvac.label} Icon={CATEGORY_META.hvac.icon} nested onClick={onPickHvac} />;
+      }
       if (key === "appliance") {
         return <Tile key={key} label={CATEGORY_META.appliance.label} Icon={CATEGORY_META.appliance.icon} nested onClick={() => setGroupStack(["appliance"])} />;
       }

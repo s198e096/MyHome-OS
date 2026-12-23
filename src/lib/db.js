@@ -146,6 +146,18 @@ const furnitureToRow = (f) => ({
   photo_url: f.photoUrl || null,
 });
 
+const rowToSystemProblem = (r) => ({
+  id: r.id,
+  systemId: r.system_id,
+  description: r.description,
+  createdAt: r.created_at,
+});
+
+const systemProblemToRow = (p) => ({
+  system_id: p.systemId,
+  description: p.description,
+});
+
 const rowToEnergyCheck = (r) => ({
   id: r.id,
   key: r.key,
@@ -420,15 +432,16 @@ export async function updateEnergyCheckStatus(id, status) {
 }
 
 export async function loadAllData() {
-  const [systems, tasks, expenses, documents, furniture, warranties] = await Promise.all([
+  const [systems, tasks, expenses, documents, furniture, warranties, systemProblems] = await Promise.all([
     loadTable("systems", rowToSystem),
     loadTable("tasks", rowToTask),
     loadTable("expenses", rowToExpense),
     loadTable("documents", rowToDocument),
     loadTable("furniture", rowToFurniture),
     loadTable("warranties", rowToWarranty).catch(() => []),
+    loadTable("system_problems", rowToSystemProblem).catch(() => []),
   ]);
-  return { systems, tasks, expenses, documents, furniture, warranties };
+  return { systems, tasks, expenses, documents, furniture, warranties, systemProblems };
 }
 
 export const db = {
@@ -441,6 +454,9 @@ export const db = {
     add: (w) => insertRow("warranties", warrantyToRow(w), rowToWarranty),
     update: (id, patch) => updateRow("warranties", id, warrantyToRow(patch), rowToWarranty),
     remove: (id) => deleteRow("warranties", id),
+  },
+  systemProblems: {
+    add: (p) => insertRow("system_problems", systemProblemToRow(p), rowToSystemProblem),
   },
   tasks: {
     add: (t) => insertRow("tasks", taskToRow(t), rowToTask),

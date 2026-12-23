@@ -24,28 +24,32 @@ function titleFrom(messages) {
 // in memory once loaded); only the full set is written back to storage, on
 // change.
 export function ChatProvider({ userId, children }) {
-  const [conversations, setConversations] = useState([]);
+  // Loaded synchronously (unlike mobile's AsyncStorage-backed equivalent,
+  // which loads via an effect) because this provider is mounted fresh each
+  // time the chat screen opens (see AskAssistantScreen) rather than once at
+  // app startup - an effect-based load would leave `conversations` empty on
+  // this first render, which matters here since the problem-chat lookup runs
+  // in that same first render.
+  const [conversations, setConversations] = useState(() => {
+    if (!userId) return [];
+    try {
+      const raw = localStorage.getItem(storageKey(userId));
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
   const [activeId, setActiveId] = useState(null);
-  const [loaded, setLoaded] = useState(false);
+  const loaded = true;
   // Mirrors activeId for use inside setMessages, which needs the current
   // value synchronously rather than whatever it closed over at render time.
   const activeIdRef = useRef(activeId);
   useEffect(() => {
     activeIdRef.current = activeId;
   }, [activeId]);
-
-  useEffect(() => {
-    if (!userId) return;
-    try {
-      const raw = localStorage.getItem(storageKey(userId));
-      if (raw) setConversations(JSON.parse(raw));
-    } catch {
-      // Corrupt or unreadable storage just starts fresh.
-    } finally {
-      setLoaded(true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only load for this provider instance
-  }, []);
+  // Set by startNewConversation when the new chat is for a reported problem,
+  // so the conversation setMessages lazily creates can carry that link.
+  const pendingProblemId = useRef(null);
 
   // Not before the initial load finishes, or this would overwrite whatever
   // was already saved with the still-empty starting array.
@@ -67,27 +71,35 @@ export function ChatProvider({ userId, children }) {
   // tapped, so an empty draft never clutters the saved list.
   function setMessages(updater) {
     let targetId = activeIdRef.current;
+    let problemId = null;
     if (!targetId) {
       targetId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       activeIdRef.current = targetId;
       setActiveId(targetId);
+      // Taken here, outside the state updater below, which React may run twice.
+      problemId = pendingProblemId.current;
+      pendingProblemId.current = null;
     }
     setConversations((cs) => {
       const current = cs.find((c) => c.id === targetId);
       const prevMessages = current?.messages || [];
       const nextMessages = typeof updater === "function" ? updater(prevMessages) : updater;
-      const updated = { ...current, id: targetId, title: titleFrom(nextMessages), messages: nextMessages, updatedAt: Date.now() };
+      // `...current` keeps anything else the conversation carries (its problemId).
+      const updated = { ...current, id: targetId, title: titleFrom(nextMessages), messages: nextMessages, updatedAt: Date.now(), ...(problemId ? { problemId } : {}) };
       return current ? cs.map((c) => (c.id === targetId ? updated : c)) : [updated, ...cs];
     });
   }
 
-  function startNewConversation() {
+  // `problemId`: the new conversation is the one a reported problem started.
+  function startNewConversation({ problemId } = {}) {
     activeIdRef.current = null;
+    pendingProblemId.current = problemId || null;
     setActiveId(null);
   }
 
   function switchConversation(id) {
     activeIdRef.current = id;
+    pendingProblemId.current = null;
     setActiveId(id);
   }
 

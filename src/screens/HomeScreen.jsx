@@ -7,11 +7,9 @@ import Avatar from "../components/Avatar.jsx";
 import ActionMenuModal from "../components/ActionMenuModal.jsx";
 import SelectModal from "../components/SelectModal.jsx";
 
-// "Report a problem" isn't built on the web yet (it's its own AI-chat-backed
-// flow); everything else maps onto a screen that already exists here.
 const HOME_ACTIONS = [
   { value: "chat", label: "Chat with AI", description: "Ask anything about your home", icon: MessageCircle },
-  { value: "problem", label: "Report a problem", description: "Something wrong with a system", icon: AlertTriangle, disabled: true },
+  { value: "problem", label: "Report a problem", description: "Something wrong with a system", icon: AlertTriangle },
   { value: "expense", label: "Report an expense", description: "Log what you spent", icon: Receipt },
   { value: "upgrade", label: "Upgrade a system", description: "Replace or improve a system", icon: ArrowUpCircle },
   { value: "report", label: "House Report", description: "Generate a full report", icon: FileText },
@@ -29,7 +27,7 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
     else if (value === "upgrade") onNavigate("upgrade");
     else if (value === "report") onNavigate("report");
     else if (value === "request-service") setRequestServiceOpen(true);
-    else if (value === "problem") return; // not built yet - row is disabled
+    else if (value === "problem") onNavigate("problem");
     else onOpenAssistant();
   }
 
@@ -132,14 +130,15 @@ function TaskRow({ task: t, sys, onComplete, onPress, overdue }) {
       <div style={{ width: 4, background: barColor }} />
       <button onClick={() => onPress(t)} className="flex-1 min-w-0 text-left px-3 py-2.5">
         <div className="flex items-start gap-2.5">
-          <button
+          <span
             onClick={(e) => { e.stopPropagation(); onComplete(t); }}
+            role="button"
             aria-label="Mark complete"
             className="rounded-full flex items-center justify-center flex-shrink-0"
             style={{ width: 26, height: 26, background: "#EAF1E3" }}
           >
             <CheckCircle2 size={17} color={STATUS_COLOR.green} />
-          </button>
+          </span>
           <div className="flex-1 min-w-0">
             <div className="text-[14px] font-semibold text-stone-900">{t.title}</div>
             {sys && <div className="text-[12px] text-stone-400">{systemName(sys)}</div>}
