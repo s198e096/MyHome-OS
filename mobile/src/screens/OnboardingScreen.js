@@ -30,6 +30,7 @@ import { manufactureDateToInstalled } from "../lib/manufacture-date.js";
 import { isManualsLibUrl } from "../lib/manual-links.js";
 import { scannedModelNumber } from "../lib/scan-result.js";
 import { checkLifeYears } from "../lib/life-check.js";
+import { systemFields } from "../lib/system-fields.js";
 import { buildFeatureSummary } from "../lib/propertyFeatures.js";
 import { useAppData } from "../lib/app-data-context.js";
 import { useSession } from "../lib/auth-context.js";
@@ -269,9 +270,15 @@ function QuickAddStep({ title, subtitle, categories, fixedCategory, doneLabel, o
 // identifying details are filled in: brand and model. Everything else
 // SystemDetailsStep collects (photo, dates, cost, expected life — the last of
 // which quick-add already defaults from the category, so it can't be used as
-// a "did the user fill this in" signal) is optional.
+// a "did the user fill this in" signal) is optional. A type with no brand or
+// model number to ask for (a fence, a roof) counts once its material, condition
+// or size is in - see system-fields.js.
 function systemHasDetails(s) {
-  return !!(s.brand && s.model);
+  const fields = systemFields(s.category, s.systemType);
+  const needsBrand = fields.brand !== null && !fields.brand.optional;
+  const needsModel = fields.model !== null && !fields.model.optional;
+  if (needsBrand || needsModel) return (!needsBrand || !!s.brand) && (!needsModel || !!s.model);
+  return !!(s.systemType || s.condition || s.size);
 }
 
 // Full-screen hub listing every added system with its completion status —
@@ -352,7 +359,9 @@ function SystemDetailsStep({ system, onDone }) {
   // Free plan: 10 AI auto-fills in total. Once they're gone, photos are still
   // saved - they just aren't read - and the note under each picker says why.
   const aiFill = useAiFill();
-  const isStructure = ONBOARDING_STRUCTURE_CATEGORIES.includes(system.category);
+  // Also anything with no label to read at all (a pipe, an emergency kit) - see
+  // `photo` in system-fields.js.
+  const isStructure = ONBOARDING_STRUCTURE_CATEGORIES.includes(system.category) || systemFields(system.category).photo !== undefined;
   // Toilets rarely have an easy-to-photograph label (it's often inside the
   // tank, if printed at all) — still try to read one if the photo happens
   // to include it, but frame the prompt around condition instead, and don't
@@ -400,6 +409,11 @@ function SystemDetailsStep({ system, onDone }) {
   const [sysWarranty, setSysWarranty] = useState(system.warrantyExpiration || "");
   const [sysWarrantyRegistered, setSysWarrantyRegistered] = useState(!!system.warrantyRegistered);
   const [sysFilterSize, setSysFilterSize] = useState(system.filterSize || "");
+  // What it is made of / what kind it is, how it is doing and how big it is,
+  // for the types that ask for them (see system-fields.js).
+  const [sysSystemType, setSysSystemType] = useState(system.systemType || "");
+  const [sysCondition, setSysCondition] = useState(system.condition || "");
+  const [sysSize, setSysSize] = useState(system.size || "");
   const [sysManualUrl, setSysManualUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -418,6 +432,8 @@ function SystemDetailsStep({ system, onDone }) {
   const beforeDocsScan = useRef(null);
 
   const meta = CATEGORY_META[system.category];
+  // The details this type of system asks for (a roof or a fence has no model number).
+  const fields = systemFields(sysCategory, sysSystemType);
 
   // Warns when the expected life looks unusual for this type of system.
   const lifeCheck = checkLifeYears({ value: sysLifeYears, typicalYears: defaultExpectedLifeYears(sysCategory, sysBrand) });
@@ -671,10 +687,16 @@ function SystemDetailsStep({ system, onDone }) {
     try {
       const num = (s) => (s.trim() ? parseFloat(s) : null);
       const int = (s) => (s.trim() ? parseInt(s, 10) : null);
+      // null clears a value saved before; undefined leaves the column out, so
+      // saving works before the 0039 migration has been run.
+      const clearIfSet = (saved) => (saved ? null : undefined);
       const updated = await updateSystem(system.id, {
         brand: sysBrand.trim() || null,
         model: sysModel.trim() || null,
         serialNumber: sysSerial.trim() || null,
+        systemType: sysSystemType || null,
+        condition: fields.condition && sysCondition ? sysCondition : clearIfSet(system.condition),
+        size: fields.size && sysSize.trim() ? sysSize.trim() : clearIfSet(system.size),
         category: sysCategory,
         location: sysLocation.trim(),
         purchaseDate: sysPurchaseDate || null,
@@ -727,6 +749,9 @@ function SystemDetailsStep({ system, onDone }) {
     sysBrand.trim() !== (system.brand || "").trim() ||
     sysModel.trim() ||
     sysSerial.trim() ||
+    sysSystemType !== (system.systemType || "") ||
+    sysCondition ||
+    sysSize.trim() ||
     sysLocation.trim() ||
     sysPurchaseDate ||
     sysPurchasePrice.trim() ||
@@ -946,6 +971,9 @@ function SystemDetailsStep({ system, onDone }) {
           sysBrand={sysBrand} setSysBrand={setSysBrand}
           sysModel={sysModel} setSysModel={setSysModel}
           sysSerial={sysSerial} setSysSerial={setSysSerial}
+          sysSystemType={fields.typeField ? sysSystemType : undefined} setSysSystemType={setSysSystemType}
+          sysCondition={sysCondition} setSysCondition={setSysCondition}
+          sysSize={sysSize} setSysSize={setSysSize}
           sysCategory={sysCategory} setSysCategory={setSysCategory}
           sysLocation={sysLocation} setSysLocation={setSysLocation}
           sysPurchaseDate={sysPurchaseDate} setSysPurchaseDate={setSysPurchaseDate}

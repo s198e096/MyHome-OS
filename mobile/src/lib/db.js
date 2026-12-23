@@ -19,9 +19,20 @@ const rowToSystem = (r) => ({
   warrantyExpiration: r.warranty_expiration || "",
   photoUrl: r.photo_url,
   filterSize: r.filter_size || "",
+  gutterType: r.gutter_type || "",
+  downspoutType: r.downspout_type || "",
+  condition: r.condition || "",
+  size: r.size || "",
   warrantyRegistered: r.warranty_registered ?? false,
   archived: r.archived ?? false,
 });
+
+// `condition` and `size` (migration 0039) are only sent when there is
+// something to write - a value, or null to clear one that was set - and left
+// out otherwise (an undefined key is dropped when the request is sent), so
+// saving a system that doesn't use them keeps working on a database the
+// migration hasn't been run on yet.
+const optionalColumn = (v) => (v === null ? null : v || undefined);
 
 const systemToRow = (s) => ({
   brand: s.brand,
@@ -37,6 +48,10 @@ const systemToRow = (s) => ({
   warranty_expiration: s.warrantyExpiration || null,
   photo_url: s.photoUrl || null,
   filter_size: s.filterSize || null,
+  gutter_type: s.gutterType || null,
+  downspout_type: s.downspoutType || null,
+  condition: optionalColumn(s.condition),
+  size: optionalColumn(s.size),
   warranty_registered: !!s.warrantyRegistered,
   archived: !!s.archived,
 });
@@ -52,6 +67,7 @@ const rowToTask = (r) => ({
   reopenedAt: r.reopened_at ? new Date(r.reopened_at).getTime() : null,
   recurrence: r.recurrence || "",
   completedDate: r.completed_date || "",
+  notes: r.notes || "",
 });
 
 const taskToRow = (t) => ({
@@ -63,6 +79,7 @@ const taskToRow = (t) => ({
   difficulty: t.difficulty,
   reopened_at: t.reopenedAt ? new Date(t.reopenedAt).toISOString() : null,
   recurrence: t.recurrence || null,
+  notes: t.notes || null,
 });
 
 const rowToExpense = (r) => ({

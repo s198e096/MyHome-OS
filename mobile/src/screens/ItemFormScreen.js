@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight, HelpCircle, Sparkles } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, ELECTRICAL_CATEGORIES, STRUCTURE_CATEGORIES, GARAGE_CATEGORIES, GARDEN_CATEGORIES, SECURITY_CATEGORIES, FIRE_SAFETY_CATEGORIES, APPLIANCE_NAMES, applianceIcon, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, STATUS_BG, ROOMS, CATEGORY_META, PLUMBING_CATEGORIES, ELECTRICAL_CATEGORIES, STRUCTURE_CATEGORIES, ROOF_CATEGORIES, ROOF_VENTILATION_CATEGORIES, GARAGE_CATEGORIES, GARDEN_CATEGORIES, SECURITY_CATEGORIES, FIRE_SAFETY_CATEGORIES, RETIRED_CATEGORIES, APPLIANCE_NAMES, applianceIcon, isBillCategory, systemName, systemIcon, defaultExpectedLifeYears, isHouseBuiltCategory, houseBuiltInstallDate } from "../lib/constants.js";
 import { HVAC_TYPES, HVAC_GUIDE_TREE } from "../lib/system-types.js";
 import { useAppData } from "../lib/app-data-context.js";
 import ItemFields, { initWarrantyRow } from "../components/ItemFields.js";
@@ -12,6 +12,7 @@ import { TODAY } from "../lib/forecast.js";
 import { checkExpense } from "../lib/expense-check.js";
 import { checkLifeYears } from "../lib/life-check.js";
 import { newSystemProblem } from "../lib/system-info.js";
+import { systemFields } from "../lib/system-fields.js";
 import { toHours, fromHours } from "../lib/task-completion.js";
 import { formSnapshot, formChanged, newSystemTypeValues } from "../lib/form-changes.js";
 import { useLeaveGuard } from "../lib/use-leave-guard.js";
@@ -50,6 +51,8 @@ function categoryPickerFor(category) {
   if (category === "hvac_indoor" || category === "hvac_outdoor") return "hvac";
   if (PLUMBING_CATEGORIES.includes(category)) return "plumbing";
   if (ELECTRICAL_CATEGORIES.includes(category)) return "electrical";
+  if (ROOF_VENTILATION_CATEGORIES.includes(category)) return "roof_ventilation";
+  if (ROOF_CATEGORIES.includes(category)) return "roof";
   if (STRUCTURE_CATEGORIES.includes(category)) return "structure";
   if (GARAGE_CATEGORIES.includes(category)) return "garage";
   if (GARDEN_CATEGORIES.includes(category)) return "garden";
@@ -99,7 +102,7 @@ function ItemForm({
   // inside the form. Editing an existing system skips this — its category
   // is already set, and stays changeable inline as before. Upgrading a
   // system already knows the category (from the one being replaced), so
-  // it skips the gate too, but "Change type" still re-opens it.
+  // it skips the gate too.
   const [categoryChosen, setCategoryChosen] = useState(isEdit || kind !== "system" || (!!replacesSystem && !startAtTypePicker));
 
   // The "HVAC" tile doesn't pick a category by itself - it needs to know
@@ -147,6 +150,16 @@ function ItemForm({
   // Same idea for "Structure" (see STRUCTURE_CATEGORIES).
   const [structureStep, setStructureStep] = useState(resumeStep === "structure" ? "pick" : null); // null | "pick"
 
+  // "Roof" is itself a group nested one level inside "Structure" - picking
+  // it from the Structure list opens this list instead of setting a
+  // category directly (see ROOF_CATEGORIES and the "parent" field on
+  // groupPickers below).
+  const [roofStep, setRoofStep] = useState(resumeStep === "roof" ? "pick" : null); // null | "pick"
+
+  // "Roof Ventilation" is itself a group nested one level inside "Roof" -
+  // same idea, one level deeper (see ROOF_VENTILATION_CATEGORIES).
+  const [roofVentilationStep, setRoofVentilationStep] = useState(resumeStep === "roof_ventilation" ? "pick" : null); // null | "pick"
+
   // Same idea for "Garage" (see GARAGE_CATEGORIES).
   const [garageStep, setGarageStep] = useState(resumeStep === "garage" ? "pick" : null); // null | "pick"
 
@@ -168,6 +181,9 @@ function ItemForm({
   const [title, setTitle] = useState(
     kind === "expense" ? item?.note || "" : kind === "furniture" ? item?.name || "" : item?.title || item?.label || ""
   );
+  // Free-form extra detail for a task, kept off the title so the task name
+  // itself stays short - only ever seen by opening the task's own details.
+  const [notes, setNotes] = useState(item?.notes || "");
   const [dueDate, setDueDate] = useState(item?.dueDate || TODAY_KEY);
   // When the expense happened: today for a new one, editable (e.g. to log an older receipt).
   const [expenseDate, setExpenseDate] = useState(item?.date || TODAY_KEY);
@@ -221,6 +237,13 @@ function ItemForm({
   const [sysReplacementCost, setSysReplacementCost] = useState(item?.replacementCost != null ? String(item.replacementCost) : "");
   const [sysWarranty, setSysWarranty] = useState(item?.warrantyExpiration || "");
   const [sysFilterSize, setSysFilterSize] = useState(item?.filterSize || "");
+  // Only shown/saved for "gutters" - see GUTTER_TYPES/DOWNSPOUT_TYPES.
+  const [sysGutterType, setSysGutterType] = useState(item?.gutterType || "");
+  const [sysDownspoutType, setSysDownspoutType] = useState(item?.downspoutType || "");
+  // How it is doing and how big it is, for the systems with no model or serial
+  // number to describe them (see system-fields.js).
+  const [sysCondition, setSysCondition] = useState(item?.condition || "");
+  const [sysSize, setSysSize] = useState(item?.size || "");
   const [sysWarrantyRegistered, setSysWarrantyRegistered] = useState(!!item?.warrantyRegistered);
   const [sysManualUrl, setSysManualUrl] = useState("");
   const [receiptPhotoUrls, setReceiptPhotoUrls] = useState([]);
@@ -260,20 +283,31 @@ function ItemForm({
       ? checkLifeYears({ value: sysLifeYears, typicalYears: defaultExpectedLifeYears(sysCategory, sysBrand) })
       : null;
   const flagged = amountCheck || lifeCheck;
+  // The details this type of system asks for (a roof has no model number).
+  const fields = systemFields(sysCategory, sysSystemType);
+  // null clears a value that was saved before; undefined leaves the column out.
+  const clearIfSet = (saved) => (saved ? null : undefined);
 
   // Back asks "Continue without saving?" once anything has been changed from
   // how the form opened. (A new system's type, picked on the page before this
   // form, and the usual life filled in from it don't count as changes.)
   const formValues = {
-    title, dueDate, expenseDate, expenseTime, expenseTimeUnit, recurrence, amount, category, systemId, docType,
+    title, notes, dueDate, expenseDate, expenseTime, expenseTimeUnit, recurrence, amount, category, systemId, docType,
     photoUrl, labelPhotoUrls, expenseReceiptUrl,
     sysBrand, sysSystemType, sysModel, sysSerial, sysCategory, sysLocation, sysPurchaseDate, sysPurchasePrice, sysLifeYears,
-    sysReplacementCost, sysWarranty, sysFilterSize, sysWarrantyRegistered, sysManualUrl,
+    sysReplacementCost, sysWarranty, sysFilterSize, sysGutterType, sysDownspoutType, sysCondition, sysSize, sysWarrantyRegistered, sysManualUrl,
     receiptPhotoUrls, warrantyPhotoUrls, warrantyList,
   };
   const currentSnapshot = formSnapshot(
     kind === "system" && !isEdit
-      ? { ...formValues, ...newSystemTypeValues({ lifeYears: sysLifeYears, usualLifeYears: defaultExpectedLifeYears(sysCategory, sysBrand) }) }
+      ? {
+          ...formValues,
+          ...newSystemTypeValues({
+            lifeYears: sysLifeYears,
+            usualLifeYears: defaultExpectedLifeYears(sysCategory, sysBrand),
+            brand: sysBrand,
+          }),
+        }
       : formValues
   );
   const [openedSnapshot] = useState(currentSnapshot);
@@ -295,8 +329,8 @@ function ItemForm({
     try {
       if (kind === "task") {
         if (!title.trim()) return setError("Enter a task name.");
-        if (isEdit) await onUpdateTask(item.id, { title: title.trim(), dueDate, systemId: finalSystemId, recurrence: recurrence || null });
-        else await onAddTask(title.trim(), dueDate, finalSystemId, recurrence || null);
+        if (isEdit) await onUpdateTask(item.id, { title: title.trim(), notes: notes.trim() || null, dueDate, systemId: finalSystemId, recurrence: recurrence || null });
+        else await onAddTask(title.trim(), dueDate, finalSystemId, recurrence || null, notes.trim() || null);
       } else if (kind === "expense") {
         const num = parseFloat(amount);
         if (!amount || isNaN(num) || num <= 0) return setError("Enter an amount.");
@@ -345,6 +379,9 @@ function ItemForm({
             brand: sysBrand,
             model: sysModel,
             serial: sysSerial,
+            systemType: sysSystemType,
+            condition: sysCondition,
+            size: sysSize,
             location: sysLocation,
             purchaseDate: sysPurchaseDate,
             purchasePrice: sysPurchasePrice,
@@ -363,7 +400,13 @@ function ItemForm({
           model: houseBuilt ? null : sysModel.trim() || null,
           serialNumber: houseBuilt ? null : sysSerial.trim() || null,
           category: sysCategory,
-          location: sysLocation.trim(),
+          // A roof subsystem has no location - it's the roof itself.
+          location: fields.location ? sysLocation.trim() : "",
+          // Only for the types that ask for them (system-fields.js). Anything
+          // else is cleared if it was set, and otherwise left out entirely so
+          // a save works before the 0039 migration has been run.
+          condition: fields.condition && sysCondition ? sysCondition : clearIfSet(item?.condition),
+          size: fields.size && sysSize.trim() ? sysSize.trim() : clearIfSet(item?.size),
           // A chimney is as old as the house; it has no brand/model/serial or warranty.
           purchaseDate: houseBuilt ? houseBuiltInstallDate(houseYearBuilt) || null : sysPurchaseDate || null,
           purchasePrice: num(sysPurchasePrice),
@@ -372,6 +415,8 @@ function ItemForm({
           warrantyExpiration: houseBuilt ? null : sysWarranty || null,
           photoUrl: labelPhotoUrls[0] || null,
           filterSize: sysCategory === "hvac_indoor" ? sysFilterSize || null : null,
+          gutterType: sysCategory === "gutters" ? sysGutterType || null : null,
+          downspoutType: sysCategory === "gutters" ? sysDownspoutType || null : null,
           warrantyRegistered: sysWarrantyRegistered,
         };
 
@@ -752,22 +797,34 @@ function ItemForm({
 
   // Each of these groups is a tile that just opens a flat list of its own
   // real categories - picking one sets it directly, same as any other tile,
-  // the group tile is only there to organize the grid below.
+  // the group tile is only there to organize the grid below. "Roof" is the
+  // one exception: it's itself one of Structure's categories (see
+  // STRUCTURE_CATEGORIES) but also has its own group here (`parent:
+  // "structure"`) - picking "Roof" from the Structure list opens this one
+  // instead of setting a category directly, same dispatch as the top-level
+  // grid uses to open Structure itself (see the nested-group check below).
   const groupPickers = [
     { name: "plumbing", step: plumbingStep, setStep: setPlumbingStep, categories: PLUMBING_CATEGORIES },
     { name: "electrical", step: electricalStep, setStep: setElectricalStep, categories: ELECTRICAL_CATEGORIES },
     { name: "structure", step: structureStep, setStep: setStructureStep, categories: STRUCTURE_CATEGORIES },
+    { name: "roof", question: "What part of the roof is this?", step: roofStep, setStep: setRoofStep, categories: ROOF_CATEGORIES, parent: "structure" },
+    { name: "roof_ventilation", question: "Is this an intake or exhaust vent?", step: roofVentilationStep, setStep: setRoofVentilationStep, categories: ROOF_VENTILATION_CATEGORIES, parent: "roof" },
     { name: "garage", step: garageStep, setStep: setGarageStep, categories: GARAGE_CATEGORIES },
     { name: "garden", question: "What would you like to add to your garden or backyard?", step: gardenStep, setStep: setGardenStep, categories: GARDEN_CATEGORIES },
     { name: "security", question: "What type of security or access system is this?", step: securityStep, setStep: setSecurityStep, categories: SECURITY_CATEGORIES },
     { name: "fire_safety", question: "What type of fire or life safety system is this?", step: fireSafetyStep, setStep: setFireSafetyStep, categories: FIRE_SAFETY_CATEGORIES },
   ];
-  const activeGroup = groupPickers.find((g) => g.step === "pick");
+  // The deepest active group - e.g. once "Roof" opens its own list inside
+  // Structure's, both stay "pick" at once, and this shows Roof's (the one
+  // with no active child of its own) rather than Structure's underneath it.
+  const activeGroup = groupPickers.find(
+    (g) => g.step === "pick" && !groupPickers.some((child) => child.parent === g.name && child.step === "pick")
+  );
 
   if (kind === "system" && !categoryChosen && activeGroup) {
     return (
       <ScrollView className="flex-1 bg-[#F5F8F0] px-4" style={{ paddingTop: insets.top + 20 }} showsVerticalScrollIndicator={false}>
-        <BackButton onPress={() => groupPickers.forEach((g) => g.setStep(null))} className="mb-3" />
+        <BackButton onPress={() => activeGroup.setStep(null)} className="mb-3" />
         <Text className="text-[17px] font-semibold text-stone-900 mb-1">
           {activeGroup.question || `What type of ${activeGroup.name} system is this?`}
         </Text>
@@ -780,6 +837,11 @@ function ItemForm({
               <Pressable
                 key={key}
                 onPress={() => {
+                  const nested = groupPickers.find((g) => g.name === key);
+                  if (nested) {
+                    nested.setStep("pick");
+                    return;
+                  }
                   setSysCategory(key);
                   setSysSystemType("");
                   const fallback = defaultExpectedLifeYears(key, sysBrand);
@@ -793,7 +855,10 @@ function ItemForm({
                   <View className="items-center justify-center rounded-lg" style={{ width: 30, height: 30, backgroundColor: "#F5F8F0" }}>
                     <Icon size={16} color="#5F5B50" />
                   </View>
-                  <Text className="text-[13.5px] text-stone-800">{meta.label}</Text>
+                  <View className="flex-1">
+                    <Text className="text-[13.5px] text-stone-800">{meta.label}</Text>
+                    {!!meta.hint && <Text className="text-[11.5px] text-stone-400 mt-0.5">{meta.hint}</Text>}
+                  </View>
                 </View>
                 <ChevronRight size={15} color="#B8B4A8" />
               </Pressable>
@@ -851,9 +916,12 @@ function ItemForm({
         key !== "hvac_outdoor" &&
         key !== "faucet" &&
         key !== "sink" &&
+        !RETIRED_CATEGORIES.includes(key) &&
         !PLUMBING_CATEGORIES.includes(key) &&
         !ELECTRICAL_CATEGORIES.includes(key) &&
         !STRUCTURE_CATEGORIES.includes(key) &&
+        !ROOF_CATEGORIES.includes(key) &&
+        !ROOF_VENTILATION_CATEGORIES.includes(key) &&
         !GARAGE_CATEGORIES.includes(key) &&
         !GARDEN_CATEGORIES.includes(key) &&
         !SECURITY_CATEGORIES.includes(key) &&
@@ -941,7 +1009,7 @@ function ItemForm({
     >
       {/* Back from a new system abandons it: the form is rebuilt empty and
           shows the type page again, so nothing typed or uploaded here is still
-          there for the next system. ("Change type" below keeps what's entered.)
+          there for the next system.
           Back out of a pending HVAC unit's details just discards this visit's
           edits and returns to the two-unit overview - nothing to abandon, since
           nothing here was created yet either way. */}
@@ -965,6 +1033,7 @@ function ItemForm({
       <ItemFields
         kind={kind} systems={systems}
         title={title} setTitle={setTitle}
+        notes={notes} setNotes={setNotes}
         dueDate={dueDate} setDueDate={setDueDate}
         recurrence={recurrence} setRecurrence={handleRecurrenceChange}
         amount={amount} setAmount={setAmount}
@@ -994,12 +1063,16 @@ function ItemForm({
         warranties={warrantyList} setWarranties={setWarrantyList}
         sysWarrantyRegistered={sysWarrantyRegistered} setSysWarrantyRegistered={setSysWarrantyRegistered}
         sysFilterSize={sysFilterSize} setSysFilterSize={setSysFilterSize}
+        sysGutterType={sysGutterType} setSysGutterType={setSysGutterType}
+        sysDownspoutType={sysDownspoutType} setSysDownspoutType={setSysDownspoutType}
+        sysCondition={sysCondition} setSysCondition={setSysCondition}
+        sysSize={sysSize} setSysSize={setSysSize}
         sysManualUrl={sysManualUrl} setSysManualUrl={setSysManualUrl}
         receiptPhotoUrls={receiptPhotoUrls} setReceiptPhotoUrls={setReceiptPhotoUrls}
         warrantyPhotoUrls={warrantyPhotoUrls} setWarrantyPhotoUrls={setWarrantyPhotoUrls}
         houseYearBuilt={houseYearBuilt}
         hideCategoryPicker={kind === "system" && !isEdit}
-        onChangeSystemType={() => setCategoryChosen(false)}
+        showSystemTypePicker
       />
 
       {!!error && <Text className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</Text>}

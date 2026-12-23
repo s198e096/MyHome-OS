@@ -173,11 +173,11 @@ export default function TaskCalendar({ tasks, systemById, onEditTask }) {
             <Pressable
               key={`${t.id}-${selectedDate}`}
               onPress={() => onEditTask(t)}
-              className="flex-row items-center justify-between py-2.5 active:opacity-60"
+              className="flex-row items-start justify-between py-2.5 active:opacity-60"
               style={{ borderBottomWidth: 1, borderBottomColor: "#E7EEDB" }}
             >
               <View className="flex-1 min-w-0">
-                <Text className="text-[13.5px] text-stone-800" numberOfLines={1}>{t.title}</Text>
+                <Text className="text-[13.5px] text-stone-800">{t.title}</Text>
                 <Text className="text-[11.5px] text-stone-400">{sys ? systemShortName(sys) : "General"}</Text>
               </View>
               {!!t.recurrence && (

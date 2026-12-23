@@ -115,6 +115,7 @@ function HomeHero({ todoCount, overdueCount, systemsCount, profile, estimatedVal
             total={tutorial.total}
             text="Tap here anytime to report a problem with a system, log an expense, upgrade a system, generate a house report, or chat with an AI that knows your home."
             onNext={tutorial.next}
+            onBack={tutorial.back}
             onSkip={tutorial.skip}
             className="w-full mt-3"
           />
@@ -177,7 +178,7 @@ function UpcomingTasksList({ tasks, systemById, onComplete, onPressTask }) {
             <View key={t.id} className="rounded-xl bg-white flex-row overflow-hidden" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
               <View style={{ width: 4, backgroundColor: barColor }} />
               <Pressable onPress={() => onPressTask(t)} className="flex-1 px-3 py-2.5 active:opacity-60">
-                <View className="flex-row items-center gap-2.5">
+                <View className="flex-row items-start gap-2.5">
                   <Pressable
                     onPress={() => onComplete(t)}
                     hitSlop={8}
@@ -188,7 +189,7 @@ function UpcomingTasksList({ tasks, systemById, onComplete, onPressTask }) {
                     <CheckCircle2 size={17} color={STATUS_COLOR.green} />
                   </Pressable>
                   <View className="flex-1 min-w-0">
-                    <Text className="text-[14px] font-semibold text-stone-900" numberOfLines={1}>{t.title}</Text>
+                    <Text className="text-[14px] font-semibold text-stone-900">{t.title}</Text>
                     {sys && <Text className="text-[12px] text-stone-400">{systemName(sys)}</Text>}
                   </View>
                 </View>
@@ -234,7 +235,7 @@ function OverdueTasksList({ tasks, systemById, onComplete, onPressTask }) {
           return (
             <View key={t.id} className="rounded-xl bg-white flex-row overflow-hidden" style={{ borderWidth: 1, borderColor: "#E0E8D3" }}>
               <View style={{ width: 4, backgroundColor: STATUS_COLOR.red }} />
-              <Pressable onPress={() => onPressTask(t)} className="flex-1 flex-row items-center gap-2.5 px-3 py-2.5 active:opacity-60">
+              <Pressable onPress={() => onPressTask(t)} className="flex-1 flex-row items-start gap-2.5 px-3 py-2.5 active:opacity-60">
                 <Pressable
                   onPress={() => onComplete(t)}
                   hitSlop={8}
@@ -245,7 +246,7 @@ function OverdueTasksList({ tasks, systemById, onComplete, onPressTask }) {
                   <CheckCircle2 size={17} color={STATUS_COLOR.green} />
                 </Pressable>
                 <View className="flex-1 min-w-0">
-                  <Text className="text-[14px] font-semibold text-stone-900" numberOfLines={1}>{t.title}</Text>
+                  <Text className="text-[14px] font-semibold text-stone-900">{t.title}</Text>
                   {sys && <Text className="text-[12px] text-stone-400">{systemName(sys)}</Text>}
                 </View>
                 <Text className="text-[12px] font-semibold pl-2" style={{ color: STATUS_COLOR.red }}>

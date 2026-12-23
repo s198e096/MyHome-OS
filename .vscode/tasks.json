@@ -1,0 +1,54 @@
+
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Terminal 1 - Expo",
+      "type": "process",
+      "command": "npx.cmd",
+      "args": ["expo", "start"],
+      "options": {
+        "cwd": "${workspaceFolder}/mobile"
+      },
+      "runOptions": {
+        "runOn": "folderOpen"
+      },
+      "presentation": {
+        "panel": "new",
+        "focus": true,
+        "reveal": "always"
+      }
+    },
+    {
+      "label": "Terminal 2 - Claude",
+      "type": "process",
+      "command": "claude",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "runOptions": {
+        "runOn": "folderOpen"
+      },
+      "presentation": {
+        "panel": "new",
+        "focus": false
+      }
+    },
+    {
+      "label": "Terminal 3 - Git",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoLogo", "-NoExit"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "runOptions": {
+        "runOn": "folderOpen"
+      },
+      "presentation": {
+        "panel": "new",
+        "focus": false
+      }
+    }
+  ]
+}

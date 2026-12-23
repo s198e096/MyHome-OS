@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Picker } from "@react-native-picker/picker";
 import { Sparkles, Calculator, X, Plus, ChevronDown } from "lucide-react-native";
-import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, CATEGORY_META, ROOMS, FILTER_OPTIONS, RECURRENCE_OPTIONS, EXPENSE_CATEGORIES, isBillCategory, systemName, isHouseBuiltCategory } from "../lib/constants.js";
+import { PRIMARY, ACCENT_YELLOW, STATUS_COLOR, CATEGORY_META, RETIRED_CATEGORIES, ROOMS, FILTER_OPTIONS, RECURRENCE_OPTIONS, EXPENSE_CATEGORIES, GUTTER_TYPES, DOWNSPOUT_TYPES, TASK_TITLE_MAX_LENGTH, isBillCategory, systemName, isHouseBuiltCategory } from "../lib/constants.js";
 import { TODAY } from "../lib/forecast.js";
 import { scanSystemLabel, scanWarrantyDocs } from "../lib/db.js";
 import { manufactureDateToInstalled, MANUFACTURE_DATE_NOTE } from "../lib/manufacture-date.js";
@@ -20,6 +20,7 @@ import FieldWarning from "./FieldWarning.js";
 import TimeSpentField from "./TimeSpentField.js";
 import SystemTypePicker from "./SystemTypePicker.js";
 import { HVAC_TYPES } from "../lib/system-types.js";
+import { systemFields, CONDITION_OPTIONS, conditionLabel } from "../lib/system-fields.js";
 
 const fieldStyle = { borderWidth: 1, borderColor: "#E0E8D3" };
 const pickerBoxStyle = { borderWidth: 1, borderColor: "#E0E8D3", borderRadius: 8, overflow: "hidden" };
@@ -157,6 +158,7 @@ export function DateField({ label, value, onChange, optional, maxDate }) {
 export default function ItemFields({
   kind, systems,
   title, setTitle,
+  notes, setNotes,
   dueDate, setDueDate,
   recurrence, setRecurrence,
   amount, setAmount,
@@ -186,13 +188,20 @@ export default function ItemFields({
   warranties, setWarranties,
   sysWarrantyRegistered, setSysWarrantyRegistered,
   sysFilterSize, setSysFilterSize,
+  sysGutterType, setSysGutterType,
+  sysDownspoutType, setSysDownspoutType,
+  // How it is doing and how big it is - only for the types that ask for them
+  // (see system-fields.js).
+  sysCondition, setSysCondition,
+  sysSize, setSysSize,
   sysManualUrl, setSysManualUrl,
   receiptPhotoUrls, setReceiptPhotoUrls,
   warrantyPhotoUrls, setWarrantyPhotoUrls,
   hideCategoryPicker,
-  // With the picker hidden: what tapping the (read-only) System row does -
-  // the add page uses it to go back and pick a different type.
-  onChangeSystemType,
+  // With the category picker hidden, still show the type picker beneath it
+  // (the add page: the category was just chosen on the page before). Left
+  // off by onboarding, whose step already says what the system is.
+  showSystemTypePicker,
   hidePhotoSection,
   // Set by a parent that runs its own label scan (onboarding); otherwise the
   // add/edit form tracks it here. The label-derived "Date installed", so the
@@ -228,6 +237,24 @@ export default function ItemFields({
   const [systemDropdownOpen, setSystemDropdownOpen] = useState(false);
   const [docTypeDropdownOpen, setDocTypeDropdownOpen] = useState(false);
   const [expenseCategoryDropdownOpen, setExpenseCategoryDropdownOpen] = useState(false);
+  const [roofTypeDropdownOpen, setRoofTypeDropdownOpen] = useState(false);
+  const [conditionDropdownOpen, setConditionDropdownOpen] = useState(false);
+  const [gutterTypeDropdownOpen, setGutterTypeDropdownOpen] = useState(false);
+  const [downspoutTypeDropdownOpen, setDownspoutTypeDropdownOpen] = useState(false);
+  // Which details this type of system has - a roof or a fence has no model
+  // or serial number, and is described by its material, condition and size
+  // instead (see system-fields.js).
+  const fields = systemFields(sysCategory, sysSystemType);
+  // A field a type doesn't have still shows if the system already holds a
+  // value in it (typed before, or a name given in onboarding), so it can be
+  // read and cleared rather than silently kept out of sight.
+  const showBrand = fields.brand !== null || !!sysBrand?.trim();
+  const brandField = fields.brand || { label: "Name", placeholder: "e.g. Back fence" };
+  const showModel = fields.model !== null || !!sysModel?.trim();
+  const modelField = fields.model || systemFields("").model;
+  const showSerial = fields.serial !== null || !!sysSerial?.trim();
+  const serialField = fields.serial || systemFields("").serial;
+  const typeField = fields.typeField;
 
   // A different set of label photos means the last read (its confirmation, its
   // error, the manual it found) described photos that are no longer all there.
@@ -426,9 +453,15 @@ export default function ItemFields({
               kind === "furniture" ? "e.g. Sofa, Dining table" :
               "e.g. Water heater receipt"
             }
+            maxLength={kind === "task" ? TASK_TITLE_MAX_LENGTH : undefined}
             className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
             style={fieldStyle}
           />
+          {kind === "task" && (
+            <Text className="text-[11px] text-stone-400 mb-2 text-right" style={{ marginTop: -8 }}>
+              {title.length}/{TASK_TITLE_MAX_LENGTH}
+            </Text>
+          )}
         </>
       )}
 
@@ -456,6 +489,17 @@ export default function ItemFields({
               setRecurrenceDropdownOpen(false);
             }}
             onClose={() => setRecurrenceDropdownOpen(false)}
+          />
+          <Text className="text-[11px] text-stone-500 mb-1">Notes (optional)</Text>
+          <TextInput
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="Add any extra details about this task..."
+            multiline
+            numberOfLines={4}
+            textAlignVertical="top"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            style={[fieldStyle, { minHeight: 90 }]}
           />
         </>
       )}
@@ -575,7 +619,12 @@ export default function ItemFields({
           {!hidePhotoSection && houseBuilt && (
             <MultiPhotoPicker label="Photo" photoUrls={labelPhotoUrls} onChange={handleLabelPhotosChange} max={1} />
           )}
-          {!hidePhotoSection && !houseBuilt && (
+          {/* No label to read on a roof, a fence or a deck, so: one plain photo,
+              or none at all (see `photo` in system-fields.js). */}
+          {!hidePhotoSection && !houseBuilt && typeof fields.photo === "string" && (
+            <MultiPhotoPicker label={fields.photo} photoUrls={labelPhotoUrls} onChange={handleLabelPhotosChange} max={1} />
+          )}
+          {!hidePhotoSection && !houseBuilt && fields.photo === undefined && (
             <>
               {/* Several photos can be read together: the model number and the
                   serial number are often on different parts of the unit. The
@@ -614,10 +663,10 @@ export default function ItemFields({
 
           {/* A system is identified by what it is and who made it, in that
               order - the same order its name reads in every list ("Water
-              heater (Rheem)"). The type comes first: a dropdown when editing,
-              and, while adding (the type was just picked on the previous
-              page), a row that goes back to that page. Onboarding supplies
-              neither, since its step already says what the system is. */}
+              heater (Rheem)"). The type comes first: a dropdown when editing.
+              While adding there is no such field - the type was just picked
+              on the previous page and is in this page's heading - and
+              onboarding's step already says what the system is. */}
           {!hideCategoryPicker && (
             <>
               <Text className="text-[11px] text-stone-500 mb-1">System</Text>
@@ -633,7 +682,7 @@ export default function ItemFields({
                 visible={categoryDropdownOpen}
                 title="System"
                 options={Object.entries(CATEGORY_META)
-                  .filter(([key]) => key !== "hvac")
+                  .filter(([key]) => key !== "hvac" && (!RETIRED_CATEGORIES.includes(key) || key === sysCategory))
                   .map(([key, meta]) => ({ value: key, label: meta.label }))}
                 selectedValue={sysCategory}
                 onSelect={(value) => {
@@ -645,19 +694,6 @@ export default function ItemFields({
                 }}
                 onClose={() => setCategoryDropdownOpen(false)}
               />
-            </>
-          )}
-          {hideCategoryPicker && !!onChangeSystemType && (
-            <>
-              <Text className="text-[11px] text-stone-500 mb-1">System</Text>
-              <Pressable
-                onPress={onChangeSystemType}
-                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
-                style={fieldStyle}
-              >
-                <Text className="text-[13.5px] text-stone-800">{CATEGORY_META[sysCategory]?.label || "Select type"}</Text>
-                <ChevronDown size={14} color="#78716c" />
-              </Pressable>
             </>
           )}
 
@@ -672,7 +708,32 @@ export default function ItemFields({
                 <Text className="text-[13.5px] font-semibold text-stone-800">{HVAC_TYPES[sysSystemType].label}</Text>
               </View>
             )
-          ) : !hideCategoryPicker || !!onChangeSystemType ? (
+          ) : typeField ? (
+            <>
+              <Text className="text-[11px] text-stone-500 mb-1">{typeField.label}</Text>
+              <Pressable
+                onPress={() => setRoofTypeDropdownOpen(true)}
+                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
+                style={fieldStyle}
+              >
+                <Text className="text-[13.5px] text-stone-800">
+                  {typeField.options.find((t) => t.key === sysSystemType)?.label || "Select type"}
+                </Text>
+                <ChevronDown size={14} color="#78716c" />
+              </Pressable>
+              <SelectModal
+                visible={roofTypeDropdownOpen}
+                title={typeField.label}
+                options={typeField.options.map((t) => ({ value: t.key, label: t.label }))}
+                selectedValue={sysSystemType}
+                onSelect={(value) => {
+                  setSysSystemType(value);
+                  setRoofTypeDropdownOpen(false);
+                }}
+                onClose={() => setRoofTypeDropdownOpen(false)}
+              />
+            </>
+          ) : !hideCategoryPicker || showSystemTypePicker ? (
             <SystemTypePicker category={sysCategory} type={sysSystemType} onPick={setSysSystemType} />
           ) : null}
           {/* Appliances share one category, so what the appliance IS (Oven,
@@ -681,30 +742,83 @@ export default function ItemFields({
               identical in every list. */}
           {!houseBuilt && (
             <>
-          <Text className="text-[11px] text-stone-500 mb-1">{sysCategory === "appliance" ? "Appliance name" : "Brand"}</Text>
+          {showBrand && (
+            <>
+          <Text className="text-[11px] text-stone-500 mb-1">{brandField.label}</Text>
           <TextInput
             value={sysBrand}
             onChangeText={setSysBrand}
-            placeholder={sysCategory === "appliance" ? "e.g. Oven, Microwave" : "e.g. Carrier"}
+            placeholder={brandField.placeholder}
             className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
             style={fieldStyle}
           />
-          <Text className="text-[11px] text-stone-500 mb-1">Model number</Text>
+            </>
+          )}
+          {showModel && (
+            <>
+          <Text className="text-[11px] text-stone-500 mb-1">{modelField.label}</Text>
           <TextInput
             value={sysModel}
             onChangeText={setSysModel}
-            placeholder={sysCategory === "appliance" ? "e.g. LDFN454HT" : "e.g. 24ACC636"}
+            placeholder={modelField.placeholder}
             className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
             style={fieldStyle}
           />
-          <Text className="text-[11px] text-stone-500 mb-1">Serial number (S/N)</Text>
+            </>
+          )}
+          {showSerial && (
+            <>
+          <Text className="text-[11px] text-stone-500 mb-1">{serialField.label}</Text>
           <TextInput
             value={sysSerial}
             onChangeText={setSysSerial}
-            placeholder="e.g. 4H67T2991"
+            placeholder={serialField.placeholder}
             className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
             style={fieldStyle}
           />
+            </>
+          )}
+            </>
+          )}
+
+          {/* What a system with no model or serial number is described by
+              instead: how it is doing, and how big it is. */}
+          {fields.condition && (
+            <>
+              <Text className="text-[11px] text-stone-500 mb-1">Condition</Text>
+              <Pressable
+                onPress={() => setConditionDropdownOpen(true)}
+                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
+                style={fieldStyle}
+              >
+                <Text className="text-[13.5px]" style={{ color: sysCondition ? "#1C1917" : "#9C978C" }}>
+                  {conditionLabel(sysCondition) || "Select condition"}
+                </Text>
+                <ChevronDown size={14} color="#78716c" />
+              </Pressable>
+              <SelectModal
+                visible={conditionDropdownOpen}
+                title="Condition"
+                options={CONDITION_OPTIONS.map((o) => ({ value: o.key, label: o.label }))}
+                selectedValue={sysCondition}
+                onSelect={(value) => {
+                  setSysCondition(value);
+                  setConditionDropdownOpen(false);
+                }}
+                onClose={() => setConditionDropdownOpen(false)}
+              />
+            </>
+          )}
+          {!!fields.size && (
+            <>
+              <Text className="text-[11px] text-stone-500 mb-1">{fields.size.label}</Text>
+              <TextInput
+                value={sysSize}
+                onChangeText={setSysSize}
+                placeholder={fields.size.placeholder}
+                className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+                style={fieldStyle}
+              />
             </>
           )}
           {sysCategory === "hvac_indoor" && (
@@ -742,6 +856,58 @@ export default function ItemFields({
             </View>
           )}
 
+          {sysCategory === "gutters" && (
+            <>
+              <Text className="text-[11px] text-stone-500 mb-1">Gutter type</Text>
+              <Pressable
+                onPress={() => setGutterTypeDropdownOpen(true)}
+                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
+                style={fieldStyle}
+              >
+                <Text className="text-[13.5px] text-stone-800">
+                  {GUTTER_TYPES.find((t) => t.key === sysGutterType)?.label || "Select type"}
+                </Text>
+                <ChevronDown size={14} color="#78716c" />
+              </Pressable>
+              <SelectModal
+                visible={gutterTypeDropdownOpen}
+                title="Gutter type"
+                options={GUTTER_TYPES.map((t) => ({ value: t.key, label: t.label }))}
+                selectedValue={sysGutterType}
+                onSelect={(value) => {
+                  setSysGutterType(value);
+                  setGutterTypeDropdownOpen(false);
+                }}
+                onClose={() => setGutterTypeDropdownOpen(false)}
+              />
+
+              <Text className="text-[11px] text-stone-500 mb-1">Downspout type</Text>
+              <Pressable
+                onPress={() => setDownspoutTypeDropdownOpen(true)}
+                className="w-full mb-2 flex-row items-center justify-between px-3 py-2.5 rounded-lg active:opacity-60"
+                style={fieldStyle}
+              >
+                <Text className="text-[13.5px] text-stone-800">
+                  {DOWNSPOUT_TYPES.find((t) => t.key === sysDownspoutType)?.label || "Select type"}
+                </Text>
+                <ChevronDown size={14} color="#78716c" />
+              </Pressable>
+              <SelectModal
+                visible={downspoutTypeDropdownOpen}
+                title="Downspout type"
+                options={DOWNSPOUT_TYPES.map((t) => ({ value: t.key, label: t.label }))}
+                selectedValue={sysDownspoutType}
+                onSelect={(value) => {
+                  setSysDownspoutType(value);
+                  setDownspoutTypeDropdownOpen(false);
+                }}
+                onClose={() => setDownspoutTypeDropdownOpen(false)}
+              />
+            </>
+          )}
+
+          {fields.location && (
+            <>
           <Text className="text-[11px] text-stone-500 mb-1">Location</Text>
           <TextInput
             value={sysLocation}
@@ -750,6 +916,8 @@ export default function ItemFields({
             className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
             style={fieldStyle}
           />
+            </>
+          )}
 
           {!hidePhotoSection && !houseBuilt && (
             <View className="mb-2">

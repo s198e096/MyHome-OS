@@ -3,8 +3,9 @@ import {
   Refrigerator, WashingMachine, Microwave, Flame, Snowflake, Trash2, Fan, UtensilsCrossed, CloudRain, Bath, WavesArrowDown, WavesArrowUp, BatteryCharging,
   Tv, CookingPot, AirVent, Heater, Wine, RobotVacuum, DoorClosed, Cog,
   Fence, Shrub, WavesHorizontal, WavesLadder, FlameKindling,
-  Shield, Camera, Video, Radar, Siren, LockKeyhole,
-  AlarmSmoke, Gauge, FireExtinguisher, BellRing, TriangleAlert,
+  Shield, Camera, Video, Radar, Siren, LockKeyhole, Spotlight,
+  AlarmSmoke, Gauge, FireExtinguisher, BellRing, TriangleAlert, Radiation, BriefcaseMedical,
+  Layers, Umbrella,
 } from "lucide-react-native";
 
 export const PRIMARY = "#16240F";
@@ -42,7 +43,19 @@ export const CATEGORY_META = {
   // (see STRUCTURE_CATEGORIES) - unlike "plumbing"/"electrical", no system
   // is ever actually saved under it, same as "hvac".
   structure: { label: "Structure", icon: Home },
+  // "roof" is now just the tile that opens the subsystem picker below (see
+  // ROOF_CATEGORIES) - kept as a real category too, since older systems
+  // saved under it (before the split) still need a label and icon.
   roof: { label: "Roof", icon: Home },
+  roof_surface: { label: "Roof Surface", icon: Layers },
+  roof_decking: { label: "Roof Decking", icon: Grid2x2 },
+  waterproofing: { label: "Waterproofing", icon: Umbrella },
+  // "roof_ventilation" is purely the tile that opens the intake/exhaust
+  // subsystem picker below (see ROOF_VENTILATION_CATEGORIES) - same idea
+  // as "roof" itself, no system is ever actually saved under it.
+  roof_ventilation: { label: "Roof Ventilation", icon: Fan },
+  intake_vents: { label: "Intake Vents", icon: Wind },
+  exhaust_vents: { label: "Exhaust Vents", icon: AirVent },
   // "plumbing" is now just the tile that opens the subsystem picker below
   // (see PLUMBING_CATEGORIES) - kept as a real category too, since older
   // systems saved under it (before the split) still need a label and icon.
@@ -102,15 +115,25 @@ export const CATEGORY_META = {
   motion_detector: { label: "Motion Detector", icon: Radar },
   intrusion_alarm: { label: "Intrusion Alarm System", icon: Siren },
   smart_lock: { label: "Smart Lock and Door Access System", icon: LockKeyhole },
+  security_lighting: { label: "Security Floodlights", icon: Spotlight },
   // "fire_safety" is purely the tile that opens the subsystem picker below
   // (see FIRE_SAFETY_CATEGORIES) - no system is ever actually saved under
   // it, same as "hvac"/"structure"/"garage"/"security".
   fire_safety: { label: "Fire and Life Safety", icon: Flame },
-  smoke_detector: { label: "Smoke Detection System", icon: AlarmSmoke },
+  // `hint` is the one-line description shown under the name in the picker
+  // that opens from the tile above, for the ones people mix up.
+  // "smoke_detector" now covers every kind of standalone alarm (smoke, CO,
+  // gas, combos) - they are looked after the same way - and "fire_alarm"
+  // covers the built-in system (alarm panel and sprinklers). The categories
+  // they replaced are the RETIRED_CATEGORIES below.
+  smoke_detector: { label: "Smoke, CO and Gas Alarms", icon: AlarmSmoke, hint: "Smoke, carbon monoxide and gas-leak alarms, battery-powered or hardwired" },
+  fire_extinguisher: { label: "Fire Extinguisher", icon: FireExtinguisher, hint: "Portable extinguishers in the kitchen, garage, etc." },
+  fire_alarm: { label: "Fire Alarm and Sprinkler System", icon: BellRing, hint: "A wired alarm panel with sirens or monitoring, and ceiling sprinklers" },
   co_detector: { label: "Carbon Monoxide Detection System", icon: Gauge },
-  fire_suppression: { label: "Fire Suppression System", icon: FireExtinguisher },
-  fire_alarm: { label: "Fire Alarm and Notification System", icon: BellRing },
   gas_detector: { label: "Gas and Combustible Gas Detection System", icon: TriangleAlert },
+  fire_suppression: { label: "Fire Suppression System", icon: FireExtinguisher },
+  radon_mitigation: { label: "Radon Mitigation System", icon: Radiation, hint: "The fan, pipe and gauge that vent radon from under the house" },
+  emergency_supplies: { label: "Emergency Supplies and First-Aid Kit", icon: BriefcaseMedical, hint: "First-aid kit, water, food and flashlights" },
 };
 
 // Systems that are part of the house itself (not something bought and
@@ -161,7 +184,18 @@ export const DEFAULT_LIFE_YEARS = {
   hvac_indoor: 20, // Furnace: 15-25 years
   hvac_outdoor: 14, // Condenser: 8-20 years
   water_heater: 9, // Water Heater (conventional): 6-12 years
+  // "roof" is kept only so a system already under it (before it was split
+  // into the subsystems below) still gets a default - no longer offered
+  // when adding a new system.
   roof: 30, // Asphalt Shingles (architectural): 30 years
+  roof_surface: 30, // Asphalt Shingles (architectural): 30 years
+  roof_decking: 40, // not in the NACHI table — this app's own estimate (plywood/OSB sheathing, absent water damage)
+  waterproofing: 20, // not in the NACHI table — this app's own estimate (underlayment/membrane)
+  // "roof_ventilation" is kept only for the same reason as "roof" above -
+  // it's now a group, split into "intake_vents"/"exhaust_vents" below.
+  roof_ventilation: 20, // not in the NACHI table — this app's own estimate (ridge/soffit vents and attic fans)
+  intake_vents: 20, // not in the NACHI table — this app's own estimate (soffit/gable/eave/fascia vents)
+  exhaust_vents: 20, // not in the NACHI table — this app's own estimate (ridge/turbine vents and powered attic fans)
   plumbing: 50, // Water Line (copper/plastic): 50 years
   water_supply: 50, // Water Line (copper/plastic): 50 years
   toilet: 100, // Toilets, Bidets and Urinals: 100+ years
@@ -200,10 +234,13 @@ export const DEFAULT_LIFE_YEARS = {
   motion_detector: 10, // not in the NACHI table — this app's own estimate
   intrusion_alarm: 15, // not in the NACHI table — this app's own estimate (hardwired panel/system)
   smart_lock: 7, // not in the NACHI table — this app's own estimate (battery-powered electronic lock)
-  smoke_detector: 10, // not in the NACHI table — this app's own estimate (standard manufacturer replacement interval)
+  security_lighting: 10, // not in the NACHI table — this app's own estimate (outdoor fixture with a motion sensor; LED bulbs outlast the housing and sensor)
+  smoke_detector: 7, // not in the NACHI table — this app's own estimate: smoke alarms last about 10 years but CO and gas sensors wear out sooner (about 5-7), and this covers all three. The replace-by date is printed on each unit.
   co_detector: 7, // not in the NACHI table — this app's own estimate (typical manufacturer-rated sensor life)
+  fire_extinguisher: 12, // not in the NACHI table — this app's own estimate (disposable units are typically good for 10-12 years)
   fire_suppression: 20, // not in the NACHI table — this app's own estimate
-  fire_alarm: 15, // not in the NACHI table — this app's own estimate (central panel/notification system)
+  fire_alarm: 20, // not in the NACHI table — this app's own estimate (alarm panel about 15 years, sprinkler piping and heads far longer)
+  radon_mitigation: 10, // not in the NACHI table — this app's own estimate (the fan is the part that wears out, typically 5-15 years)
   gas_detector: 7, // not in the NACHI table — this app's own estimate (typical manufacturer-rated sensor life)
 };
 
@@ -287,6 +324,13 @@ export function systemIcon(sys) {
   return CATEGORY_META[sys.category]?.icon || Wrench;
 }
 
+// Keeps a typed task name to roughly a line and a half on the task list
+// cards, so it never gets cut off there - the list always wraps instead of
+// truncating, but a name longer than this would still run past that. Set
+// above the longest built-in common-task title (COMMON_SYSTEM_TASKS below)
+// so editing an imported task never finds its own name already over the cap.
+export const TASK_TITLE_MAX_LENGTH = 80;
+
 export const RECURRENCE_OPTIONS = [
   { key: "daily", label: "Daily" },
   { key: "weekly", label: "Weekly" },
@@ -320,7 +364,24 @@ export const COMMON_SYSTEM_TASKS = {
   // "Clean gutters" used to live here too, back when gutters had no system
   // of their own to belong to — now that they do (see "gutters" below),
   // it'd otherwise be suggested twice for a house with both.
+  // "roof" is kept only so a system already under it (before it was split
+  // into the subsystems below) still gets suggested tasks - no longer
+  // offered when adding a new system.
   roof: [{ title: "Inspect roof for damage", recurrence: "annually" }],
+  roof_surface: [{ title: "Inspect for damaged, missing, or curling shingles", recurrence: "annually" }],
+  roof_decking: [{ title: "Inspect decking/sheathing for soft spots or water damage", recurrence: "annually" }],
+  waterproofing: [{ title: "Inspect flashing, underlayment & seals for leaks", recurrence: "annually" }],
+  // "roof_ventilation" is kept only for the same reason as "roof" above -
+  // it's now a group, split into "intake_vents"/"exhaust_vents" below.
+  roof_ventilation: [
+    { title: "Clear debris from vents", recurrence: "semiannually" },
+    { title: "Check attic fan operation", recurrence: "annually" },
+  ],
+  intake_vents: [{ title: "Clear debris from vents", recurrence: "semiannually" }],
+  exhaust_vents: [
+    { title: "Clear debris from vents", recurrence: "semiannually" },
+    { title: "Check attic fan operation", recurrence: "annually" },
+  ],
   garage_door: [{ title: "Lubricate rollers, bearings, hinges as specified by manufacturer", recurrence: "annually" }],
   garage_door_opener: [
     { title: "Test auto-reverse safety sensors", recurrence: "semiannually" },
@@ -448,21 +509,43 @@ export const COMMON_SYSTEM_TASKS = {
     { title: "Replace batteries & test manual key override", recurrence: "semiannually" },
     { title: "Check for firmware updates", recurrence: "annually" },
   ],
+  security_lighting: [
+    { title: "Test motion sensor & replace burnt-out bulbs", recurrence: "semiannually" },
+    { title: "Clean fixture & sensor lens, check aim", recurrence: "annually" },
+  ],
+  // Fire-safety guidance is to test alarms every month, and to change the
+  // batteries about once a year (sealed 10-year units have none to change).
   smoke_detector: [
-    { title: "Test alarm & replace battery", recurrence: "semiannually" },
-    { title: "Vacuum or dust the detector", recurrence: "annually" },
+    { title: "Press the test button on each alarm", recurrence: "monthly" },
+    { title: "Replace batteries (skip if sealed 10-year alarm)", recurrence: "annually" },
+    { title: "Vacuum or dust the alarms", recurrence: "annually" },
   ],
   co_detector: [
-    { title: "Test alarm & replace battery", recurrence: "semiannually" },
+    { title: "Press the test button on each alarm", recurrence: "monthly" },
+    { title: "Replace batteries (skip if sealed 10-year alarm)", recurrence: "annually" },
     { title: "Vacuum or dust the detector", recurrence: "annually" },
+  ],
+  fire_extinguisher: [
+    { title: "Check gauge is in the green & pin and seal are intact", recurrence: "monthly" },
+    { title: "Check expiry date or service tag; replace or recharge if due", recurrence: "annually" },
+  ],
+  radon_mitigation: [
+    { title: "Check the gauge (manometer) & that the fan is running", recurrence: "quarterly" },
+    { title: "Retest radon levels (at least every 2 years)", recurrence: "annually" },
+  ],
+  emergency_supplies: [
+    { title: "Check expiry dates on first-aid items, water & food", recurrence: "semiannually" },
+    { title: "Test flashlights & replace batteries", recurrence: "semiannually" },
   ],
   fire_suppression: [
     { title: "Visually inspect pressure gauge & tamper seals", recurrence: "quarterly" },
     { title: "Professional inspection & test", recurrence: "annually" },
   ],
   fire_alarm: [
-    { title: "Test system & backup battery", recurrence: "semiannually" },
-    { title: "Professional inspection", recurrence: "annually" },
+    { title: "Test alarm panel & backup battery", recurrence: "semiannually" },
+    { title: "Check sprinkler main valve is open & gauge pressure is normal", recurrence: "quarterly" },
+    { title: "Check sprinkler heads are clear, unpainted & undamaged", recurrence: "semiannually" },
+    { title: "Professional inspection & test", recurrence: "annually" },
   ],
   gas_detector: [
     { title: "Test sensor & replace battery", recurrence: "semiannually" },
@@ -481,6 +564,8 @@ const COMMON_APPLIANCE_TASK_RULES = [
   [/humidifier/i, [{ title: "Clean tank & descale", recurrence: "monthly" }]],
   [/air purifier|purifier/i, [{ title: "Replace or clean filter", recurrence: "quarterly" }]],
   [/vacuum/i, [{ title: "Empty bin & clean filter", recurrence: "monthly" }]],
+  // A clogged dryer vent is a leading cause of house fires.
+  [/dryer/i, [{ title: "Clean dryer vent duct", recurrence: "annually" }]],
 ];
 
 // The common tasks to suggest for one system: its category's list, plus —
@@ -510,10 +595,138 @@ export const PLUMBING_CATEGORIES = ["water_supply", "toilet", "sink_faucet", "sh
 // grouping in the add-system picker).
 export const ELECTRICAL_CATEGORIES = ["electrical_panel", "generator", "solar", "ev_charger", "battery_storage"];
 
-// Same idea for the "Structure" tile. Gutters, Deck and Garden stay as
-// their own standalone tiles - not folded in here (Garage Door moved to
-// its own "Garage" grouping instead - see GARAGE_CATEGORIES).
+// Same idea for the "Structure" tile. Deck and Garden stay as their own
+// standalone tiles - not folded in here (Garage Door moved to its own
+// "Garage" grouping instead - see GARAGE_CATEGORIES). "Roof" is itself a
+// nested group now - see ROOF_CATEGORIES (which is also where Gutters &
+// Downspouts moved, no longer a standalone tile of its own).
 export const STRUCTURE_CATEGORIES = ["roof", "windows", "doors", "exterior", "balcony", "chimney"];
+
+// The subsystems offered under the "Roof" tile, nested one level inside
+// "Structure" - picking "Roof" from STRUCTURE_CATEGORIES opens this list
+// instead of setting a category directly, same idea as Structure itself
+// (see categoryPickerFor and groupPickers in ItemFormScreen). "gutters" is
+// a real, standalone category (see CATEGORY_META) that simply lives here
+// now instead of on the main grid. "roof_ventilation" is itself a further
+// nested group, same idea one level deeper - see ROOF_VENTILATION_CATEGORIES.
+export const ROOF_CATEGORIES = ["roof_surface", "roof_decking", "waterproofing", "roof_ventilation", "gutters"];
+
+// The subsystems offered under the "Roof Ventilation" tile, nested one
+// level inside "Roof" - picking "Roof Ventilation" from ROOF_CATEGORIES
+// opens this list instead of setting a category directly, same idea as
+// Roof itself.
+export const ROOF_VENTILATION_CATEGORIES = ["intake_vents", "exhaust_vents"];
+
+// Every real, savable roof subsystem category - i.e. everything that can
+// end up as a system's actual `category`, as opposed to "roof" and
+// "roof_ventilation" themselves, which are purely group tiles (see
+// ROOF_CATEGORIES/ROOF_VENTILATION_CATEGORIES). None of these get a
+// Location field (see system-fields.js) - the location is the roof itself.
+export const ROOF_LEAF_CATEGORIES = [
+  ...ROOF_CATEGORIES.filter((c) => c !== "roof_ventilation"),
+  ...ROOF_VENTILATION_CATEGORIES,
+];
+
+// What a "roof_surface" system is made of - shown as its own dropdown in
+// ItemFields (not the generic SystemTypePicker/FORM_TYPE_SETS machinery in
+// system-types.js, which also writes a placeholder into `brand` for
+// onboarding's guided walkthroughs - this is just a plain field). The key,
+// not the label, is stored in `systemType` - see 0033_system_type.sql.
+const ROOF_SURFACE_TYPES = [
+  { key: "asphalt_shingles", label: "Asphalt Shingles" },
+  { key: "architectural_shingles", label: "Architectural (Dimensional) Shingles" },
+  { key: "metal", label: "Metal Roofing" },
+  { key: "clay_concrete_tile", label: "Clay or Concrete Tile" },
+  { key: "slate", label: "Slate" },
+  { key: "wood_shake", label: "Wood Shake/Shingle" },
+  { key: "flat_membrane", label: "Flat/Membrane (TPO, EPDM, PVC)" },
+  { key: "built_up", label: "Built-Up Roofing (BUR)" },
+  { key: "green_roof", label: "Green/Vegetative Roof" },
+  { key: "other", label: "Other" },
+];
+
+// Same idea for "roof_decking" - what the sheathing under the surface is made of.
+const ROOF_DECKING_TYPES = [
+  { key: "plywood", label: "Plywood" },
+  { key: "osb", label: "OSB (Oriented Strand Board)" },
+  { key: "plank", label: "Plank/Board Decking (Skip Sheathing)" },
+  { key: "tongue_groove", label: "Tongue-and-Groove" },
+  { key: "concrete", label: "Concrete" },
+  { key: "metal", label: "Metal Decking" },
+  { key: "other", label: "Other" },
+];
+
+// What kind of vent an "intake_vents" system is - air entering the attic.
+const INTAKE_VENT_TYPES = [
+  { key: "soffit_vent", label: "Soffit Vents" },
+  { key: "gable_vent", label: "Gable Vents" },
+  { key: "eave_vent", label: "Eave Vents" },
+  { key: "fascia_vent", label: "Fascia Vents" },
+];
+
+// Same idea for "exhaust_vents" - air leaving the attic. "Gable Vents" can
+// serve either role, so it's offered in both lists rather than forced into
+// one - see INTAKE_VENT_TYPES above.
+const EXHAUST_VENT_TYPES = [
+  { key: "ridge_vent", label: "Ridge Vents" },
+  { key: "static_box_vent", label: "Static/Box Vents" },
+  { key: "turbine_vent", label: "Turbine Vents" },
+  { key: "powered_attic_fan", label: "Powered Attic Fans" },
+  { key: "off_ridge_vent", label: "Off-Ridge Vents" },
+  { key: "gable_vent", label: "Gable Vents" },
+];
+
+// What profile a "gutters" system's gutters are - its own dropdown in
+// ItemFields, stored in the generic `gutter_type` column (see
+// 0038_system_gutter_downspout_type.sql). "General" comes first for
+// anyone who doesn't know or care which profile theirs is.
+export const GUTTER_TYPES = [
+  { key: "general", label: "General" },
+  { key: "k_style", label: "K-Style" },
+  { key: "half_round", label: "Half-Round" },
+  { key: "box", label: "Box/Custom Fascia" },
+  { key: "european", label: "European/Ogee" },
+];
+
+// Same idea for the downspouts - a gutter and its downspouts can be
+// different profiles, so this is tracked separately (see `downspout_type`
+// in the same migration).
+export const DOWNSPOUT_TYPES = [
+  { key: "general", label: "General" },
+  { key: "rectangular", label: "Rectangular (Corrugated)" },
+  { key: "round", label: "Round (Corrugated or Smooth)" },
+  { key: "decorative_round", label: "Decorative Round" },
+];
+
+// Which roof subsystems get a plain "type" dropdown instead of the generic
+// SystemTypePicker - see system-fields.js, which also gives the other
+// subsystems (waterproofing, gutters) and the non-roof types theirs.
+export const ROOF_TYPE_FIELDS = {
+  roof_surface: { label: "Roof surface type", options: ROOF_SURFACE_TYPES },
+  roof_decking: { label: "Roof decking type", options: ROOF_DECKING_TYPES },
+  intake_vents: { label: "Vent type", options: INTAKE_VENT_TYPES },
+  exhaust_vents: { label: "Vent type", options: EXHAUST_VENT_TYPES },
+};
+
+// Which details each roof subsystem asks for - none has a model or serial
+// number, only a type, a condition and sometimes a size - is in
+// system-fields.js, which reads ROOF_TYPE_FIELDS and ROOF_PHOTO_LABELS below.
+
+// How roof subsystems handle a photo, since none of them have a
+// manufacturer label to read (so none gets the usual "Label photos" + AI
+// auto-fill): "roof_surface" still gets one plain photo of its own (just
+// labeled differently, see ItemFields); the rest skip the photo section
+// entirely - "roof_decking", "waterproofing", "intake_vents" and
+// "exhaust_vents" sit under (or inside) the roof surface where they can't
+// be seen or photographed anyway, and "gutters" simply doesn't need one.
+export const ROOF_PHOTO_LABELS = {
+  roof_surface: "Roof photo",
+  roof_decking: null,
+  waterproofing: null,
+  intake_vents: null,
+  exhaust_vents: null,
+  gutters: null,
+};
 
 // Same idea for the "Garage" tile.
 export const GARAGE_CATEGORIES = ["garage_door", "garage_door_opener"];
@@ -526,10 +739,15 @@ export const GARDEN_CATEGORIES = [
 ];
 
 // Same idea for the "Security and Access" tile.
-export const SECURITY_CATEGORIES = ["security_camera", "video_doorbell", "motion_detector", "intrusion_alarm", "smart_lock"];
+export const SECURITY_CATEGORIES = ["security_camera", "video_doorbell", "motion_detector", "intrusion_alarm", "smart_lock", "security_lighting"];
 
 // Same idea for the "Fire and Life Safety" tile.
-export const FIRE_SAFETY_CATEGORIES = ["smoke_detector", "co_detector", "fire_suppression", "fire_alarm", "gas_detector"];
+export const FIRE_SAFETY_CATEGORIES = ["smoke_detector", "fire_extinguisher", "fire_alarm", "radon_mitigation", "emergency_supplies"];
+
+// Categories that were merged into others (see the note in CATEGORY_META) -
+// no longer offered when adding a system, but kept so a system already saved
+// under one still has a label, an icon and suggested tasks.
+export const RETIRED_CATEGORIES = ["co_detector", "gas_detector", "fire_suppression"];
 
 // Suggested appliance names offered under the "Appliance" tile - unlike
 // Plumbing/Electrical, these aren't separate categories (every one of them

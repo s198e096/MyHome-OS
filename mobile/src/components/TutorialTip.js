@@ -13,11 +13,13 @@ export function Spotlight({ active, children, style }) {
   );
 }
 
-// The callout itself: step dots, Skip, and Next/Done. Rendered inline right
-// next to whatever it's explaining (not a floating overlay), so it always
-// sits with the real control instead of needing to measure its position.
-export default function TutorialTip({ step, total, text, onNext, onSkip, className }) {
+// The callout itself: step dots, Back, Skip, and Next/Done. Rendered inline
+// right next to whatever it's explaining (not a floating overlay), so it
+// always sits with the real control instead of needing to measure its
+// position.
+export default function TutorialTip({ step, total, text, onNext, onBack, onSkip, className }) {
   const isLast = step === total - 1;
+  const isFirst = step === 0;
   return (
     <View className={className} style={{ borderRadius: 14, backgroundColor: PRIMARY, padding: 12 }}>
       <Text className="text-[12.5px] text-white mb-2.5" style={{ lineHeight: 18 }}>{text}</Text>
@@ -36,6 +38,11 @@ export default function TutorialTip({ step, total, text, onNext, onSkip, classNa
           ))}
         </View>
         <View className="flex-row items-center gap-3">
+          {!isFirst && (
+            <Pressable className="active:opacity-60" onPress={onBack} hitSlop={8}>
+              <Text className="text-[11.5px] font-semibold" style={{ color: "rgba(255,255,255,0.7)" }}>Back</Text>
+            </Pressable>
+          )}
           <Pressable className="active:opacity-60" onPress={onSkip} hitSlop={8}>
             <Text className="text-[11.5px] font-semibold" style={{ color: "rgba(255,255,255,0.7)" }}>Skip Tutorial</Text>
           </Pressable>

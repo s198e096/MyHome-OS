@@ -90,6 +90,7 @@ export default function TasksScreen({ tasks, completed, systemById, onRemoveComp
           total={tutorial.total}
           text="Tap + to add a task yourself, or import common maintenance tasks for one of your systems automatically."
           onNext={tutorial.next}
+          onBack={tutorial.back}
           onSkip={tutorial.skip}
           className="mb-3"
         />
@@ -139,10 +140,10 @@ export default function TasksScreen({ tasks, completed, systemById, onRemoveComp
                       className="py-2.5"
                       style={{ borderBottomWidth: i < groupTasks.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
                     >
-                      <View className="flex-row items-center justify-between mb-1.5 gap-2">
-                        <View className="flex-row items-center gap-1 flex-1 min-w-0">
-                          <Text className="text-[13.5px] text-stone-800 flex-1 min-w-0" numberOfLines={1}>{t.title}</Text>
-                          {!!t.recurrence && <Repeat size={11} color="#9C978C" />}
+                      <View className="flex-row items-start justify-between mb-1.5 gap-2">
+                        <View className="flex-row items-start gap-1 flex-1 min-w-0">
+                          <Text className="text-[13.5px] text-stone-800 flex-1 min-w-0">{t.title}</Text>
+                          {!!t.recurrence && <Repeat size={11} color="#9C978C" style={{ marginTop: 2 }} />}
                         </View>
                         <Text style={{ color: days < 0 ? STATUS_COLOR.red : days <= 14 ? STATUS_COLOR.yellow : "#9C978C" }} className="text-[12px]">
                           {days < 0 ? `${Math.abs(days)}d overdue` : `in ${days}d`}
@@ -179,9 +180,9 @@ export default function TasksScreen({ tasks, completed, systemById, onRemoveComp
                     className="py-2.5"
                     style={{ borderBottomWidth: i < groupTasks.length - 1 ? 1 : 0, borderBottomColor: "#E7EEDB" }}
                   >
-                    <View className="flex-row items-center gap-2.5 mb-1.5">
-                      <Check size={15} color={STATUS_COLOR.green} />
-                      <Text className="text-[13px] text-stone-400 flex-1 min-w-0" numberOfLines={1} style={{ textDecorationLine: "line-through" }}>
+                    <View className="flex-row items-start gap-2.5 mb-1.5">
+                      <Check size={15} color={STATUS_COLOR.green} style={{ marginTop: 2 }} />
+                      <Text className="text-[13px] text-stone-400 flex-1 min-w-0" style={{ textDecorationLine: "line-through" }}>
                         {t.title}
                       </Text>
                       {!!t.completedDate && (
