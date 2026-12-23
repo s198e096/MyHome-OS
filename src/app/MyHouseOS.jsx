@@ -8,6 +8,7 @@ import { db, loadAllData, loadProfile, saveProfile as saveProfileRow, createChec
 import AuthScreen from "../screens/AuthScreen.jsx";
 import ResetPasswordScreen from "../screens/ResetPasswordScreen.jsx";
 import TabBar from "../components/TabBar.jsx";
+import WebNavRail from "../components/WebNavRail.jsx";
 import HomeScreen from "../screens/HomeScreen.jsx";
 import SystemsScreen from "../screens/SystemsScreen.jsx";
 import SystemDetail from "../screens/SystemDetail.jsx";
@@ -685,6 +686,47 @@ export default function MyHouseOS() {
 
   if (!dataLoaded) return null;
 
+  // Home has migrated to the desktop-first redesign: it renders in the wide
+  // web shell (binder nav rail) instead of the legacy phone-card app-shell.
+  // Every other tab still renders below, unchanged, until it migrates too.
+  if (tab === "home" && !formItem) {
+    return (
+      <div className="web-shell">
+        <WebNavRail
+          active={tab}
+          onChange={(t) => {
+            goToTab(t);
+            setSelectedSystem(null);
+            setScreenStack([]);
+          }}
+        />
+        <div className="web-main">
+          <HomeScreen
+            upcomingTasks={upcomingTasks}
+            systemById={systemById}
+            systems={activeSystems}
+            tasks={tasks}
+            warranties={warranties}
+            expenses={expenses}
+            profile={profile}
+            onOpenAccount={() => goToTab("account")}
+            onOpenAssistant={openAskAssistant}
+            onCompleteTask={openCompleteTask}
+            onEditTask={(t) => openEdit("task", t)}
+            onSelectSystem={openSystem}
+            onNavigate={(target) => {
+              if (target === "tasks" || target === "systems") goToTab(target);
+              else if (target === "expense") openAdd("expense");
+              else if (target === "upgrade") openUpgradeSystem();
+              else if (target === "report") openHouseReports();
+              else if (target === "problem") openReportProblem();
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="app-shell">
       <div
@@ -826,26 +868,6 @@ export default function MyHouseOS() {
             />
           ) : (
             <>
-              {tab === "home" && (
-                <HomeScreen
-                  upcomingTasks={upcomingTasks}
-                  systemById={systemById}
-                  systems={activeSystems}
-                  tasks={tasks}
-                  profile={profile}
-                  onOpenAccount={() => goToTab("account")}
-                  onOpenAssistant={openAskAssistant}
-                  onCompleteTask={openCompleteTask}
-                  onEditTask={(t) => openEdit("task", t)}
-                  onNavigate={(target) => {
-                    if (target === "tasks" || target === "systems") goToTab(target);
-                    else if (target === "expense") openAdd("expense");
-                    else if (target === "upgrade") openUpgradeSystem();
-                    else if (target === "report") openHouseReports();
-                    else if (target === "problem") openReportProblem();
-                  }}
-                />
-              )}
               {tab === "furniture" && (
                 <FurnitureScreen
                   furniture={furniture}

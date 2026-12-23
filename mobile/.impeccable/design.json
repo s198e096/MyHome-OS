@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T00:00:00.000Z",
+  "title": "Design System: MyHouse OS — Mobile",
+  "extensions": {
+    "colorMeta": {
+      "deep-moss": {
+        "role": "primary",
+        "displayName": "Deep Moss",
+        "canonical": "#16240F",
+        "tonalRamp": ["#0A0F07", "#121D0C", "#16240F", "#203313", "#2F4A1C", "#517A2E", "#93B86B", "#E3EEDA"]
+      },
+      "fresh-growth-bottom": {
+        "role": "primary-gradient",
+        "displayName": "Fresh Growth",
+        "canonical": "#BEE1A5",
+        "tonalRamp": ["#3B5C2A", "#567F3C", "#7CA85A", "#A0C87F", "#BEE1A5", "#D3ECBC", "#E6F5D9", "#F5FBEF"]
+      },
+      "fresh-growth-top": {
+        "role": "primary-gradient",
+        "displayName": "Fresh Growth (light stop)",
+        "canonical": "#D3ECBC"
+      },
+      "lichen-spark": {
+        "role": "accent",
+        "displayName": "Lichen Spark",
+        "canonical": "#F3EA6B",
+        "tonalRamp": ["#5C5518", "#847A22", "#AEA02D", "#D4C94A", "#F3EA6B", "#F7EF8C", "#FAF5B3", "#FDFBDE"]
+      },
+      "linen": {
+        "role": "neutral-bg",
+        "displayName": "Linen",
+        "canonical": "#F5F8F0",
+        "tonalRamp": ["#8C9480", "#A6AE9A", "#C0C8B4", "#DAE1CC", "#ECEFE2", "#F5F8F0", "#F9FBF6", "#FDFEFC"]
+      },
+      "linen-border": {
+        "role": "border",
+        "displayName": "Linen Border",
+        "canonical": "#E0E8D3"
+      },
+      "surface": {
+        "role": "neutral-surface",
+        "displayName": "Surface White",
+        "canonical": "#FFFFFF"
+      },
+      "ink": {
+        "role": "text-primary",
+        "displayName": "Ink",
+        "canonical": "#1C1917",
+        "tonalRamp": ["#000000", "#110F0D", "#1C1917", "#3A3532", "#57514D", "#78716C", "#A8A29E", "#D6D3D1"]
+      },
+      "ink-muted": { "role": "text-secondary", "displayName": "Ink Muted", "canonical": "#78716C" },
+      "ink-faint": { "role": "text-tertiary", "displayName": "Ink Faint", "canonical": "#A8A29E" },
+      "tint-warm-gray": { "role": "icon-inactive", "displayName": "Tint Warm Gray", "canonical": "#9C978C" },
+      "status-green": { "role": "status-success", "displayName": "Status Green", "canonical": "#3B6D11" },
+      "status-green-bg": { "role": "status-success-tint", "displayName": "Status Green Tint", "canonical": "#EAF3DE" },
+      "status-yellow": { "role": "status-warning", "displayName": "Status Yellow", "canonical": "#BA7517" },
+      "status-yellow-bg": { "role": "status-warning-tint", "displayName": "Status Yellow Tint", "canonical": "#FAEEDA" },
+      "status-red": { "role": "status-danger", "displayName": "Status Red", "canonical": "#A32D2D" },
+      "status-red-bg": { "role": "status-danger-tint", "displayName": "Status Red Tint", "canonical": "#FCEBEB" }
+    },
+    "typographyMeta": {
+      "stat": { "displayName": "Stat", "purpose": "The handful of numbers meant to read from across the room — home value, dashboard stat tiles." },
+      "title": { "displayName": "Title", "purpose": "Section headers and item titles." },
+      "body": { "displayName": "Body", "purpose": "Standard row, paragraph, and form input text." },
+      "label": { "displayName": "Label", "purpose": "Field labels placed above inputs; meta and timestamp text." }
+    },
+    "shadows": [
+      { "name": "floating-sheet", "value": "0 8px 20px rgba(0,0,0,0.15)", "purpose": "The one ambient lift used for action sheets, pickers, and confirmation modals. Never used on in-page cards." }
+    ],
+    "motion": [],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Full-width filled action button. Deep Moss fill, white semibold label, no hover (touch-only — press drops opacity).",
+      "html": "<button class=\"ds-btn-primary\">Save changes</button>",
+      "css": ".ds-btn-primary { display: block; width: 100%; padding: 12px 16px; border: none; border-radius: 8px; background: #16240F; color: #FFFFFF; font-size: 13.5px; font-weight: 600; font-family: system-ui, -apple-system, Roboto, sans-serif; } .ds-btn-primary:active { opacity: 0.6; } .ds-btn-primary:disabled { opacity: 0.6; } .ds-btn-primary:focus-visible { outline: 2px solid #16240F; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Bordered field with an 11px label placed above it (never a placeholder-only pattern).",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Email</span><input class=\"ds-input\" type=\"email\" placeholder=\"Email\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 4px; font-family: system-ui, -apple-system, Roboto, sans-serif; } .ds-field-label { font-size: 11px; color: #78716C; } .ds-input { padding: 10px 12px; border: 1px solid #E0E8D3; border-radius: 8px; background: #FFFFFF; font-size: 13.5px; color: #1C1917; } .ds-input:focus-visible { outline: 2px solid #16240F; outline-offset: 1px; } .ds-input::placeholder { color: #A8A29E; }"
+    },
+    {
+      "name": "Tab Bar",
+      "kind": "nav",
+      "refersTo": null,
+      "description": "Bottom-fixed primary navigation. Active tab is Deep Moss, inactive is Tint Warm Gray; 10px label under each icon.",
+      "html": "<nav class=\"ds-tabbar\"><a class=\"ds-tab ds-tab-active\"><svg class=\"ds-tab-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z\"/></svg><span>Home</span></a><a class=\"ds-tab\"><svg class=\"ds-tab-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"3\"/></svg><span>Systems</span></a></nav>",
+      "css": ".ds-tabbar { display: flex; gap: 24px; padding: 8px 16px; background: #F5F8F0; border-top: 1px solid #E0E8D3; font-family: system-ui, -apple-system, Roboto, sans-serif; } .ds-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; color: #9C978C; font-size: 10px; } .ds-tab-icon { width: 22px; height: 22px; } .ds-tab-active { color: #16240F; }"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": null,
+      "description": "A status dot (8px filled circle) and its tinted-pill form, built from the same color/tint pair — green/yellow/red, always muted, never a bare saturated fill.",
+      "html": "<span class=\"ds-dot ds-dot-green\"></span><span class=\"ds-chip ds-chip-yellow\">Due soon</span>",
+      "css": ".ds-dot { display: inline-block; width: 8px; height: 8px; border-radius: 9999px; } .ds-dot-green { background: #3B6D11; } .ds-chip { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 12px; font-weight: 600; font-family: system-ui, -apple-system, Roboto, sans-serif; } .ds-chip-yellow { background: #FAEEDA; color: #BA7517; }"
+    },
+    {
+      "name": "Avatar",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Circular avatar: a user photo, or a Deep Moss fill with a white initial sized to ~37% of the avatar.",
+      "html": "<div class=\"ds-avatar\">A</div>",
+      "css": ".ds-avatar { width: 64px; height: 64px; border-radius: 9999px; background: #16240F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; font-family: system-ui, -apple-system, Roboto, sans-serif; }"
+    },
+    {
+      "name": "Floating Sheet",
+      "kind": "card",
+      "refersTo": null,
+      "description": "The system's one signature surface: a white rounded sheet lifted off the Linen page with a soft ambient shadow — used for action menus, selects, and confirmations.",
+      "html": "<div class=\"ds-sheet\"><p class=\"ds-sheet-title\">Delete this system?</p><p class=\"ds-sheet-body\">This can't be undone.</p></div>",
+      "css": ".ds-sheet { background: #FFFFFF; border-radius: 16px; padding: 16px; box-shadow: 0 8px 20px rgba(0,0,0,0.15); font-family: system-ui, -apple-system, Roboto, sans-serif; } .ds-sheet-title { font-size: 15px; font-weight: 700; color: #1C1917; margin: 0 0 8px; } .ds-sheet-body { font-size: 13px; color: #78716C; margin: 0; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Greenhouse Ledger",
+    "overview": "A calm, cultivated world built from one deep green (Deep Moss) and one warm, cream-white (Linen) — the color pair of a well-tended plant and the paper it's noted on. The hero gradient (Fresh Growth) and the single bright accent (Lichen Spark) appear sparingly, like new leaf growth against soil: the palette otherwise stays quiet so data — numbers, dates, status — can carry the page.\n\nTypography is small and dense by necessity (a notebook you carry, not a poster you hang): an 11px label sits above almost every field and stat, bodies run 13.5–15px, and only the handful of numbers that matter (an estimated home value, a stat tile) get pulled up to 18–26px bold. There is no display type and no custom font — this is a tool meant to disappear into the task, not a showcase.\n\nSurfaces are flat. Cards, rows, and the tab bar sit directly on the Linen background with no shadow; the only lift in the system is a soft, consistent ambient shadow used wherever a surface floats temporarily above the page — action sheets, pickers, confirmation dialogs. That lift is not currently treated as a hard rule in this codebase — document it as the observed pattern, not a constraint to enforce if a future mobile change blurs it.",
+    "keyCharacteristics": [
+      "One deep green + one cream, used for structure; green text/fills carry meaning (primary actions, key numbers), not decoration.",
+      "Small, dense, label-above-field type; no display face, no custom font.",
+      "Flat by default; a single soft shadow recipe for floating sheets only.",
+      "Rounded-lg (8px) controls, rounded-xl/2xl (12–16px) cards and sheets, rounded-full pills, avatars, and icon buttons.",
+      "Status is a color pair (text + tint background), always muted/earthy, never a saturated alert red/green."
+    ],
+    "rules": [
+      { "name": "The Linen Rule", "body": "The page background is always Linen, never plain white — white is reserved for things that sit on the page (cards, rows, inputs, sheets), which is what gives this flat system its sense of layering without shadows.", "section": "colors" }
+    ],
+    "dos": [
+      "Do put the app background on Linen (#F5F8F0), never plain white — white is for things sitting on top of the page.",
+      "Do use Deep Moss for primary actions and the numbers that matter most; keep Lichen Spark rare.",
+      "Do pair every status color with its own tint background rather than a bare color fill.",
+      "Do label fields above the input, not as placeholder-only text."
+    ],
+    "donts": [
+      "Don't introduce a second border color — Linen Border (#E0E8D3) is the only one in the system.",
+      "Don't load a custom display typeface here — this system has none, by design.",
+      "Don't change this file's described system to make mobile match the new web direction — mobile is explicitly preserved."
+    ]
+  }
+}

@@ -55,3 +55,432 @@ html, body {
   animation: slide-in-left 0.32s cubic-bezier(0.32, 0.72, 0, 1);
   will-change: transform, opacity;
 }
+
+/* --- Web desktop shell ("The Home Binder") -----------------------------
+   Used only by screens that have migrated to the desktop-first redesign
+   (currently just Home). Everything else still renders inside the legacy
+   .app-shell phone-card above, until it migrates too. */
+
+.web-shell {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  background: #F5F8F0;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  color: #1C1917;
+}
+
+.web-rail {
+  width: 232px;
+  flex-shrink: 0;
+  padding: 28px 0 24px;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.web-rail-brand {
+  color: #F5F8F0;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.2px;
+  padding: 0 26px 26px;
+}
+
+.web-rail-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.web-rail-tab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 26px;
+  color: #AEBF9C;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  position: relative;
+}
+
+.web-rail-tab:hover {
+  color: #E7EEDB;
+}
+
+.web-rail-chip {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 0;
+  border-radius: 0 3px 3px 0;
+  background: #F3EA6B;
+  transition: height 0.15s ease;
+}
+
+.web-rail-tab-active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+  margin-right: -14px;
+  padding-right: 40px;
+  border-radius: 12px 0 0 12px;
+}
+
+.web-rail-tab-active .web-rail-chip {
+  height: 22px;
+}
+
+.web-main {
+  flex: 1;
+  min-width: 0;
+  padding: 40px 56px 56px;
+  max-width: 1480px;
+}
+
+.web-shell a:focus-visible,
+.web-shell button:focus-visible {
+  outline: 2px solid #16240F;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.binder-tab {
+  position: absolute;
+  top: -11px;
+  left: 20px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  padding: 4px 10px 3px;
+  border-radius: 6px 6px 2px 2px;
+}
+
+.binder-tab-tasks {
+  color: #BA7517;
+  background: #FAEEDA;
+}
+
+.binder-tab-systems {
+  color: #2F4A1C;
+  background: #EAF1E3;
+}
+
+.binder-tab-costs {
+  color: #3B6D11;
+  background: #EAF3DE;
+}
+
+.binder-home {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 1320px;
+}
+
+.binder-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.binder-topbar-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #16240F;
+}
+
+.binder-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.binder-ask-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid #E0E8D3;
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #16240F;
+}
+
+.binder-ask-btn:hover {
+  border-color: #16240F;
+}
+
+.binder-cover {
+  position: relative;
+  background: #fff;
+  border: 1px solid #E0E8D3;
+  border-radius: 18px;
+  padding: 26px 30px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+}
+
+.binder-cover-stamp {
+  position: absolute;
+  top: 16px;
+  right: 22px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #5C5518;
+  background: #FEFCE8;
+  border: 1.5px solid #F3EA6B;
+  border-radius: 5px;
+  padding: 4px 9px 3px;
+  transform: rotate(3deg);
+}
+
+.binder-cover-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.binder-cover-addr {
+  font-size: 21px;
+  font-weight: 700;
+  color: #16240F;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.binder-cover-meta {
+  font-size: 11.5px;
+  color: #78716C;
+  margin-top: 4px;
+}
+
+.binder-cover-greeting {
+  font-size: 13px;
+  color: #3B5129;
+  margin-top: 10px;
+  font-weight: 600;
+}
+
+.binder-cover-value {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.binder-cover-num {
+  font-size: 28px;
+  font-weight: 800;
+  color: #16240F;
+  font-variant-numeric: tabular-nums;
+}
+
+.binder-cover-lbl {
+  font-size: 10.5px;
+  color: #78716C;
+  margin-top: 2px;
+}
+
+.binder-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 18px;
+}
+
+.binder-card {
+  position: relative;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #E0E8D3;
+  border-radius: 14px;
+  padding: 20px 18px 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.binder-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #16240F;
+  margin-bottom: 12px;
+}
+
+.binder-card-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #78716C;
+  font-variant-numeric: tabular-nums;
+}
+
+.binder-empty {
+  font-size: 12px;
+  color: #78716C;
+  padding: 10px 0 6px;
+}
+
+.binder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.binder-card-link {
+  margin-top: 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #16240F;
+  text-align: left;
+  opacity: 0.75;
+}
+
+.binder-card-link:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.binder-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 0;
+  border-bottom: 1px solid #F1F3EC;
+}
+
+.binder-row:last-child {
+  border-bottom: none;
+}
+
+.binder-row-check {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #EAF1E3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.binder-row-body {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.binder-row-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1C1917;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.binder-row-sub {
+  font-size: 11px;
+  color: #78716C;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.binder-row-meta {
+  font-size: 11px;
+  color: #78716C;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.binder-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.binder-row-button {
+  width: 100%;
+}
+
+@media (max-width: 860px) {
+  .web-shell {
+    flex-direction: column;
+  }
+  .web-rail {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 14px 10px;
+    gap: 4px;
+    overflow-x: auto;
+  }
+  .web-rail-brand {
+    padding: 0 12px 0 2px;
+    flex-shrink: 0;
+  }
+  .web-rail-tabs {
+    flex-direction: row;
+    gap: 2px;
+  }
+  .web-rail-tab {
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 12px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  .web-rail-tab-active {
+    margin-right: 0;
+    padding-right: 12px;
+    border-radius: 10px;
+  }
+  .web-rail-chip {
+    left: 50%;
+    top: 0;
+    transform: translateX(-50%);
+    width: 0;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+  }
+  .web-rail-tab-active .web-rail-chip {
+    width: 22px;
+    height: 3px;
+  }
+  .web-main {
+    padding: 28px 18px 40px;
+  }
+  .binder-cover {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .binder-cover-value {
+    text-align: left;
+  }
+  .binder-grid {
+    grid-template-columns: 1fr;
+  }
+}
