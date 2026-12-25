@@ -16,6 +16,7 @@
 // SUPABASE_ANON_KEY that Supabase automatically injects into every function.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { ownPhotoPath } from "../_shared/own-photo.ts";
 import { MODEL, runOpenAILoop } from "./llm.ts";
 import { buildHomeContext, buildSystemPrompt } from "./home-context.ts";
 
@@ -110,14 +111,14 @@ Deno.serve(async (req) => {
     });
     const systemPrompt = buildSystemPrompt(homeContext);
 
-    const storagePrefix = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/photos`;
     // deno-lint-ignore no-explicit-any
     const conversationMessages: any[] = messages.slice(-MAX_MESSAGES).map((m: { role: string; content: string; images?: unknown }) => {
       const role = m.role === "assistant" ? "assistant" : "user";
-      // Photos the user attached to a message: only links to our own photo
-      // storage are passed on to the model, and at most MAX_IMAGES_PER_MESSAGE.
+      // Photos the user attached to a message: only links to files in
+      // their own storage folder are passed on to the model, and at most
+      // MAX_IMAGES_PER_MESSAGE.
       const imageUrls = role === "user" && Array.isArray(m.images)
-        ? m.images.filter((u): u is string => typeof u === "string" && u.startsWith(`${storagePrefix}/`)).slice(0, MAX_IMAGES_PER_MESSAGE)
+        ? m.images.filter((u): u is string => ownPhotoPath(u, user.id) !== null).slice(0, MAX_IMAGES_PER_MESSAGE)
         : [];
       if (imageUrls.length === 0) return { role, content: m.content };
       // Responses API multimodal input: text part plus one input_image per
@@ -136,12 +137,10 @@ Deno.serve(async (req) => {
         ],
       };
     });
-    // Every photo the user attached anywhere in the conversation, from their
-    // own storage folder: the only files the tools may attach to a system,
-    // expense or document.
-    const attachedPhotoUrls = conversationMessages
-      .flatMap((m) => m.photoUrls ?? [])
-      .filter((u: string) => u.startsWith(`${storagePrefix}/${user.id}/`));
+    // Every photo the user attached anywhere in the conversation (already
+    // limited to their own storage folder above): the only files the tools may
+    // attach to a system, expense or document.
+    const attachedPhotoUrls = conversationMessages.flatMap((m) => m.photoUrls ?? []);
     for (const m of conversationMessages) delete m.photoUrls;
 
     // An error propagates to the outer catch and returns a 500, so a broken
