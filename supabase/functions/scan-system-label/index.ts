@@ -19,6 +19,8 @@
 // SUPABASE_ANON_KEY that Supabase automatically injects into every function.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { loadOwnPhoto, ownPhotoPath } from "../_shared/own-photo.ts";
+import { downloadPublicPdf } from "../_shared/safe-download.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -30,6 +32,10 @@ const CATEGORIES = ["hvac_indoor", "hvac_outdoor", "water_heater", "roof", "plum
 // Photos read together in one scan (and one free auto-fill). Anything beyond
 // this many is ignored.
 const MAX_PHOTOS = 4;
+
+// The largest manual that is saved. The photos bucket has the same limit
+// (migration 0041).
+const MAX_MANUAL_BYTES = 20 * 1024 * 1024;
 
 // The label's printed manufacture date, kept exactly as precise as the label
 // states it: "YYYY-MM-DD", "YYYY-MM" or "YYYY". Anything else — an unparseable
@@ -52,8 +58,7 @@ function normalizeManufactureDate(value: unknown): string | null {
   return trimmed;
 }
 
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
+function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
   const chunkSize = 0x8000;
   for (let i = 0; i < bytes.length; i += chunkSize) {
@@ -116,20 +121,16 @@ Search the web for it. Reply with ONLY the direct URL to a PDF file of the manua
     if (!urlMatch) return null;
     const sourceUrl = urlMatch[0].replace(/[)\].,]+$/, "");
 
-    const pdfResp = await fetch(sourceUrl);
-    if (!pdfResp.ok) return null;
-    const contentType = pdfResp.headers.get("content-type") || "";
-    if (!contentType.includes("pdf") && !sourceUrl.toLowerCase().endsWith(".pdf")) return null;
-
-    const buffer = await pdfResp.arrayBuffer();
+    const pdf = await downloadPublicPdf(sourceUrl, MAX_MANUAL_BYTES);
     const path = `${userId}/manuals/${crypto.randomUUID()}.pdf`;
     const { error: uploadError } = await supabaseAuthed.storage
       .from("photos")
-      .upload(path, buffer, { contentType: "application/pdf", cacheControl: "3600" });
+      .upload(path, pdf, { contentType: "application/pdf", cacheControl: "3600" });
     if (uploadError) return null;
 
     return supabaseAuthed.storage.from("photos").getPublicUrl(path).data.publicUrl;
-  } catch {
+  } catch (err) {
+    console.error("manual not saved:", err instanceof Error ? err.message : err);
     return null;
   }
 }
@@ -222,6 +223,15 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Only photos this user uploaded themselves; the URLs are never fetched.
+    const photoPaths = photoUrls.map((u) => ownPhotoPath(u, user.id)).filter((p): p is string => p !== null);
+    if (photoPaths.length !== photoUrls.length) {
+      return new Response(JSON.stringify({ error: "Invalid photo" }), {
+        status: 400,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+      });
+    }
+
     const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
     if (!anthropicKey) throw new Error("ANTHROPIC_API_KEY is not configured");
 
@@ -243,13 +253,9 @@ Deno.serve(async (req) => {
     claimId = claim.claimId ?? null;
 
     const images = await Promise.all(
-      photoUrls.map(async (photoUrl) => {
-        const imageResp = await fetch(photoUrl);
-        if (!imageResp.ok) throw new Error("Could not fetch the photo");
-        const mediaType = imageResp.headers.get("content-type") || "image/jpeg";
-        console.log("photoUrl:", photoUrl, "| fetched content-type:", JSON.stringify(imageResp.headers.get("content-type")), "| using mediaType:", JSON.stringify(mediaType));
-        const base64 = arrayBufferToBase64(await imageResp.arrayBuffer());
-        return { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } };
+      photoPaths.map(async (path) => {
+        const { bytes, mediaType } = await loadOwnPhoto(supabaseAuthed, path);
+        return { type: "image", source: { type: "base64", media_type: mediaType, data: bytesToBase64(bytes) } };
       })
     );
 

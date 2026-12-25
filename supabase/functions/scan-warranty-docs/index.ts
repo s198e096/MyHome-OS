@@ -15,14 +15,18 @@
 // same CORS-preflight reason documented in scan-system-label/index.ts.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { loadOwnPhoto, type LoadedPhoto, ownPhotoPath } from "../_shared/own-photo.ts";
+
+// Receipt and warranty pages read together in one scan. A request with more is
+// refused rather than cut short, so no page is silently ignored.
+const MAX_PHOTOS = 10;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
+function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
   const chunkSize = 0x8000;
   for (let i = 0; i < bytes.length; i += chunkSize) {
@@ -63,12 +67,8 @@ function parseJsonObject(text: string): Record<string, unknown> {
   }
 }
 
-async function fetchAsImageBlock(url: string) {
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error("Could not fetch a document photo");
-  const mediaType = resp.headers.get("content-type") || "image/jpeg";
-  const base64 = arrayBufferToBase64(await resp.arrayBuffer());
-  return { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } };
+function toImageBlock({ bytes, mediaType }: LoadedPhoto) {
+  return { type: "image", source: { type: "base64", media_type: mediaType, data: bytesToBase64(bytes) } };
 }
 
 // Simple UTC month-add — the dates involved are calendar dates (no time
@@ -149,6 +149,23 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (receiptUrls.length + warrantyUrls.length > MAX_PHOTOS) {
+      return new Response(JSON.stringify({ error: `At most ${MAX_PHOTOS} photos can be read at once.` }), {
+        status: 400,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+      });
+    }
+    // Only photos this user uploaded themselves; the URLs are never fetched.
+    const photoPaths = [...receiptUrls, ...warrantyUrls]
+      .map((u) => ownPhotoPath(u, user.id))
+      .filter((p): p is string => p !== null);
+    if (photoPaths.length !== receiptUrls.length + warrantyUrls.length) {
+      return new Response(JSON.stringify({ error: "Invalid photo" }), {
+        status: 400,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+      });
+    }
+
     const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
     if (!anthropicKey) throw new Error("ANTHROPIC_API_KEY is not configured");
 
@@ -170,8 +187,7 @@ Deno.serve(async (req) => {
     claimId = claim.claimId ?? null;
 
     const images = [];
-    for (const url of receiptUrls) images.push(await fetchAsImageBlock(url));
-    for (const url of warrantyUrls) images.push(await fetchAsImageBlock(url));
+    for (const path of photoPaths) images.push(toImageBlock(await loadOwnPhoto(supabaseAuthed, path)));
 
     const pageWord = (n: number) => (n === 1 ? "page" : "pages");
     const docsDescription =

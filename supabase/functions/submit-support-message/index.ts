@@ -18,6 +18,7 @@
 // ever ran. The caller's identity is instead verified manually below.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { ownPhotoPath } from "../_shared/own-photo.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -38,12 +39,13 @@ const VALID_CATEGORIES: Record<string, string[]> = {
   feedback: ["feedback", "suggestion"],
 };
 
-// Only accept http(s) URLs, capped, so a malformed client can't inject
-// arbitrary markdown/HTML into the issue or email.
-function cleanPhotoUrls(input: unknown): string[] {
+// Only accept photos the user uploaded to their own storage folder, capped, so
+// a caller can't put outside links or arbitrary markdown/HTML into the issue or
+// email.
+function cleanPhotoUrls(input: unknown, userId: string): string[] {
   if (!Array.isArray(input)) return [];
   return input
-    .filter((u): u is string => typeof u === "string" && /^https:\/\/[^\s<>()"']+$/.test(u))
+    .filter((u): u is string => ownPhotoPath(u, userId) !== null)
     .slice(0, 5);
 }
 
@@ -139,7 +141,7 @@ Deno.serve(async (req) => {
     }
 
     const { type, category, message, photoUrls: rawPhotoUrls, appVersion, platform } = await req.json();
-    const photoUrls = cleanPhotoUrls(rawPhotoUrls);
+    const photoUrls = cleanPhotoUrls(rawPhotoUrls, user.id);
     const trimmed = String(message || "").trim();
     if (!VALID_TYPES.includes(type) || !trimmed) {
       return new Response(JSON.stringify({ error: "type and message are required" }), {
