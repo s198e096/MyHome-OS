@@ -42,14 +42,17 @@ export default function AccountScreen({ profile, onOpenDetails, onOpenHouseDetai
   const handlers = { details: onOpenDetails, house: onOpenHouseDetails, plan: onManagePlan, support: onOpenSupport };
 
   return (
-    <div>
-      <div className="text-[17px] font-semibold text-stone-900 mb-4">Account</div>
+    <div className="binder-page">
+      <div className="binder-page-title">Account</div>
 
-      <div className="flex flex-col items-center mb-5">
-        <button onClick={() => setAvatarPickerOpen(true)} aria-label="Change avatar" className="mb-2">
+      <div className="binder-section" style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <button onClick={() => setAvatarPickerOpen(true)} aria-label="Change avatar">
           <Avatar profile={profile} size={64} />
         </button>
-        <div className="text-[15px] font-semibold text-stone-900">{profile.name}</div>
+        <div>
+          <div className="text-[17px] font-semibold text-stone-900">{profile.name}</div>
+          <div className="text-[13.5px]" style={{ color: "#78716C" }}>{profile.email}</div>
+        </div>
       </div>
 
       {avatarPickerOpen && (
@@ -59,14 +62,14 @@ export default function AccountScreen({ profile, onOpenDetails, onOpenHouseDetai
           onClick={() => setAvatarPickerOpen(false)}
         >
           <div className="bg-white rounded-2xl p-4 w-full" style={{ maxWidth: 340 }} onClick={(e) => e.stopPropagation()}>
-            <div className="text-[15px] font-semibold text-stone-900 mb-3">Change avatar</div>
+            <div className="text-[17px] font-semibold text-stone-900 mb-3">Change avatar</div>
             <div className="flex items-center justify-center mb-4">
               <Avatar profile={profile} size={72} />
             </div>
-            {error && <div className="text-[12px] mb-2 text-center" style={{ color: STATUS_COLOR.red }}>{error}</div>}
+            {error && <div className="text-[13.5px] mb-2 text-center" style={{ color: STATUS_COLOR.red }}>{error}</div>}
             <div className="flex flex-col gap-2">
               <label
-                className="flex items-center justify-center gap-1.5 py-2.5 rounded-lg cursor-pointer text-[13px] font-semibold text-stone-700"
+                className="flex items-center justify-center gap-1.5 py-2.5 rounded-lg cursor-pointer text-[15px] font-semibold text-stone-700"
                 style={{ border: "1px solid #D8D5CB", opacity: uploading ? 0.6 : 1 }}
               >
                 <Camera size={15} color="#5F5B50" />
@@ -74,7 +77,7 @@ export default function AccountScreen({ profile, onOpenDetails, onOpenHouseDetai
                 <input type="file" accept="image/*" capture="environment" onChange={handleFile} disabled={uploading} className="hidden" />
               </label>
               <label
-                className="flex items-center justify-center gap-1.5 py-2.5 rounded-lg cursor-pointer text-[13px] font-semibold text-stone-700"
+                className="flex items-center justify-center gap-1.5 py-2.5 rounded-lg cursor-pointer text-[15px] font-semibold text-stone-700"
                 style={{ border: "1px solid #D8D5CB", opacity: uploading ? 0.6 : 1 }}
               >
                 <Upload size={15} color="#5F5B50" />
@@ -82,7 +85,7 @@ export default function AccountScreen({ profile, onOpenDetails, onOpenHouseDetai
                 <input type="file" accept="image/*" onChange={handleFile} disabled={uploading} className="hidden" />
               </label>
               {hasPhoto && (
-                <button onClick={useInitials} disabled={uploading} className="py-2 text-center text-[12.5px]" style={{ color: "#9C978C" }}>
+                <button onClick={useInitials} disabled={uploading} className="py-2 text-center text-[14.5px]" style={{ color: "#9C978C" }}>
                   Use initials instead
                 </button>
               )}
@@ -91,33 +94,35 @@ export default function AccountScreen({ profile, onOpenDetails, onOpenHouseDetai
         </div>
       )}
 
-      <div className="rounded-xl bg-white px-3 mb-4" style={{ border: "1px solid #E0E8D3" }}>
-        {CATEGORIES.map(({ key, label }, i) => (
-          <button
-            key={key}
-            onClick={handlers[key]}
-            className="w-full flex items-center justify-between py-3"
-            style={{ borderBottom: i < CATEGORIES.length - 1 ? "1px solid #E7EEDB" : "none" }}
-          >
-            <span className="text-[13.5px] text-stone-800">{label}</span>
-            <ChevronRight size={15} color="#B8B4A8" />
-          </button>
-        ))}
+      <div className="binder-section">
+        <span className="binder-tab binder-tab-account">Account</span>
+        <div className="binder-list">
+          {CATEGORIES.map(({ key, label }) => (
+            <button key={key} onClick={handlers[key]} className="binder-row binder-row-button">
+              <div className="binder-row-body">
+                <div className="binder-row-title">{label}</div>
+              </div>
+              <ChevronRight size={15} color="#B8B4A8" />
+            </button>
+          ))}
+        </div>
       </div>
 
-      <button
-        onClick={onSignOut}
-        className="w-full py-2.5 rounded-lg text-[13.5px] font-semibold mb-2"
-        style={{ border: "1px solid #E0E8D3", color: STATUS_COLOR.red }}
-      >
-        Sign out
-      </button>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 320 }}>
+        <button
+          onClick={onSignOut}
+          className="w-full py-2.5 rounded-lg text-[15.5px] font-semibold"
+          style={{ border: "1px solid #E0E8D3", color: STATUS_COLOR.red, background: "#fff" }}
+        >
+          Sign out
+        </button>
 
-      {/* Deliberately quiet: leads to a screen that explains what is lost and
-          asks for a typed confirmation, so there's no accidental path to it. */}
-      <button onClick={onDeleteAccount} className="w-full py-2.5 text-center text-[12.5px] mb-6" style={{ color: "#9C978C" }}>
-        Delete account
-      </button>
+        {/* Deliberately quiet: leads to a screen that explains what is lost and
+            asks for a typed confirmation, so there's no accidental path to it. */}
+        <button onClick={onDeleteAccount} className="w-full py-2 text-center text-[14.5px]" style={{ color: "#625D56" }}>
+          Delete account
+        </button>
+      </div>
     </div>
   );
 }

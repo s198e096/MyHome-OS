@@ -54,7 +54,7 @@ function Bubble({ role, content, images }) {
           </div>
         )}
         {isUser ? (
-          !!content && <div className="text-[13.5px]" style={{ color: "white", lineHeight: "19px" }}>{content}</div>
+          !!content && <div className="text-[15.5px]" style={{ color: "white", lineHeight: "19px" }}>{content}</div>
         ) : (
           <ChatMessageText text={content} />
         )}
@@ -70,20 +70,20 @@ function ConversationDrawer({ visible, conversations, activeId, onSelect, onNew,
     <div className="fixed inset-0 flex" style={{ zIndex: 50 }}>
       <div className="bg-stone-50 flex flex-col" style={{ width: "80%", maxWidth: 320, paddingTop: 16 }}>
         <div className="flex items-center justify-between px-4 mb-3">
-          <div className="text-[15px] font-semibold text-stone-900">Conversations</div>
+          <div className="text-[17px] font-semibold text-stone-900">Conversations</div>
           <button onClick={onClose} aria-label="Close">
             <X size={18} color="#78716c" />
           </button>
         </div>
         <button
           onClick={onNew}
-          className="flex items-center gap-2 mx-4 mb-3 px-3 py-2.5 rounded-lg text-white text-[13px] font-semibold"
+          className="flex items-center gap-2 mx-4 mb-3 px-3 py-2.5 rounded-lg text-white text-[15px] font-semibold"
           style={{ background: PRIMARY }}
         >
           <SquarePen size={15} /> New chat
         </button>
         <div className="flex-1 px-2 overflow-y-auto">
-          {conversations.length === 0 && <div className="px-2 py-3 text-[12.5px] text-stone-400">No saved conversations yet.</div>}
+          {conversations.length === 0 && <div className="px-2 py-3 text-[14.5px] text-stone-400">No saved conversations yet.</div>}
           {conversations.map((c) => {
             const selected = c.id === activeId;
             return (
@@ -93,7 +93,7 @@ function ConversationDrawer({ visible, conversations, activeId, onSelect, onNew,
                 className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg mb-1 cursor-pointer"
                 style={{ background: selected ? "#E7EEDB" : "transparent" }}
               >
-                <span className="text-[13px] flex-1 min-w-0 truncate" style={{ color: selected ? PRIMARY : "#44403c", fontWeight: selected ? 600 : 400 }}>
+                <span className="text-[15px] flex-1 min-w-0 truncate" style={{ color: selected ? PRIMARY : "#44403c", fontWeight: selected ? 600 : 400 }}>
                   {c.title}
                 </span>
                 <button onClick={(e) => { e.stopPropagation(); onDelete(c.id); }} aria-label="Delete conversation">
@@ -238,12 +238,12 @@ export default function AskAssistantScreen({ onBack, onUpgrade, name, isFreePlan
   return (
     <div className="flex flex-col" style={{ height: "100%" }}>
       <div className="flex items-center justify-between mb-3">
-        <button onClick={onBack} className="flex items-center gap-1 text-[13px] text-stone-500">
+        <button onClick={onBack} className="flex items-center gap-1 text-[15px] text-stone-500">
           <ChevronLeft size={16} /> Home
         </button>
         <div className="flex items-center gap-1.5">
           <Sparkles size={14} color={PRIMARY} />
-          <span className="text-[13px] font-semibold" style={{ color: PRIMARY }}>Ask Anything</span>
+          <span className="text-[15px] font-semibold" style={{ color: PRIMARY }}>Ask Anything</span>
         </div>
         <div className="flex items-center gap-3" style={{ width: 60, justifyContent: "flex-end" }}>
           {messages.length > 0 && (
@@ -272,14 +272,14 @@ export default function AskAssistantScreen({ onBack, onUpgrade, name, isFreePlan
 
         {messages.length === 0 && !chatLocked && (
           <div className="mt-1">
-            <div className="text-[13px] text-stone-500 mb-3">
+            <div className="text-[15px] text-stone-500 mb-3">
               Ask about your home's systems, upcoming maintenance, or anything else — I can see your logged data.
             </div>
             {EXAMPLE_QUESTIONS.map((q) => (
               <button
                 key={q}
                 onClick={() => send(q)}
-                className="w-full text-left rounded-xl px-3.5 py-2.5 mb-2 text-[13px] font-medium"
+                className="w-full text-left rounded-xl px-3.5 py-2.5 mb-2 text-[15px] font-medium"
                 style={{ background: ACCENT_YELLOW, color: PRIMARY }}
               >
                 {q}
@@ -295,25 +295,25 @@ export default function AskAssistantScreen({ onBack, onUpgrade, name, isFreePlan
         {sending && (
           <div className="flex justify-start mb-3">
             <div className="rounded-2xl px-3.5 py-3" style={{ background: "white", border: "1px solid #E0E8D3" }}>
-              <div className="text-[12.5px] text-stone-400">Thinking...</div>
+              <div className="text-[14.5px] text-stone-400">Thinking...</div>
             </div>
           </div>
         )}
       </div>
 
-      {error && <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</div>}
-      {photoUploadError && <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{photoUploadError}</div>}
+      {error && <div className="text-[13.5px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</div>}
+      {photoUploadError && <div className="text-[13.5px] mb-2" style={{ color: STATUS_COLOR.red }}>{photoUploadError}</div>}
 
       {chatLocked && (
         <div className="pt-3 pb-1" style={{ borderTop: "1px solid #E0E8D3" }}>
           <div className="rounded-2xl p-3.5" style={{ background: ACCENT_YELLOW }}>
-            <div className="text-[13.5px] font-semibold mb-1" style={{ color: PRIMARY }}>
+            <div className="text-[15.5px] font-semibold mb-1" style={{ color: PRIMARY }}>
               You've used your {FREE_AI_CHAT_LIMIT} free questions for today
             </div>
-            <div className="text-[12.5px] mb-3" style={{ color: PRIMARY, lineHeight: "18px" }}>
+            <div className="text-[14.5px] mb-3" style={{ color: PRIMARY, lineHeight: "18px" }}>
               You can ask again {resetsInText(limitResetsAt)}, or upgrade for unlimited questions.
             </div>
-            <button onClick={onUpgrade} className="rounded-full px-4 py-2 text-[12.5px] font-semibold text-white" style={{ background: PRIMARY }}>
+            <button onClick={onUpgrade} className="rounded-full px-4 py-2 text-[14.5px] font-semibold text-white" style={{ background: PRIMARY }}>
               See plans
             </button>
           </div>
@@ -321,7 +321,7 @@ export default function AskAssistantScreen({ onBack, onUpgrade, name, isFreePlan
       )}
 
       {isFreePlan && !chatLocked && (
-        <div className="text-[11.5px] text-stone-400 text-center mb-1.5">
+        <div className="text-[13px] text-stone-400 text-center mb-1.5">
           {questionsLeft} of {FREE_AI_CHAT_LIMIT} free questions left today
         </div>
       )}
@@ -334,7 +334,7 @@ export default function AskAssistantScreen({ onBack, onUpgrade, name, isFreePlan
             className="rounded-full flex items-center justify-center cursor-pointer flex-shrink-0"
             style={{ width: 40, height: 40, border: "1px solid #E0E8D3", background: "white", opacity: sending || chatLocked || photoUploading ? 0.5 : 1 }}
           >
-            <span style={{ fontSize: 18, color: PRIMARY, fontWeight: 600 }}>{photoUploading ? "…" : "+"}</span>
+            <span style={{ fontSize: 20, color: PRIMARY, fontWeight: 600 }}>{photoUploading ? "…" : "+"}</span>
             <input type="file" accept="image/*" onChange={handleAttachPhoto} disabled={sending || chatLocked || photoUploading} className="hidden" />
           </label>
         )}
@@ -342,7 +342,7 @@ export default function AskAssistantScreen({ onBack, onUpgrade, name, isFreePlan
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={chatLocked ? "No free questions left today" : "Ask anything..."}
-          className="flex-1 min-w-0 px-3.5 py-2.5 rounded-full text-[13.5px]"
+          className="flex-1 min-w-0 px-3.5 py-2.5 rounded-full text-[15.5px]"
           style={{ border: "1px solid #E0E8D3", background: chatLocked ? "#F0F0EA" : "white" }}
           onKeyDown={(e) => { if (e.key === "Enter") send(input); }}
           disabled={sending || chatLocked}

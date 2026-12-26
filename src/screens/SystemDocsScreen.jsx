@@ -52,10 +52,10 @@ export default function SystemDocsScreen({ title, documents, onBack, onEdit, onD
   if (!category) {
     return (
       <div>
-        <button onClick={onBack} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+        <button onClick={onBack} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
           <ChevronLeft size={16} /> Documents
         </button>
-        <div className="text-[17px] font-semibold text-stone-900 mb-3">{title}</div>
+        <div className="text-[19px] font-semibold text-stone-900 mb-3">{title}</div>
         <div className="rounded-xl bg-white px-3" style={{ border: "1px solid #E0E8D3" }}>
           {groups.map(({ type, docs }, i) => {
             const Icon = CATEGORY_ICON[type] || FileText;
@@ -70,16 +70,16 @@ export default function SystemDocsScreen({ title, documents, onBack, onEdit, onD
                   <div className="rounded-lg p-2 flex-shrink-0" style={{ background: "#F5F8F0" }}>
                     <Icon size={17} color="#5F5B50" />
                   </div>
-                  <div className="text-[13.5px] text-stone-800 truncate">{CATEGORY_LABEL[type] || type}</div>
+                  <div className="text-[15.5px] text-stone-800 truncate">{CATEGORY_LABEL[type] || type}</div>
                 </div>
                 <div className="flex items-center gap-2 pl-2 flex-shrink-0">
-                  <div className="text-[12px] text-stone-400">{docs.length}</div>
+                  <div className="text-[13.5px] text-stone-400">{docs.length}</div>
                   <ChevronRight size={15} color="#B8B4A8" />
                 </div>
               </button>
             );
           })}
-          {groups.length === 0 && <div className="py-3 text-[13px] text-stone-400">No documents here yet.</div>}
+          {groups.length === 0 && <div className="py-3 text-[15px] text-stone-400">No documents here yet.</div>}
         </div>
       </div>
     );
@@ -105,10 +105,10 @@ export default function SystemDocsScreen({ title, documents, onBack, onEdit, onD
 
   return (
     <div>
-      <button onClick={() => setCategory(null)} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+      <button onClick={() => setCategory(null)} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
         <ChevronLeft size={16} /> {title}
       </button>
-      <div className="text-[17px] font-semibold text-stone-900 mb-3">{CATEGORY_LABEL[category] || category}</div>
+      <div className="text-[19px] font-semibold text-stone-900 mb-3">{CATEGORY_LABEL[category] || category}</div>
       <div className="rounded-xl bg-white px-3" style={{ border: "1px solid #E0E8D3" }}>
         {categoryDocs.map((d, i) => {
           const linksOut = opensInBrowser(d.photoUrl);
@@ -129,7 +129,7 @@ export default function SystemDocsScreen({ title, documents, onBack, onEdit, onD
                     ) : (
                       <FileText size={17} color="#5F5B50" />
                     )}
-                    <div className="text-[13.5px] text-stone-800 truncate">{d.label}</div>
+                    <div className="text-[15.5px] text-stone-800 truncate">{d.label}</div>
                   </div>
                   {linksOut && <ExternalLink size={14} color="#B8B4A8" className="flex-shrink-0" />}
                 </button>
@@ -143,7 +143,7 @@ export default function SystemDocsScreen({ title, documents, onBack, onEdit, onD
               {confirming && (
                 <div className="pb-2.5">
                   <div className="flex items-center gap-2">
-                    <div className="flex-1 text-[12.5px] text-stone-600">
+                    <div className="flex-1 text-[14.5px] text-stone-600">
                       {isManualsLibUrl(d.photoUrl) ? "Remove this manual link?" : "Delete this manual?"}
                     </div>
                     <button
@@ -152,7 +152,7 @@ export default function SystemDocsScreen({ title, documents, onBack, onEdit, onD
                       className="rounded-full px-3 py-1.5"
                       style={{ border: "1px solid #D8D5CB", opacity: deleting ? 0.5 : undefined }}
                     >
-                      <span className="text-[12px] font-semibold text-stone-700">Cancel</span>
+                      <span className="text-[13.5px] font-semibold text-stone-700">Cancel</span>
                     </button>
                     <button
                       onClick={() => confirmDelete(d)}
@@ -160,16 +160,16 @@ export default function SystemDocsScreen({ title, documents, onBack, onEdit, onD
                       className="rounded-full px-3 py-1.5"
                       style={{ background: STATUS_COLOR.red, opacity: deleting ? 0.6 : undefined }}
                     >
-                      <span className="text-[12px] font-semibold text-white">{deleting ? "Deleting..." : "Delete"}</span>
+                      <span className="text-[13.5px] font-semibold text-white">{deleting ? "Deleting..." : "Delete"}</span>
                     </button>
                   </div>
-                  {!!deleteError && <div className="text-[12px] mt-1.5" style={{ color: STATUS_COLOR.red }}>{deleteError}</div>}
+                  {!!deleteError && <div className="text-[13.5px] mt-1.5" style={{ color: STATUS_COLOR.red }}>{deleteError}</div>}
                 </div>
               )}
             </div>
           );
         })}
-        {categoryDocs.length === 0 && <div className="py-3 text-[13px] text-stone-400">No documents here yet.</div>}
+        {categoryDocs.length === 0 && <div className="py-3 text-[15px] text-stone-400">No documents here yet.</div>}
       </div>
 
       {viewerOpen && current && (
@@ -191,7 +191,7 @@ export default function SystemDocsScreen({ title, documents, onBack, onEdit, onD
             style={{ position: "absolute", top: 20, left: 20 }}
           >
             <Pencil size={16} color="white" />
-            <span className="text-[13px] font-semibold text-white">Edit</span>
+            <span className="text-[15px] font-semibold text-white">Edit</span>
           </button>
 
           {viewerIndex > 0 && (
@@ -225,12 +225,12 @@ export default function SystemDocsScreen({ title, documents, onBack, onEdit, onD
           />
 
           <div style={{ position: "absolute", bottom: 24, left: 20, right: 20, textAlign: "center" }}>
-            <div className="text-[12.5px] font-semibold" style={{ color: "white" }}>
+            <div className="text-[14.5px] font-semibold" style={{ color: "white" }}>
               {current.label}
               {isManualsLibUrl(current.photoUrl) ? ` · opens on ${MANUALSLIB_NAME}` : ""}
             </div>
             {viewerDocs.length > 1 && (
-              <div className="text-[11px] mt-1" style={{ color: "rgba(255,255,255,0.65)" }}>
+              <div className="text-[12.5px] mt-1" style={{ color: "rgba(255,255,255,0.65)" }}>
                 {viewerIndex + 1} of {viewerDocs.length}
               </div>
             )}

@@ -17,21 +17,21 @@ export default function LeaveWithoutSavingModal({ visible, onYes, onNo }) {
         style={{ border: "1px solid #E0E8D3", maxWidth: 380 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="text-[15px] font-semibold text-stone-900 mb-1.5">Continue without saving?</div>
-        <div className="text-[12.5px] text-stone-500 mb-4" style={{ lineHeight: "18px" }}>
+        <div className="text-[17px] font-semibold text-stone-900 mb-1.5">Continue without saving?</div>
+        <div className="text-[14.5px] text-stone-500 mb-4" style={{ lineHeight: "18px" }}>
           You have changes that haven&apos;t been saved. If you continue, they&apos;ll be lost.
         </div>
         <div className="flex gap-2">
           <button
             onClick={onYes}
-            className="flex-1 py-2.5 rounded-lg text-center text-[13.5px] font-semibold text-stone-700"
+            className="flex-1 py-2.5 rounded-lg text-center text-[15.5px] font-semibold text-stone-700"
             style={{ border: "1px solid #E0E8D3" }}
           >
             Yes
           </button>
           <button
             onClick={onNo}
-            className="flex-1 py-2.5 rounded-lg text-center text-[13.5px] font-semibold text-white"
+            className="flex-1 py-2.5 rounded-lg text-center text-[15.5px] font-semibold text-white"
             style={{ background: PRIMARY }}
           >
             No

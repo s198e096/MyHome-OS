@@ -20,17 +20,17 @@ const KIND_NOUNS = { task: "task", expense: "expense", system: "system", doc: "d
 function HvacUnitsStep({ pending, rows, draftFor, hvacError, hvacCreating, onBack, onOpenUnit, onConfirm }) {
   return (
     <div>
-      <button onClick={onBack} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+      <button onClick={onBack} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
         <ChevronLeft size={16} /> Back
       </button>
-      <div className="text-[17px] font-semibold text-stone-900 mb-1">{pending ? "Add both units?" : "Both units added"}</div>
-      <div className="text-[12.5px] text-stone-500 mb-4">
+      <div className="text-[19px] font-semibold text-stone-900 mb-1">{pending ? "Add both units?" : "Both units added"}</div>
+      <div className="text-[14.5px] text-stone-500 mb-4">
         {pending
           ? "That HVAC type includes an Indoor and an Outdoor unit - both will be added as separate systems. Tap each one to fill in its details first, or just add them as-is."
           : "Tap each one to fill in its details."}
       </div>
 
-      {!!hvacError && <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{hvacError}</div>}
+      {!!hvacError && <div className="text-[13.5px] mb-2" style={{ color: STATUS_COLOR.red }}>{hvacError}</div>}
 
       <div className="rounded-xl bg-white px-3 mb-6" style={{ border: "1px solid #E0E8D3" }}>
         {rows.map((row, i) => {
@@ -48,11 +48,11 @@ function HvacUnitsStep({ pending, rows, draftFor, hvacError, hvacCreating, onBac
             >
               <div className="flex items-center gap-2 flex-1 min-w-0">
                 <Icon size={16} color="#5F5B50" />
-                <span className="text-[13.5px] text-stone-800 truncate">{label}</span>
+                <span className="text-[15.5px] text-stone-800 truncate">{label}</span>
               </div>
               {pending ? (
                 <span
-                  className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold flex-shrink-0"
+                  className="px-2 py-0.5 rounded-full text-[12px] font-semibold flex-shrink-0"
                   style={{ background: done ? STATUS_BG.green : "#F2F0EA", color: done ? STATUS_COLOR.green : "#9C9890" }}
                 >
                   {done ? "Completed" : "Not started"}
@@ -69,7 +69,7 @@ function HvacUnitsStep({ pending, rows, draftFor, hvacError, hvacCreating, onBac
         <button
           onClick={onConfirm}
           disabled={hvacCreating}
-          className="w-full py-2.5 rounded-lg text-[13.5px] font-semibold text-white"
+          className="w-full py-2.5 rounded-lg text-[15.5px] font-semibold text-white"
           style={{ background: PRIMARY, opacity: hvacCreating ? 0.6 : 1 }}
         >
           {hvacCreating ? "Adding..." : "Add systems"}
@@ -441,10 +441,10 @@ export default function ItemFormScreen({
   if (kind === "system" && !categoryChosen && !hvacEditingUnit && hvacStep === "pick") {
     return (
       <div>
-        <button onClick={() => setHvacStep(null)} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+        <button onClick={() => setHvacStep(null)} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
           <ChevronLeft size={16} /> Back
         </button>
-        {!!hvacError && <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{hvacError}</div>}
+        {!!hvacError && <div className="text-[13.5px] mb-2" style={{ color: STATUS_COLOR.red }}>{hvacError}</div>}
         <SystemConfigPicker
           category="hvac_indoor"
           type={null}
@@ -495,7 +495,7 @@ export default function ItemFormScreen({
               ? () => setCategoryChosen(false)
               : onBack
         )}
-        className="flex items-center gap-1 mb-3 text-[13px] text-stone-500"
+        className="flex items-center gap-1 mb-3 text-[15px] text-stone-500"
       >
         <ChevronLeft size={16} /> {hvacEditingUnit ? "Back" : kind === "system" && !isEdit && !replacesSystem ? "Change type" : backLabels[kind]}
       </button>
@@ -512,12 +512,12 @@ export default function ItemFormScreen({
       )}
 
       {hint && (
-        <div className="rounded-lg px-3 py-2 mb-3 text-[12px]" style={{ background: "#EAF1F8", color: "#3B5169" }}>
+        <div className="rounded-lg px-3 py-2 mb-3 text-[13.5px]" style={{ background: "#EAF1F8", color: "#3B5169" }}>
           {hint}
         </div>
       )}
 
-      <div className="text-[17px] font-semibold text-stone-900 mb-4">{titles[kind]}</div>
+      <div className="text-[19px] font-semibold text-stone-900 mb-4">{titles[kind]}</div>
 
       <ItemFields
         kind={kind} systems={systems} isEdit={isEdit}
@@ -550,11 +550,11 @@ export default function ItemFormScreen({
         sysManualUrl={sysManualUrl} setSysManualUrl={setSysManualUrl}
       />
 
-      {error && <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</div>}
+      {error && <div className="text-[13.5px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</div>}
 
       <button
         onClick={handleSubmit}
-        className="w-full py-2.5 rounded-lg text-[13.5px] font-semibold"
+        className="w-full py-2.5 rounded-lg text-[15.5px] font-semibold"
         style={{ background: PRIMARY, color: "white" }}
       >
         {isEdit ? "Save changes" : "Save"}
@@ -563,7 +563,7 @@ export default function ItemFormScreen({
       {isEdit && (
         <button
           onClick={handleDelete}
-          className="w-full py-2.5 rounded-lg text-[13.5px] font-semibold mt-2"
+          className="w-full py-2.5 rounded-lg text-[15.5px] font-semibold mt-2"
           style={{
             border: "1px solid #F0C9C9",
             color: STATUS_COLOR.red,

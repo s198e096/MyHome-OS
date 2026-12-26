@@ -76,30 +76,30 @@ export default function AccountDetailsScreen({ profile, onBack, onSave, onChange
 
   return (
     <div>
-      <button onClick={guard(onBack)} disabled={saving} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+      <button onClick={guard(onBack)} disabled={saving} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
         <ChevronLeft size={16} /> Account
       </button>
 
-      <div className="text-[17px] font-semibold text-stone-900 mb-4">Account Details</div>
+      <div className="text-[19px] font-semibold text-stone-900 mb-4">Account Details</div>
 
       <div className="flex gap-2 mb-2">
         <div className="flex-1">
-          <div className="text-[11px] text-stone-500 mb-1">First name</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">First name</div>
           <input
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             placeholder="e.g. Jane"
-            className="w-full px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full px-3 py-2 rounded-lg text-[15.5px]"
             style={fieldStyle}
           />
         </div>
         <div className="flex-1">
-          <div className="text-[11px] text-stone-500 mb-1">Last name</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Last name</div>
           <input
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
             placeholder="e.g. Doe"
-            className="w-full px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full px-3 py-2 rounded-lg text-[15.5px]"
             style={fieldStyle}
           />
         </div>
@@ -108,31 +108,31 @@ export default function AccountDetailsScreen({ profile, onBack, onSave, onChange
       {/* Not editable here directly: the email is what this account signs in
           with, and it is read from the sign-in session. Changing it goes
           through its own re-authenticated flow (see ChangeEmailScreen). */}
-      <div className="text-[11px] text-stone-500 mb-1">Email</div>
+      <div className="text-[12.5px] text-stone-500 mb-1">Email</div>
       <div
         className="w-full mb-1 px-3 py-2 rounded-lg flex items-center justify-between"
         style={{ background: "#F2F0EA", border: "1px solid #E0E8D3" }}
       >
-        <span className="text-[13.5px] text-stone-500">{profile.email || "—"}</span>
-        <button onClick={guard(onChangeEmail)} disabled={saving} className="text-[12.5px] font-semibold" style={{ color: PRIMARY }}>
+        <span className="text-[15.5px] text-stone-500">{profile.email || "—"}</span>
+        <button onClick={guard(onChangeEmail)} disabled={saving} className="text-[14.5px] font-semibold" style={{ color: PRIMARY }}>
           Update email
         </button>
       </div>
-      <div className="text-[11px] text-stone-400 mb-2">The email you sign in with. It can&apos;t be changed here directly.</div>
+      <div className="text-[12.5px] text-stone-400 mb-2">The email you sign in with. It can&apos;t be changed here directly.</div>
 
       <PhoneField value={phone} onChange={setPhone} countryIso2={countryIso2} onChangeCountry={setCountryIso2} />
 
-      <div className="text-[11px] text-stone-500 mb-1">Member since</div>
+      <div className="text-[12.5px] text-stone-500 mb-1">Member since</div>
       <div className="w-full mb-2 px-3 py-2 rounded-lg" style={{ background: "#F2F0EA", border: "1px solid #E0E8D3" }}>
-        <span className="text-[13.5px] text-stone-500">{memberSinceLabel(profile.memberSince)}</span>
+        <span className="text-[15.5px] text-stone-500">{memberSinceLabel(profile.memberSince)}</span>
       </div>
 
-      {error && <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</div>}
+      {error && <div className="text-[13.5px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</div>}
 
       <button
         onClick={handleSubmit}
         disabled={saving}
-        className="w-full py-2.5 rounded-lg text-[13.5px] font-semibold text-white"
+        className="w-full py-2.5 rounded-lg text-[15.5px] font-semibold text-white"
         style={{ background: PRIMARY, opacity: saving ? 0.6 : 1 }}
       >
         {saving ? "Saving..." : "Save changes"}

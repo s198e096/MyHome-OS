@@ -36,6 +36,24 @@ html, body {
   }
 }
 
+/* Tailwind's stone-500 (#78716c) clears 4.5:1 on white but falls marginally
+   short (4.46-4.47:1) on this app's Linen ground (#F5F8F0), which every
+   secondary/back-link text in the pushed screens sits on once those screens
+   moved off the plain-white mobile card and into the Linen-backed overlay
+   panel. Darkened once here (unlayered, so it wins over Tailwind's own
+   utility regardless of source order) rather than hand-edited at each of the
+   ~70 call sites. */
+.text-stone-500 {
+  color: #625D56;
+}
+
+/* Browser-default placeholder text (~3.3:1 on this app's Linen ground) falls
+   well short of 4.5:1 across every form field in the app. */
+::placeholder {
+  color: #625D56;
+  opacity: 1;
+}
+
 @keyframes slide-in-right {
   from { transform: translateX(100%); opacity: 0.4; }
   to { transform: translateX(0); opacity: 1; }
@@ -82,12 +100,15 @@ html, body {
   align-self: flex-start;
   height: 100vh;
   height: 100dvh;
+  /* Above the overlay panel's backdrop (z-index 60), so the rail stays
+     clickable - not just visible - while a Home-reachable panel is open. */
+  z-index: 70;
 }
 
 .web-rail-brand {
   color: #F5F8F0;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 17px;
   letter-spacing: 0.2px;
   padding: 0 26px 26px;
 }
@@ -104,7 +125,7 @@ html, body {
   gap: 12px;
   padding: 11px 26px;
   color: #AEBF9C;
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 600;
   text-align: left;
   position: relative;
@@ -156,7 +177,7 @@ html, body {
   position: absolute;
   top: -11px;
   left: 20px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -165,7 +186,9 @@ html, body {
 }
 
 .binder-tab-tasks {
-  color: #BA7517;
+  /* Darkened from the status-yellow token to clear 4.5:1 text contrast
+     against this chip's background (was 3.2:1). */
+  color: #92400E;
   background: #FAEEDA;
 }
 
@@ -175,8 +198,21 @@ html, body {
 }
 
 .binder-tab-costs {
-  color: #3B6D11;
-  background: #EAF3DE;
+  /* Teal rather than green - Systems already owns green; costs/ledger reads
+     as its own identity instead of a shade of Systems (was flagged in
+     critique as diluting the tab-identity vocabulary). */
+  color: #115E59;
+  background: #CCFBF1;
+}
+
+.binder-tab-docs {
+  color: #3730A3;
+  background: #E0E7FF;
+}
+
+.binder-tab-account {
+  color: #44403C;
+  background: #E7E5E4;
 }
 
 .binder-home {
@@ -193,7 +229,7 @@ html, body {
 }
 
 .binder-topbar-title {
-  font-size: 20px;
+  font-size: 26px;
   font-weight: 700;
   color: #16240F;
 }
@@ -212,7 +248,7 @@ html, body {
   border: 1px solid #E0E8D3;
   border-radius: 10px;
   padding: 9px 14px;
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: #16240F;
 }
@@ -237,7 +273,7 @@ html, body {
   position: absolute;
   top: 16px;
   right: 22px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 1.4px;
   text-transform: uppercase;
@@ -255,7 +291,7 @@ html, body {
 }
 
 .binder-cover-addr {
-  font-size: 21px;
+  font-size: 27px;
   font-weight: 700;
   color: #16240F;
   white-space: nowrap;
@@ -264,13 +300,13 @@ html, body {
 }
 
 .binder-cover-meta {
-  font-size: 11.5px;
+  font-size: 13px;
   color: #78716C;
   margin-top: 4px;
 }
 
 .binder-cover-greeting {
-  font-size: 13px;
+  font-size: 15px;
   color: #3B5129;
   margin-top: 10px;
   font-weight: 600;
@@ -282,14 +318,14 @@ html, body {
 }
 
 .binder-cover-num {
-  font-size: 28px;
+  font-size: 34px;
   font-weight: 800;
   color: #16240F;
   font-variant-numeric: tabular-nums;
 }
 
 .binder-cover-lbl {
-  font-size: 10.5px;
+  font-size: 13.5px;
   color: #78716C;
   margin-top: 2px;
 }
@@ -315,21 +351,21 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   color: #16240F;
   margin-bottom: 12px;
 }
 
 .binder-card-count {
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 600;
   color: #78716C;
   font-variant-numeric: tabular-nums;
 }
 
 .binder-empty {
-  font-size: 12px;
+  font-size: 14px;
   color: #78716C;
   padding: 10px 0 6px;
 }
@@ -342,7 +378,7 @@ html, body {
 
 .binder-card-link {
   margin-top: 12px;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #16240F;
   text-align: left;
@@ -377,6 +413,17 @@ html, body {
   justify-content: center;
 }
 
+.binder-row-icon {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #F5F8F0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .binder-row-body {
   flex: 1;
   min-width: 0;
@@ -384,7 +431,7 @@ html, body {
 }
 
 .binder-row-title {
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: #1C1917;
   white-space: nowrap;
@@ -393,7 +440,7 @@ html, body {
 }
 
 .binder-row-sub {
-  font-size: 11px;
+  font-size: 13.5px;
   color: #78716C;
   margin-top: 1px;
   white-space: nowrap;
@@ -402,7 +449,7 @@ html, body {
 }
 
 .binder-row-meta {
-  font-size: 11px;
+  font-size: 12.5px;
   color: #78716C;
   display: flex;
   align-items: center;
@@ -412,7 +459,7 @@ html, body {
 }
 
 .binder-pill {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 999px;
@@ -422,6 +469,241 @@ html, body {
 
 .binder-row-button {
   width: 100%;
+}
+
+/* Shared page scaffold for every web tab beyond Home: a title + primary
+   action header, then one or more full-width binder-section cards (each
+   optionally carrying its own tab-chip, echoing the nav rail's identity). */
+
+.binder-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 1100px;
+}
+
+.binder-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.binder-page-title {
+  font-size: 26px;
+  font-weight: 700;
+  color: #16240F;
+}
+
+.binder-page-action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #16240F;
+  color: #fff;
+  border-radius: 10px;
+  padding: 9px 15px;
+  font-size: 14.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.binder-page-action:hover {
+  background: #0F1A0A;
+}
+
+.binder-section {
+  position: relative;
+  background: #fff;
+  border: 1px solid #E0E8D3;
+  border-radius: 16px;
+  padding: 22px 24px;
+}
+
+.binder-section-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #78716C;
+  margin-bottom: 10px;
+}
+
+.binder-section-empty {
+  font-size: 14.5px;
+  color: #78716C;
+  padding: 4px 0;
+}
+
+.binder-stat {
+  flex: 1;
+  background: #fff;
+  border: 1px solid #E0E8D3;
+  border-radius: 14px;
+  padding: 14px 16px;
+  text-align: left;
+}
+
+.binder-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: #78716C;
+}
+
+.binder-stat-value {
+  font-size: 23px;
+  font-weight: 700;
+  color: #16240F;
+  margin-top: 2px;
+}
+
+.binder-segment {
+  display: inline-flex;
+  background: #fff;
+  border: 1px solid #E0E8D3;
+  border-radius: 12px;
+  padding: 4px;
+  gap: 2px;
+}
+
+.binder-segment-item {
+  padding: 8px 18px;
+  border-radius: 9px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #78716C;
+}
+
+.binder-segment-item-active {
+  background: #16240F;
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .binder-page-head {
+    flex-wrap: wrap;
+  }
+  .binder-section {
+    padding: 18px;
+  }
+}
+
+/* Overlay panel: the desktop chrome for a screen pushed from Home (see
+   MyHouseOS.jsx's renderFormScreen) - floats over the still-visible binder
+   instead of replacing it with the legacy .app-shell. */
+
+@keyframes overlay-panel-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes overlay-panel-slide-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.overlay-panel-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(22, 36, 15, 0.35);
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+  animation: overlay-panel-fade-in 0.2s ease;
+}
+
+.overlay-panel {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  height: 100%;
+  background: #F5F8F0;
+  box-shadow: -8px 0 24px rgba(22, 36, 15, 0.14);
+  overflow-y: auto;
+  /* Generous top padding keeps the close button in its own strip, clear of
+     any screen that puts its own icons flush to the top-right corner (e.g.
+     the AI chat's own header row). */
+  padding: 56px 36px 40px;
+  animation: overlay-panel-slide-in 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.overlay-panel-wide {
+  max-width: 760px;
+}
+
+.overlay-panel-close {
+  position: absolute;
+  top: 20px;
+  right: 26px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .overlay-panel,
+  .overlay-panel-wide {
+    max-width: 100%;
+  }
+}
+
+/* Anchored menu: the desktop replacement for the mobile action-sheet
+   (ActionMenuModal / SelectModal) on Home - a small menu positioned next to
+   whatever opened it, not a box centered on the page. See AnchoredMenu.jsx. */
+
+.anchored-menu {
+  position: fixed;
+  z-index: 55;
+  background: #fff;
+  border: 1px solid #E0E8D3;
+  border-radius: 14px;
+  box-shadow: 0 10px 24px rgba(22, 36, 15, 0.16), 0 2px 6px rgba(22, 36, 15, 0.08);
+  padding: 6px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.anchored-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.anchored-menu-item:hover,
+.anchored-menu-item:focus-visible {
+  background: #F5F8F0;
+}
+
+.anchored-menu-item[disabled] {
+  opacity: 0.55;
+}
+
+.anchored-menu-icon {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #F5F8F0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.anchored-menu-label {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #1C1917;
+}
+
+.anchored-menu-desc {
+  font-size: 13px;
+  color: #78716C;
+  margin-top: 1px;
 }
 
 @media (max-width: 860px) {
@@ -449,7 +731,7 @@ html, body {
     flex-direction: column;
     gap: 4px;
     padding: 8px 12px;
-    font-size: 10.5px;
+    font-size: 12px;
     white-space: nowrap;
   }
   .web-rail-tab-active {

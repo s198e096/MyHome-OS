@@ -1,53 +1,55 @@
 import { Plus, ChevronRight } from "lucide-react";
-import { PRIMARY, CATEGORY_META, UNKNOWN_CATEGORY_META, FREE_SYSTEM_LIMIT, systemShortName, systemIcon } from "../lib/constants.js";
+import { CATEGORY_META, UNKNOWN_CATEGORY_META, FREE_SYSTEM_LIMIT, STATUS_BG, systemShortName, systemIcon } from "../lib/constants.js";
 import { systemStatus } from "../lib/forecast.js";
 import StatusDot from "../components/StatusDot.jsx";
 
 export default function SystemsScreen({ systems, tasks, onSelect, onAdd, atLimit }) {
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <div className="text-[17px] font-semibold text-stone-900">Systems</div>
-        <button onClick={onAdd} className="rounded-full p-1.5" style={{ background: PRIMARY }}>
-          <Plus size={16} color="white" />
+    <div className="binder-page">
+      <div className="binder-page-head">
+        <div className="binder-page-title">Systems</div>
+        <button onClick={onAdd} className="binder-page-action">
+          <Plus size={15} />
+          Add system
         </button>
       </div>
 
       {atLimit && (
-        <div className="rounded-xl px-3 py-2 mb-3 text-[12px]" style={{ background: "#FAEEDA", color: "#8A5A0F" }}>
-          Free plan limit reached ({FREE_SYSTEM_LIMIT} systems). Tap + to upgrade for unlimited systems.
+        <div className="rounded-xl px-4 py-3 text-[15px]" style={{ background: STATUS_BG.yellow, color: "#92400E" }}>
+          Free plan limit reached ({FREE_SYSTEM_LIMIT} systems). Click "Add system" to upgrade for unlimited systems.
         </div>
       )}
-      <div className="rounded-xl bg-white px-3" style={{ border: "1px solid #E0E8D3" }}>
-        {systems.map((s, i) => {
-          const meta = CATEGORY_META[s.category] || UNKNOWN_CATEGORY_META;
-          const Icon = systemIcon(s);
-          const status = systemStatus(s, tasks);
-          return (
-            <button
-              key={s.id}
-              onClick={() => onSelect(s)}
-              className="w-full flex items-center justify-between py-3"
-              style={{ borderBottom: i < systems.length - 1 ? "1px solid #E7EEDB" : "none" }}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="rounded-lg p-2 flex-shrink-0" style={{ background: "#F5F8F0" }}>
-                  <Icon size={17} color="#5F5B50" />
-                </div>
-                <div className="text-left min-w-0">
-                  <div className="text-[13.5px] text-stone-800 truncate">{systemShortName(s)}</div>
-                  <div className="text-[11.5px] text-stone-400 truncate">
-                    {[s.category === "appliance" ? meta.label : "", s.location].filter(Boolean).join(" · ")}
+
+      <div className="binder-section">
+        <span className="binder-tab binder-tab-systems">Systems</span>
+        {systems.length === 0 ? (
+          <div className="binder-section-empty">No systems tracked yet.</div>
+        ) : (
+          <div className="binder-list">
+            {systems.map((s) => {
+              const meta = CATEGORY_META[s.category] || UNKNOWN_CATEGORY_META;
+              const Icon = systemIcon(s);
+              const status = systemStatus(s, tasks);
+              return (
+                <button key={s.id} onClick={() => onSelect(s)} className="binder-row binder-row-button">
+                  <span className="binder-row-icon">
+                    <Icon size={17} color="#5F5B50" />
+                  </span>
+                  <div className="binder-row-body" style={{ paddingLeft: 0 }}>
+                    <div className="binder-row-title">{systemShortName(s)}</div>
+                    <div className="binder-row-sub">
+                      {[s.category === "appliance" ? meta.label : "", s.location].filter(Boolean).join(" · ")}
+                    </div>
                   </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 pl-2 flex-shrink-0">
-                <StatusDot status={status} />
-                <ChevronRight size={15} color="#B8B4A8" />
-              </div>
-            </button>
-          );
-        })}
+                  <span className="binder-row-meta">
+                    <StatusDot status={status} />
+                    <ChevronRight size={15} color="#B8B4A8" />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -14,9 +14,9 @@ const STATUS_LABEL = { green: "On track", yellow: "Needs attention", red: "Overd
 
 function SpecTile({ label, value, valueColor, mono }) {
   return (
-    <div className="rounded-xl p-3" style={{ flexBasis: "48%", flexGrow: 1, background: "white", border: "1px solid #E0E8D3" }}>
-      <div className="text-[10px] font-semibold text-stone-400" style={{ letterSpacing: 0.6 }}>{label.toUpperCase()}</div>
-      <div className="text-[14px] font-semibold mt-1 truncate" style={{ color: valueColor || "#1C2B14", fontFamily: mono ? "monospace" : undefined }}>
+    <div className="binder-stat" style={{ flexBasis: "48%", flexGrow: 1 }}>
+      <div className="binder-stat-label" style={{ letterSpacing: 0.6, textTransform: "uppercase" }}>{label}</div>
+      <div className="text-[16px] font-semibold mt-1 truncate" style={{ color: valueColor || "#1C2B14", fontFamily: mono ? "monospace" : undefined }}>
         {value}
       </div>
     </div>
@@ -46,17 +46,17 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
   const lifeColor = lifePct == null ? "#D9E8C4" : lifePct >= 90 ? STATUS_BRIGHT.red : lifePct >= 60 ? STATUS_BRIGHT.yellow : STATUS_BRIGHT.green;
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <button onClick={onBack} className="flex items-center gap-1 text-[13px] text-stone-500">
+    <div className="binder-page">
+      <div className="flex items-center justify-between">
+        <button onClick={onBack} className="flex items-center gap-1 text-[15px]" style={{ color: "#57534E" }}>
           <ChevronLeft size={16} /> Systems
         </button>
-        <button onClick={onEdit} className="flex items-center gap-1 text-[13px] font-semibold" style={{ color: PRIMARY }}>
+        <button onClick={onEdit} className="flex items-center gap-1 text-[15px] font-semibold" style={{ color: PRIMARY }}>
           <Pencil size={14} /> Edit
         </button>
       </div>
 
-      <div className="mb-4" style={{ borderRadius: 18, boxShadow: "0 6px 14px rgba(10,15,7,0.22)" }}>
+      <div style={{ borderRadius: 18, boxShadow: "0 6px 14px rgba(10,15,7,0.22)" }}>
         <div style={{ borderRadius: 18, overflow: "hidden", border: "1px solid rgba(255,255,255,0.08)", background: "linear-gradient(180deg, #1C2B14 0%, #0A0F07 100%)" }}>
           {showPhoto && (
             <button
@@ -66,7 +66,7 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
             >
               <div className="flex items-center gap-2">
                 <ImageIcon size={14} color="#D9E8C4" />
-                <span className="text-[12.5px] font-semibold" style={{ color: "#D9E8C4" }}>View photo</span>
+                <span className="text-[14.5px] font-semibold" style={{ color: "#D9E8C4" }}>View photo</span>
               </div>
               <ChevronRight size={14} color="#9FB08A" />
             </button>
@@ -82,31 +82,31 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
                   <Icon size={22} color="#D9E8C4" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-[17px] font-bold text-white">{systemName(sys)}</div>
-                  {!!subtitle && <div className="text-[12px] mt-0.5 truncate" style={{ color: "#9FB08A" }}>{subtitle}</div>}
+                  <div className="text-[19px] font-bold text-white">{systemName(sys)}</div>
+                  {!!subtitle && <div className="text-[13.5px] mt-0.5 truncate" style={{ color: "#9FB08A" }}>{subtitle}</div>}
                   {sys.warrantyRegistered && (
                     <div className="flex items-center gap-1 mt-1.5 rounded-full px-2 py-0.5" style={{ background: "rgba(143,209,105,0.16)", width: "fit-content" }}>
                       <ShieldCheck size={11} color={STATUS_BRIGHT.green} />
-                      <span className="text-[10.5px] font-semibold" style={{ color: STATUS_BRIGHT.green }}>Registered with vendor</span>
+                      <span className="text-[12px] font-semibold" style={{ color: STATUS_BRIGHT.green }}>Registered with vendor</span>
                     </div>
                   )}
                 </div>
               </div>
               <div className="rounded-full px-2.5 py-1 flex items-center gap-1.5 flex-shrink-0" style={{ background: "rgba(255,255,255,0.08)" }}>
                 <div style={{ width: 6, height: 6, borderRadius: 3, background: STATUS_BRIGHT[status] }} />
-                <span className="text-[11px] font-semibold" style={{ color: "#D9E8C4" }}>{STATUS_LABEL[status]}</span>
+                <span className="text-[12.5px] font-semibold" style={{ color: "#D9E8C4" }}>{STATUS_LABEL[status]}</span>
               </div>
             </div>
 
             <div className="mt-4 pt-3.5" style={{ borderTop: "1px solid rgba(255,255,255,0.08)" }}>
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px]" style={{ color: "#9FB08A" }}>Expected life used</span>
-                <span className="text-[12px] font-bold" style={{ color: "#D9E8C4" }}>{lifePct != null ? `${lifePct}%` : "—"}</span>
+                <span className="text-[12.5px]" style={{ color: "#9FB08A" }}>Expected life used</span>
+                <span className="text-[13.5px] font-bold" style={{ color: "#D9E8C4" }}>{lifePct != null ? `${lifePct}%` : "—"}</span>
               </div>
               <div className="rounded-full overflow-hidden" style={{ height: 6, background: "rgba(255,255,255,0.12)" }}>
                 <div className="rounded-full" style={{ width: `${lifePct ?? 0}%`, height: 6, background: lifeColor }} />
               </div>
-              <div className="text-[11px] mt-1.5" style={{ color: "#9FB08A" }}>
+              <div className="text-[12.5px] mt-1.5" style={{ color: "#9FB08A" }}>
                 {lifePct != null ? `${Number(ageYears.toFixed(1))} of ${sys.expectedLifeYears} years` : "Add the install date and expected life to track this."}
               </div>
             </div>
@@ -114,7 +114,7 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-4">
+      <div className="flex flex-wrap gap-2">
         {(() => {
           const set = systemTypeSet(sys.category);
           if (!set) return null;
@@ -145,15 +145,15 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
         <SpecTile
           label="Vendor registration"
           value={sys.warrantyRegistered ? "Registered" : "Not registered"}
-          valueColor={sys.warrantyRegistered ? STATUS_COLOR.green : STATUS_COLOR.yellow}
+          valueColor={sys.warrantyRegistered ? STATUS_COLOR.green : "#92400E"}
         />
       </div>
 
       {plan && (
-        <div className="rounded-xl p-3 mb-4" style={{ background: STATUS_BG.yellow, border: "1px solid #F0DDB3" }}>
-          <div className="text-[11px]" style={{ color: STATUS_COLOR.yellow, fontWeight: 600 }}>Recommended savings</div>
-          <div className="text-[15px]" style={{ color: STATUS_COLOR.yellow, fontWeight: 600 }}>{money(plan.monthly)}/mo toward replacement</div>
-          <div className="text-[11.5px] mt-1" style={{ color: STATUS_COLOR.yellow }}>
+        <div className="rounded-xl p-3" style={{ background: STATUS_BG.yellow, border: "1px solid #F0DDB3" }}>
+          <div className="text-[12.5px]" style={{ color: STATUS_COLOR.yellow, fontWeight: 600 }}>Recommended savings</div>
+          <div className="text-[17px]" style={{ color: STATUS_COLOR.yellow, fontWeight: 600 }}>{money(plan.monthly)}/mo toward replacement</div>
+          <div className="text-[13px] mt-1" style={{ color: STATUS_COLOR.yellow }}>
             {plan.months === 1
               ? "Based on expected life, replacement is due now."
               : `Based on expected life: replacement due ${plan.year}, ${formatMonths(plan.months)} away.`}
@@ -162,31 +162,23 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
       )}
 
       {warranties.length > 0 && (
-        <>
-          <div className="flex items-center gap-1.5 mb-1">
-            <Shield size={13} color="#78716c" />
-            <span className="text-[12px] font-semibold text-stone-500">Warranty details</span>
-          </div>
-          <div className="rounded-xl bg-white px-3 mb-4" style={{ border: "1px solid #E0E8D3" }}>
-            {warranties.map((w) => (
-              <LedgerRow
-                key={w.id}
-                label={w.type}
-                sub={w.estimated ? "Estimated" : undefined}
-                value={w.expirationDate ? `Expires ${new Date(w.expirationDate).toLocaleDateString("en-US", { month: "short", year: "numeric" })}` : "Not set"}
-                valueColor={w.expirationDate && new Date(w.expirationDate) > TODAY ? STATUS_COLOR.green : STATUS_COLOR.red}
-              />
-            ))}
-          </div>
-        </>
+        <div className="binder-section">
+          <div className="binder-section-label"><Shield size={13} />Warranty details</div>
+          {warranties.map((w) => (
+            <LedgerRow
+              key={w.id}
+              label={w.type}
+              sub={w.estimated ? "Estimated" : undefined}
+              value={w.expirationDate ? `Expires ${new Date(w.expirationDate).toLocaleDateString("en-US", { month: "short", year: "numeric" })}` : "Not set"}
+              valueColor={w.expirationDate && new Date(w.expirationDate) > TODAY ? STATUS_COLOR.green : STATUS_COLOR.red}
+            />
+          ))}
+        </div>
       )}
 
-      <div className="flex items-center gap-1.5 mb-1">
-        <Clock size={13} color="#78716c" />
-        <span className="text-[12px] font-semibold text-stone-500">Upcoming tasks</span>
-      </div>
-      <div className="rounded-xl bg-white px-3 mb-4" style={{ border: "1px solid #E0E8D3" }}>
-        {tasks.length === 0 && <div className="py-3 text-[13px] text-stone-400">No tasks scheduled.</div>}
+      <div className="binder-section">
+        <div className="binder-section-label"><Clock size={13} />Upcoming tasks</div>
+        {tasks.length === 0 && <div className="binder-section-empty">No tasks scheduled.</div>}
         {tasks.map((t) => (
           <LedgerRow
             key={t.id}
@@ -199,12 +191,9 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
         ))}
       </div>
 
-      <div className="flex items-center gap-1.5 mb-1">
-        <AlertTriangle size={13} color="#78716c" />
-        <span className="text-[12px] font-semibold text-stone-500">Reported problems{problems.length > 0 ? ` (${problems.length})` : ""}</span>
-      </div>
-      <div className="rounded-xl bg-white px-3 mb-4" style={{ border: "1px solid #E0E8D3" }}>
-        {problems.length === 0 && <div className="py-3 text-[13px] text-stone-400">No problems reported yet.</div>}
+      <div className="binder-section">
+        <div className="binder-section-label"><AlertTriangle size={13} />Reported problems{problems.length > 0 ? ` (${problems.length})` : ""}</div>
+        {problems.length === 0 && <div className="binder-section-empty">No problems reported yet.</div>}
         {problems.map((p) => (
           <LedgerRow
             key={p.id}
@@ -218,12 +207,9 @@ export default function SystemDetail({ sys, tasks, documents, warranties, proble
         ))}
       </div>
 
-      <div className="flex items-center gap-1.5 mb-1">
-        <FileText size={13} color="#78716c" />
-        <span className="text-[12px] font-semibold text-stone-500">Documents</span>
-      </div>
-      <div className="rounded-xl bg-white px-3 mb-6" style={{ border: "1px solid #E0E8D3" }}>
-        {documents.length === 0 && <div className="py-3 text-[13px] text-stone-400">No documents attached.</div>}
+      <div className="binder-section">
+        <div className="binder-section-label"><FileText size={13} />Documents</div>
+        {documents.length === 0 && <div className="binder-section-empty">No documents attached.</div>}
         {documents.map((d) => (
           <LedgerRow
             key={d.id}

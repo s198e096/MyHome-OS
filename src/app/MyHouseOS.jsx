@@ -9,6 +9,7 @@ import AuthScreen from "../screens/AuthScreen.jsx";
 import ResetPasswordScreen from "../screens/ResetPasswordScreen.jsx";
 import TabBar from "../components/TabBar.jsx";
 import WebNavRail from "../components/WebNavRail.jsx";
+import OverlayPanel from "../components/OverlayPanel.jsx";
 import HomeScreen from "../screens/HomeScreen.jsx";
 import SystemsScreen from "../screens/SystemsScreen.jsx";
 import SystemDetail from "../screens/SystemDetail.jsx";
@@ -39,6 +40,42 @@ import { ChatProvider } from "../lib/chat-context.jsx";
 // Drops the animation class (and its will-change hint) once the slide-in
 // finishes, since leaving it applied causes touch targets underneath to miss
 // their first tap on iOS Safari until something else triggers a repaint.
+// Tabs that have migrated to the desktop-first web shell. Every other tab
+// (currently just "furniture", which has no nav entry at all) still falls
+// through to the legacy app-shell below.
+const WEB_TABS = new Set(["home", "systems", "tasks", "costs", "docs", "account"]);
+
+// Pushed-screen kinds wide enough (a chat thread, a report preview, a long
+// form) to need the overlay panel's wide preset instead of the standard
+// form width.
+const WIDE_FORM_KINDS = new Set(["askAssistant", "houseReports", "energyAudit", "expenseLog", "system"]);
+
+// Screen-reader label for the overlay panel; the visible heading comes from
+// each screen's own content, so this never shows on screen.
+const FORM_PANEL_LABELS = {
+  completeTask: "Complete task",
+  task: "Task",
+  expense: "Expense",
+  doc: "Document",
+  furniture: "Furniture",
+  reportProblem: "Report a problem",
+  upgradeSystem: "Upgrade a system",
+  system: "System",
+  houseReports: "House report",
+  askAssistant: "Ask AI",
+  plan: "Plan & membership",
+  energyAudit: "Energy audit",
+  importTasks: "Import tasks",
+  expenseLog: "Expense log",
+  systemDocs: "Documents",
+  "account:details": "Account details",
+  "account:changeEmail": "Change email",
+  "account:delete": "Delete account",
+  "account:house": "House details",
+  "account:support": "Support",
+  "account:supportMessage": "Support message",
+};
+
 function AnimatedScreen({ direction, children }) {
   const [animating, setAnimating] = useState(true);
   return (
@@ -686,58 +723,12 @@ export default function MyHouseOS() {
 
   if (!dataLoaded) return null;
 
-  // Home has migrated to the desktop-first redesign: it renders in the wide
-  // web shell (binder nav rail) instead of the legacy phone-card app-shell.
-  // Every other tab still renders below, unchanged, until it migrates too.
-  if (tab === "home" && !formItem) {
-    return (
-      <div className="web-shell">
-        <WebNavRail
-          active={tab}
-          onChange={(t) => {
-            goToTab(t);
-            setSelectedSystem(null);
-            setScreenStack([]);
-          }}
-        />
-        <div className="web-main">
-          <HomeScreen
-            upcomingTasks={upcomingTasks}
-            systemById={systemById}
-            systems={activeSystems}
-            tasks={tasks}
-            warranties={warranties}
-            expenses={expenses}
-            profile={profile}
-            onOpenAccount={() => goToTab("account")}
-            onOpenAssistant={openAskAssistant}
-            onCompleteTask={openCompleteTask}
-            onEditTask={(t) => openEdit("task", t)}
-            onSelectSystem={openSystem}
-            onNavigate={(target) => {
-              if (target === "tasks" || target === "systems") goToTab(target);
-              else if (target === "expense") openAdd("expense");
-              else if (target === "upgrade") openUpgradeSystem();
-              else if (target === "report") openHouseReports();
-              else if (target === "problem") openReportProblem();
-            }}
-          />
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="app-shell">
-      <div
-        style={{ flex: 1, overflowY: "auto", overflowX: "hidden", position: "relative", paddingTop: "calc(1.25rem + env(safe-area-inset-top))" }}
-        className="px-4 pb-4"
-      >
-        <AnimatedScreen
-          key={formItem ? `${tab}:form:${formItem.kind}:${formItem.item?.id ?? "new"}` : selectedSystem ? `${tab}:system:${selectedSystem.id}` : tab}
-          direction={slideDirection}
-        >
-          {formItem?.kind === "plan" ? (
+  // Every formItem kind reachable from anywhere maps to the same screen
+  // component whether it's shown full-screen (legacy app-shell, below) or
+  // inside Home's overlay panel (web-shell, above) - only the surrounding
+  // chrome differs, never this routing.
+  function renderFormScreen() {
+    return formItem?.kind === "plan" ? (
             <PlanScreen currentPlan={profile.plan} onBack={closeForm} onSelectPlan={selectPlan} onManageBilling={manageBilling} />
           ) : formItem?.kind === "energyAudit" ? (
             <EnergyAuditScreen
@@ -866,82 +857,152 @@ export default function MyHouseOS() {
               onUpdateFurniture={updateFurniture}
               onDeleteFurniture={deleteFurniture}
             />
-          ) : (
+          ) : null;
+  }
+
+  // Every tab in WEB_TABS renders in the wide desktop shell (binder nav
+  // rail) instead of the legacy phone-card app-shell; any form it pushes
+  // opens in the overlay panel on top of it instead of falling through to
+  // the app-shell below. `pushScreen` never changes `tab`, so checking
+  // `tab` alone already tells us which shell a given formItem belongs to.
+  if (WEB_TABS.has(tab)) {
+    return (
+      <div className="web-shell">
+        <WebNavRail
+          active={tab}
+          onChange={(t) => {
+            goToTab(t);
+            setSelectedSystem(null);
+            setScreenStack([]);
+          }}
+        />
+        <div className="web-main">
+          {tab === "home" && (
+            <HomeScreen
+              upcomingTasks={upcomingTasks}
+              systemById={systemById}
+              systems={activeSystems}
+              tasks={tasks}
+              warranties={warranties}
+              expenses={expenses}
+              profile={profile}
+              onOpenAccount={() => goToTab("account")}
+              onOpenAssistant={openAskAssistant}
+              onCompleteTask={openCompleteTask}
+              onEditTask={(t) => openEdit("task", t)}
+              onSelectSystem={openSystem}
+              onNavigate={(target) => {
+                if (target === "tasks" || target === "systems") goToTab(target);
+                else if (target === "expense") openAdd("expense");
+                else if (target === "upgrade") openUpgradeSystem();
+                else if (target === "report") openHouseReports();
+                else if (target === "problem") openReportProblem();
+              }}
+            />
+          )}
+          {tab === "systems" && !selectedSystem && (
+            <SystemsScreen
+              systems={activeSystems}
+              tasks={tasks}
+              onSelect={openSystem}
+              onAdd={handleAddSystem}
+              atLimit={addSystemAtLimit()}
+            />
+          )}
+          {tab === "systems" && selectedSystem && (
+            <SystemDetail
+              sys={selectedSystem}
+              tasks={tasks.filter((t) => t.systemId === selectedSystem.id && !t.completed)}
+              documents={documents.filter((d) => d.systemId === selectedSystem.id)}
+              warranties={warranties.filter((w) => w.systemId === selectedSystem.id)}
+              problems={systemProblems.filter((p) => p.systemId === selectedSystem.id)}
+              onBack={closeSystem}
+              onEdit={() => openEdit("system", selectedSystem)}
+              onEditTask={() => goToTab("tasks")}
+              onEditDocument={() => openSystemDocs(selectedSystem)}
+              onOpenProblem={(p) => openProblemChat(p, selectedSystem)}
+            />
+          )}
+          {tab === "tasks" && (
+            <TasksScreen
+              tasks={upcomingTasks}
+              completed={tasks.filter((t) => t.completed)}
+              systemById={systemById}
+              onRemoveCompleted={(t) => undoTaskCompletion(t.id)}
+              onComplete={openCompleteTask}
+              onEdit={(t) => openEdit("task", t)}
+              onAddManual={() => openAdd("task")}
+              onImportTasks={openImportTasks}
+            />
+          )}
+          {tab === "costs" && (
+            <CostsScreen
+              expenses={expenses}
+              systemById={systemById}
+              spentThisYear={spentThisYear}
+              next12mo={next12mo}
+              next12moBreakdown={next12moBreakdown}
+              monthlyReserve={monthlyReserve}
+              monthlyReserveBreakdown={monthlyReserveBreakdown}
+              onAdd={() => openAdd("expense")}
+              onViewLog={openExpenseLog}
+            />
+          )}
+          {tab === "docs" && (
+            <DocsScreen
+              documents={documents}
+              systems={activeSystems}
+              onSelectSystem={openSystemDocs}
+              onSelectGeneral={openGeneralDocs}
+              onAdd={() => openAdd("doc")}
+            />
+          )}
+          {tab === "account" && (
+            <AccountScreen
+              profile={profile}
+              onOpenDetails={openAccountDetails}
+              onOpenHouseDetails={openHouseDetails}
+              onManagePlan={openPlan}
+              onOpenSupport={openSupport}
+              onSignOut={signOut}
+              onDeleteAccount={openDeleteAccount}
+              onChangeAvatar={changeAvatar}
+            />
+          )}
+        </div>
+        <OverlayPanel
+          open={!!formItem}
+          onClose={closeForm}
+          wide={formItem ? WIDE_FORM_KINDS.has(formItem.kind) : false}
+          label={formItem ? FORM_PANEL_LABELS[formItem.kind] : undefined}
+        >
+          {formItem && (
+            <AnimatedScreen key={`form:${formItem.kind}:${formItem.item?.id ?? "new"}`} direction={slideDirection}>
+              {renderFormScreen()}
+            </AnimatedScreen>
+          )}
+        </OverlayPanel>
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-shell">
+      <div
+        style={{ flex: 1, overflowY: "auto", overflowX: "hidden", position: "relative", paddingTop: "calc(1.25rem + env(safe-area-inset-top))" }}
+        className="px-4 pb-4"
+      >
+        <AnimatedScreen
+          key={formItem ? `${tab}:form:${formItem.kind}:${formItem.item?.id ?? "new"}` : selectedSystem ? `${tab}:system:${selectedSystem.id}` : tab}
+          direction={slideDirection}
+        >
+          {renderFormScreen() || (
             <>
               {tab === "furniture" && (
                 <FurnitureScreen
                   furniture={furniture}
                   onEdit={(f) => openEdit("furniture", f)}
                   onAdd={() => openAdd("furniture")}
-                />
-              )}
-              {tab === "systems" && !selectedSystem && (
-                <SystemsScreen
-                  systems={activeSystems}
-                  tasks={tasks}
-                  onSelect={openSystem}
-                  onAdd={handleAddSystem}
-                  atLimit={addSystemAtLimit()}
-                />
-              )}
-              {tab === "systems" && selectedSystem && (
-                <SystemDetail
-                  sys={selectedSystem}
-                  tasks={tasks.filter((t) => t.systemId === selectedSystem.id && !t.completed)}
-                  documents={documents.filter((d) => d.systemId === selectedSystem.id)}
-                  warranties={warranties.filter((w) => w.systemId === selectedSystem.id)}
-                  problems={systemProblems.filter((p) => p.systemId === selectedSystem.id)}
-                  onBack={closeSystem}
-                  onEdit={() => openEdit("system", selectedSystem)}
-                  onEditTask={() => goToTab("tasks")}
-                  onEditDocument={() => openSystemDocs(selectedSystem)}
-                  onOpenProblem={(p) => openProblemChat(p, selectedSystem)}
-                />
-              )}
-              {tab === "tasks" && (
-                <TasksScreen
-                  tasks={upcomingTasks}
-                  completed={tasks.filter((t) => t.completed)}
-                  systemById={systemById}
-                  onRemoveCompleted={(t) => undoTaskCompletion(t.id)}
-                  onComplete={openCompleteTask}
-                  onEdit={(t) => openEdit("task", t)}
-                  onAddManual={() => openAdd("task")}
-                  onImportTasks={openImportTasks}
-                />
-              )}
-              {tab === "costs" && (
-                <CostsScreen
-                  expenses={expenses}
-                  systemById={systemById}
-                  spentThisYear={spentThisYear}
-                  next12mo={next12mo}
-                  next12moBreakdown={next12moBreakdown}
-                  monthlyReserve={monthlyReserve}
-                  monthlyReserveBreakdown={monthlyReserveBreakdown}
-                  onAdd={() => openAdd("expense")}
-                  onViewLog={openExpenseLog}
-                />
-              )}
-              {tab === "docs" && (
-                <DocsScreen
-                  documents={documents}
-                  systems={activeSystems}
-                  onSelectSystem={openSystemDocs}
-                  onSelectGeneral={openGeneralDocs}
-                  onAdd={() => openAdd("doc")}
-                />
-              )}
-              {tab === "account" && (
-                <AccountScreen
-                  profile={profile}
-                  onOpenDetails={openAccountDetails}
-                  onOpenHouseDetails={openHouseDetails}
-                  onManagePlan={openPlan}
-                  onOpenSupport={openSupport}
-                  onSignOut={signOut}
-                  onDeleteAccount={openDeleteAccount}
-                  onChangeAvatar={changeAvatar}
                 />
               )}
             </>

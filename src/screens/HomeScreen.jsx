@@ -1,12 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MessageCircle, AlertTriangle, Receipt, ArrowUpCircle, FileText, Wrench, Clock, CheckCircle2 } from "lucide-react";
 import { PRIMARY, STATUS_COLOR, STATUS_BG, systemName } from "../lib/constants.js";
 import { CURRENT_YEAR, CURRENT_MONTH, TODAY, daysUntil, money } from "../lib/forecast.js";
 import { fmtPropertyName } from "../lib/address-format.js";
 import { warrantyState } from "../lib/warranty-status.js";
 import Avatar from "../components/Avatar.jsx";
-import ActionMenuModal from "../components/ActionMenuModal.jsx";
-import SelectModal from "../components/SelectModal.jsx";
+import AnchoredMenu from "../components/AnchoredMenu.jsx";
 
 const HOME_ACTIONS = [
   { value: "chat", label: "Chat with AI", description: "Ask anything about your home", icon: MessageCircle },
@@ -76,7 +75,7 @@ function TaskLine({ task: t, sys, onComplete, onPress, overdue }) {
       >
         <CheckCircle2 size={16} color={STATUS_COLOR.green} />
       </button>
-      <button onClick={() => onPress(t)} className="binder-row-body">
+      <button onClick={(e) => onPress(t, e.currentTarget)} className="binder-row-body">
         <div className="binder-row-title">{t.title}</div>
         <div className="binder-row-sub">{sys ? systemName(sys) : (t.duration || t.difficulty || "")}</div>
       </button>
@@ -114,9 +113,10 @@ function CostLine({ expense, sys }) {
 }
 
 export default function HomeScreen({ upcomingTasks, systemById, systems, tasks, warranties, expenses, profile, onOpenAccount, onOpenAssistant, onNavigate, onCompleteTask, onEditTask, onSelectSystem }) {
+  const actionsBtnRef = useRef(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [requestServiceOpen, setRequestServiceOpen] = useState(false);
-  const [taskMenuTask, setTaskMenuTask] = useState(null);
+  const [taskMenu, setTaskMenu] = useState(null); // { task, anchorEl } | null
 
   function handleAction(value) {
     setActionsOpen(false);
@@ -129,8 +129,8 @@ export default function HomeScreen({ upcomingTasks, systemById, systems, tasks, 
   }
 
   function handleTaskMenuSelect(value) {
-    const t = taskMenuTask;
-    setTaskMenuTask(null);
+    const t = taskMenu?.task;
+    setTaskMenu(null);
     if (!t) return;
     if (value === "complete") onCompleteTask(t);
     else onEditTask(t);
@@ -165,7 +165,7 @@ export default function HomeScreen({ upcomingTasks, systemById, systems, tasks, 
       <div className="binder-topbar">
         <div className="binder-topbar-title">Home</div>
         <div className="binder-topbar-actions">
-          <button onClick={() => setActionsOpen(true)} className="binder-ask-btn">
+          <button ref={actionsBtnRef} onClick={() => setActionsOpen(true)} className="binder-ask-btn">
             <MessageCircle size={14} />
             What would you like to do?
           </button>
@@ -185,7 +185,14 @@ export default function HomeScreen({ upcomingTasks, systemById, systems, tasks, 
         >
           <div className="binder-list">
             {dueList.map((t) => (
-              <TaskLine key={t.id} task={t} sys={systemById(t.systemId)} onComplete={onCompleteTask} onPress={setTaskMenuTask} overdue={daysUntil(t.dueDate) < 0} />
+              <TaskLine
+                key={t.id}
+                task={t}
+                sys={systemById(t.systemId)}
+                onComplete={onCompleteTask}
+                onPress={(task, anchorEl) => setTaskMenu({ task, anchorEl })}
+                overdue={daysUntil(t.dueDate) < 0}
+              />
             ))}
           </div>
           <button className="binder-card-link" onClick={() => onNavigate("tasks")}>View all tasks</button>
@@ -222,22 +229,51 @@ export default function HomeScreen({ upcomingTasks, systemById, systems, tasks, 
         </BinderCard>
       </div>
 
-      <ActionMenuModal
-        visible={actionsOpen}
-        title="What would you like to do?"
-        actions={HOME_ACTIONS}
-        onSelect={handleAction}
+      <AnchoredMenu
+        open={actionsOpen}
+        anchorEl={actionsBtnRef.current}
+        align="end"
+        width={300}
+        label="What would you like to do?"
         onClose={() => setActionsOpen(false)}
-      />
+      >
+        {HOME_ACTIONS.map((a) => {
+          const Icon = a.icon;
+          return (
+            <button
+              key={a.value}
+              role="menuitem"
+              onClick={() => handleAction(a.value)}
+              className="anchored-menu-item"
+            >
+              {Icon && (
+                <span className="anchored-menu-icon">
+                  <Icon size={17} color={PRIMARY} />
+                </span>
+              )}
+              <span className="flex-1 min-w-0">
+                <div className="anchored-menu-label">{a.label}</div>
+                <div className="anchored-menu-desc">{a.description}</div>
+              </span>
+            </button>
+          );
+        })}
+      </AnchoredMenu>
 
-      <SelectModal
-        visible={!!taskMenuTask}
-        title={taskMenuTask?.title || "Task"}
-        options={TASK_MENU_OPTIONS}
-        selectedValue={null}
-        onSelect={handleTaskMenuSelect}
-        onClose={() => setTaskMenuTask(null)}
-      />
+      <AnchoredMenu
+        open={!!taskMenu}
+        anchorEl={taskMenu?.anchorEl || null}
+        align="start"
+        width={190}
+        label={taskMenu?.task?.title || "Task"}
+        onClose={() => setTaskMenu(null)}
+      >
+        {TASK_MENU_OPTIONS.map((o) => (
+          <button key={o.value} role="menuitem" onClick={() => handleTaskMenuSelect(o.value)} className="anchored-menu-item">
+            <span className="anchored-menu-label">{o.label}</span>
+          </button>
+        ))}
+      </AnchoredMenu>
 
       {requestServiceOpen && (
         <div
@@ -246,13 +282,13 @@ export default function HomeScreen({ upcomingTasks, systemById, systems, tasks, 
           onClick={() => setRequestServiceOpen(false)}
         >
           <div className="bg-white rounded-2xl p-4 w-full" style={{ maxWidth: 360 }} onClick={(e) => e.stopPropagation()}>
-            <div className="text-[15px] font-semibold text-stone-900 mb-2">Request service — coming soon</div>
-            <div className="text-[12.5px] text-stone-600 mb-4" style={{ lineHeight: 1.6 }}>
+            <div className="text-[17px] font-semibold text-stone-900 mb-2">Request service — coming soon</div>
+            <div className="text-[14.5px] text-stone-600 mb-4" style={{ lineHeight: 1.6 }}>
               Soon you&apos;ll be able to request service right from the app: for a specific task or system, or by
               snapping a photo of something broken — or just something you&apos;d like worked on — to get bids from
               nearby handymen, technicians, and contractors.
             </div>
-            <button onClick={() => setRequestServiceOpen(false)} className="w-full py-2.5 rounded-lg text-center text-white text-[13px] font-semibold" style={{ background: PRIMARY }}>
+            <button onClick={() => setRequestServiceOpen(false)} className="w-full py-2.5 rounded-lg text-center text-white text-[15px] font-semibold" style={{ background: PRIMARY }}>
               Got it
             </button>
           </div>

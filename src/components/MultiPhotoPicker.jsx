@@ -38,7 +38,7 @@ export default function MultiPhotoPicker({ label, photoUrls, onChange, max }) {
 
   return (
     <div className="mb-3">
-      {label && <div className="text-[11px] text-stone-500 mb-1">{label}</div>}
+      {label && <div className="text-[12.5px] text-stone-500 mb-1">{label}</div>}
       <div className="flex flex-wrap gap-2">
         {photoUrls.map((url, i) => (
           <div key={`${url}-${i}`} className="relative flex-shrink-0" style={{ width: SIZE, height: SIZE, borderRadius: 10, overflow: "hidden" }}>
@@ -64,7 +64,7 @@ export default function MultiPhotoPicker({ label, photoUrls, onChange, max }) {
           </label>
         )}
       </div>
-      {!!error && <div className="text-[11px] mt-1.5" style={{ color: STATUS_COLOR.red }}>{error}</div>}
+      {!!error && <div className="text-[12.5px] mt-1.5" style={{ color: STATUS_COLOR.red }}>{error}</div>}
     </div>
   );
 }

@@ -71,35 +71,35 @@ export default function HouseDetailsScreen({ profile, onBack, onSave }) {
 
   return (
     <div>
-      <button onClick={guard(onBack)} disabled={saving} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+      <button onClick={guard(onBack)} disabled={saving} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
         <ChevronLeft size={16} /> Account
       </button>
 
-      <div className="text-[17px] font-semibold text-stone-900 mb-4">House Details</div>
+      <div className="text-[19px] font-semibold text-stone-900 mb-4">House Details</div>
 
-      <div className="text-[11px] text-stone-500 mb-1">Property name</div>
+      <div className="text-[12.5px] text-stone-500 mb-1">Property name</div>
       <input
         value={propertyName}
         onChange={(e) => setPropertyName(e.target.value)}
         placeholder="e.g. Main House"
-        className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+        className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
         style={fieldStyle}
       />
-      <div className="text-[11px] text-stone-500 mb-1">Home address</div>
+      <div className="text-[12.5px] text-stone-500 mb-1">Home address</div>
       <input
         value={address}
         onChange={(e) => setAddress(e.target.value)}
         placeholder="e.g. 123 Main St"
-        className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+        className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
         style={fieldStyle}
       />
-      <div className="text-[11px] text-stone-500 mb-1">Estimated property value</div>
+      <div className="text-[12.5px] text-stone-500 mb-1">Estimated property value</div>
       {valueLockedByRentCast ? (
         <>
           <div className="w-full mb-1 px-3 py-2 rounded-lg" style={{ background: "#F2F0EA", border: "1px solid #E0E8D3" }}>
-            <span className="text-[13.5px] text-stone-500">{profile.propertyValue != null ? money(profile.propertyValue) : "—"}</span>
+            <span className="text-[15.5px] text-stone-500">{profile.propertyValue != null ? money(profile.propertyValue) : "—"}</span>
           </div>
-          <div className="text-[11px] text-stone-400 mb-2">Pulled from RentCast — can&apos;t be edited manually.</div>
+          <div className="text-[12.5px] text-stone-400 mb-2">Pulled from RentCast — can&apos;t be edited manually.</div>
         </>
       ) : (
         <input
@@ -107,23 +107,23 @@ export default function HouseDetailsScreen({ profile, onBack, onSave }) {
           onChange={(e) => setPropertyValue(e.target.value)}
           placeholder="450,000"
           inputMode="decimal"
-          className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+          className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
           style={fieldStyle}
         />
       )}
-      <div className="text-[11px] text-stone-500 mb-1">Purchase price</div>
+      <div className="text-[12.5px] text-stone-500 mb-1">Purchase price</div>
       <input
         value={purchasePrice}
         onChange={(e) => setPurchasePrice(e.target.value)}
         placeholder="380,000"
         inputMode="decimal"
-        className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+        className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
         style={fieldStyle}
       />
       <div className="flex gap-2 mb-1">
-        <div className="flex-1 text-[11px] text-stone-500">Bedrooms</div>
-        <div className="flex-1 text-[11px] text-stone-500">Bathrooms</div>
-        <div className="flex-1 text-[11px] text-stone-500">Year built</div>
+        <div className="flex-1 text-[12.5px] text-stone-500">Bedrooms</div>
+        <div className="flex-1 text-[12.5px] text-stone-500">Bathrooms</div>
+        <div className="flex-1 text-[12.5px] text-stone-500">Year built</div>
       </div>
       <div className="flex gap-2 mb-3">
         <input
@@ -131,7 +131,7 @@ export default function HouseDetailsScreen({ profile, onBack, onSave }) {
           onChange={(e) => setBedrooms(e.target.value)}
           placeholder="e.g. 3"
           inputMode="numeric"
-          className="flex-1 min-w-0 px-3 py-2 rounded-lg text-[13.5px]"
+          className="flex-1 min-w-0 px-3 py-2 rounded-lg text-[15.5px]"
           style={fieldStyle}
         />
         <input
@@ -139,7 +139,7 @@ export default function HouseDetailsScreen({ profile, onBack, onSave }) {
           onChange={(e) => setBathrooms(e.target.value)}
           placeholder="e.g. 2.5"
           inputMode="decimal"
-          className="flex-1 min-w-0 px-3 py-2 rounded-lg text-[13.5px]"
+          className="flex-1 min-w-0 px-3 py-2 rounded-lg text-[15.5px]"
           style={fieldStyle}
         />
         <input
@@ -148,26 +148,26 @@ export default function HouseDetailsScreen({ profile, onBack, onSave }) {
           placeholder="e.g. 1998"
           inputMode="numeric"
           maxLength={4}
-          className="flex-1 min-w-0 px-3 py-2 rounded-lg text-[13.5px]"
+          className="flex-1 min-w-0 px-3 py-2 rounded-lg text-[15.5px]"
           style={fieldStyle}
         />
       </div>
 
       {featureChips.length > 0 && (
         <>
-          <div className="text-[11px] text-stone-500 mb-1">Property features</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Property features</div>
           <div className="rounded-lg p-3 mb-3" style={{ background: "#F2F0EA", border: "1px solid #E0E8D3" }}>
-            <div className="text-[12.5px] text-stone-600" style={{ lineHeight: "1.6" }}>{featureChips.join(" · ")}</div>
+            <div className="text-[14.5px] text-stone-600" style={{ lineHeight: "1.6" }}>{featureChips.join(" · ")}</div>
           </div>
         </>
       )}
 
-      {error && <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</div>}
+      {error && <div className="text-[13.5px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</div>}
 
       <button
         onClick={handleSubmit}
         disabled={saving}
-        className="w-full py-2.5 rounded-lg text-[13.5px] font-semibold text-white"
+        className="w-full py-2.5 rounded-lg text-[15.5px] font-semibold text-white"
         style={{ background: PRIMARY, opacity: saving ? 0.6 : 1 }}
       >
         {saving ? "Saving..." : "Save changes"}

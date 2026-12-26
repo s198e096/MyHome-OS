@@ -68,27 +68,27 @@ export default function SupportMessageScreen({ type, onBack, onSubmit }) {
 
   return (
     <div>
-      <button onClick={guard(onBack)} disabled={sending} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+      <button onClick={guard(onBack)} disabled={sending} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
         <ChevronLeft size={16} /> Support
       </button>
 
-      <div className="text-[17px] font-semibold text-stone-900 mb-1">{title}</div>
+      <div className="text-[19px] font-semibold text-stone-900 mb-1">{title}</div>
 
       {sentMessage ? (
         <>
-          <div className="text-[13px] text-stone-500 mt-2 mb-4" style={{ lineHeight: "19px" }}>{sent}</div>
-          <button onClick={onBack} className="w-full py-3 rounded-lg text-center text-white text-[13.5px] font-semibold" style={{ background: PRIMARY }}>
+          <div className="text-[15px] text-stone-500 mt-2 mb-4" style={{ lineHeight: "19px" }}>{sent}</div>
+          <button onClick={onBack} className="w-full py-3 rounded-lg text-center text-white text-[15.5px] font-semibold" style={{ background: PRIMARY }}>
             Done
           </button>
         </>
       ) : (
         <>
-          <div className="text-[12.5px] text-stone-500 mb-3">{prompt}</div>
-          <div className="text-[12px] text-stone-500 mb-1">Type</div>
+          <div className="text-[14.5px] text-stone-500 mb-3">{prompt}</div>
+          <div className="text-[13.5px] text-stone-500 mb-1">Type</div>
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full mb-2 px-3 py-2.5 rounded-lg text-[13.5px] bg-white"
+            className="w-full mb-2 px-3 py-2.5 rounded-lg text-[15.5px] bg-white"
             style={fieldStyle}
           >
             {options.map((o) => (
@@ -101,18 +101,18 @@ export default function SupportMessageScreen({ type, onBack, onSubmit }) {
             onChange={(e) => setMessage(e.target.value)}
             placeholder={placeholder}
             rows={6}
-            className="w-full mb-3 px-3 py-2.5 rounded-lg text-[13.5px]"
+            className="w-full mb-3 px-3 py-2.5 rounded-lg text-[15.5px]"
             style={{ ...fieldStyle, minHeight: 140, resize: "vertical" }}
           />
 
           <MultiPhotoPicker label="Screenshots or photos (optional)" photoUrls={photoUrls} onChange={setPhotoUrls} max={5} />
 
-          {error && <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</div>}
+          {error && <div className="text-[13.5px] mb-2" style={{ color: STATUS_COLOR.red }}>{error}</div>}
 
           <button
             onClick={handleSubmit}
             disabled={sending}
-            className="w-full py-2.5 rounded-lg text-center text-white text-[13.5px] font-semibold"
+            className="w-full py-2.5 rounded-lg text-center text-white text-[15.5px] font-semibold"
             style={{ background: PRIMARY, opacity: sending ? 0.6 : 1 }}
           >
             {sending ? "Sending..." : "Send"}
