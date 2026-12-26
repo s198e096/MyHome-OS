@@ -188,7 +188,7 @@ export default function ItemFields({
     <>
       {(kind === "task" || kind === "doc" || kind === "furniture") && (
         <>
-          <div className="text-[11px] text-stone-500 mb-1">
+          <div className="text-[12.5px] text-stone-500 mb-1">
             {kind === "task" ? "Task Name" : kind === "furniture" ? "Furniture name" : "Document label"}
           </div>
           <input
@@ -199,7 +199,7 @@ export default function ItemFields({
               kind === "furniture" ? "e.g. Sofa, Dining table" :
               "e.g. Water heater receipt"
             }
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           />
         </>
@@ -207,19 +207,19 @@ export default function ItemFields({
 
       {kind === "task" && (
         <>
-          <div className="text-[11px] text-stone-500 mb-1">Start date</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Start date</div>
           <input
             type="date"
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           />
-          <div className="text-[11px] text-stone-500 mb-1">Repeat</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Repeat</div>
           <button
             type="button"
             onClick={() => setRecurrenceDropdownOpen(true)}
-            className="w-full mb-2 flex items-center justify-between px-3 py-2 rounded-lg text-[13.5px] text-left"
+            className="w-full mb-2 flex items-center justify-between px-3 py-2 rounded-lg text-[15.5px] text-left"
             style={{ border: "1px solid #E0E8D3" }}
           >
             <span>{recurrenceLabel(recurrence) || "Does not repeat"}</span>
@@ -236,13 +236,13 @@ export default function ItemFields({
             }}
             onClose={() => setRecurrenceDropdownOpen(false)}
           />
-          <div className="text-[11px] text-stone-500 mb-1">Notes (optional)</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Notes (optional)</div>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Add any extra details about this task..."
             rows={4}
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3", minHeight: 90, resize: "vertical" }}
           />
         </>
@@ -250,28 +250,28 @@ export default function ItemFields({
 
       {kind === "expense" && (
         <>
-          <div className="text-[11px] text-stone-500 mb-1">Amount</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Amount</div>
           <input
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="120"
             inputMode="decimal"
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           />
-          <div className="text-[11px] text-stone-500 mb-1">Note</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Note</div>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Gutter cleaning"
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           />
-          <div className="text-[11px] text-stone-500 mb-1">Category</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Category</div>
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           >
             <option>Maintenance</option>
@@ -287,7 +287,7 @@ export default function ItemFields({
           <select
             value={docType}
             onChange={(e) => setDocType(e.target.value)}
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           >
             <option>Receipt</option>
@@ -302,11 +302,11 @@ export default function ItemFields({
 
       {(kind === "task" || kind === "expense" || kind === "doc") && (
         <>
-          <div className="text-[11px] text-stone-500 mb-1">System</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">System</div>
           <select
             value={systemId}
             onChange={(e) => setSystemId(e.target.value)}
-            className="w-full mb-3 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-3 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           >
             <option value="">General (no system)</option>
@@ -326,7 +326,7 @@ export default function ItemFields({
                 setSysCategory(e.target.value);
                 setSysSystemType("");
               }}
-              className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+              className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
               style={{ border: "1px solid #E0E8D3" }}
             >
               {Object.entries(CATEGORY_META)
@@ -351,7 +351,7 @@ export default function ItemFields({
                   type="button"
                   onClick={handleScan}
                   disabled={scanning}
-                  className="w-full mb-3 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[12.5px] font-semibold"
+                  className="w-full mb-3 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[14.5px] font-semibold"
                   style={{ background: ACCENT_YELLOW, color: PRIMARY, opacity: scanning ? 0.6 : 1 }}
                 >
                   <Sparkles size={15} />
@@ -359,14 +359,14 @@ export default function ItemFields({
                 </button>
               )}
               {scanNote && (
-                <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.green }}>
+                <div className="text-[13.5px] mb-2" style={{ color: STATUS_COLOR.green }}>
                   {scanNote.message}
                   {scanNote.hint && <div className="mt-0.5">{scanNote.hint}</div>}
                 </div>
               )}
-              {scanError && <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.red }}>{scanError}</div>}
+              {scanError && <div className="text-[13.5px] mb-2" style={{ color: STATUS_COLOR.red }}>{scanError}</div>}
               {sysManualUrl && (
-                <div className="text-[12px] mb-2" style={{ color: STATUS_COLOR.green }}>
+                <div className="text-[13.5px] mb-2" style={{ color: STATUS_COLOR.green }}>
                   Found the owner's manual — it'll be attached to this system's Documents when you save.
                 </div>
               )}
@@ -375,36 +375,36 @@ export default function ItemFields({
 
           {showBrand && (
             <>
-              <div className="text-[11px] text-stone-500 mb-1">{brandField.label}</div>
+              <div className="text-[12.5px] text-stone-500 mb-1">{brandField.label}</div>
               <input
                 value={sysBrand}
                 onChange={(e) => setSysBrand(e.target.value)}
                 placeholder={brandField.placeholder}
-                className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+                className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
                 style={{ border: "1px solid #E0E8D3" }}
               />
             </>
           )}
           {showModel && (
             <>
-              <div className="text-[11px] text-stone-500 mb-1">{modelField.label}</div>
+              <div className="text-[12.5px] text-stone-500 mb-1">{modelField.label}</div>
               <input
                 value={sysModel}
                 onChange={(e) => setSysModel(e.target.value)}
                 placeholder={modelField.placeholder}
-                className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+                className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
                 style={{ border: "1px solid #E0E8D3" }}
               />
             </>
           )}
           {showSerial && (
             <>
-              <div className="text-[11px] text-stone-500 mb-1">{serialField.label}</div>
+              <div className="text-[12.5px] text-stone-500 mb-1">{serialField.label}</div>
               <input
                 value={sysSerial}
                 onChange={(e) => setSysSerial(e.target.value)}
                 placeholder={serialField.placeholder}
-                className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+                className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
                 style={{ border: "1px solid #E0E8D3" }}
               />
             </>
@@ -418,19 +418,19 @@ export default function ItemFields({
               just inline instead of a separate pre-form step. */}
           {(sysCategory === "hvac_indoor" || sysCategory === "hvac_outdoor") && !!HVAC_TYPES[sysSystemType] ? (
             <div className="rounded-xl bg-white p-3 mb-2" style={{ border: "1px solid #E0E8D3" }}>
-              <div className="text-[11px] text-stone-500 mb-0.5">HVAC type</div>
-              <div className="text-[13.5px] font-semibold text-stone-800">{HVAC_TYPES[sysSystemType].label}</div>
+              <div className="text-[12.5px] text-stone-500 mb-0.5">HVAC type</div>
+              <div className="text-[15.5px] font-semibold text-stone-800">{HVAC_TYPES[sysSystemType].label}</div>
             </div>
           ) : fields.typeField ? (
             <>
-              <div className="text-[11px] text-stone-500 mb-1">{fields.typeField.label}</div>
+              <div className="text-[12.5px] text-stone-500 mb-1">{fields.typeField.label}</div>
               <button
                 type="button"
                 onClick={() => setTypeFieldDropdownOpen(true)}
                 className="w-full mb-2 flex items-center justify-between px-3 py-2.5 rounded-lg text-left"
                 style={{ border: "1px solid #E0E8D3" }}
               >
-                <span className="text-[13.5px]" style={{ color: sysSystemType ? "#1C1917" : "#9C978C" }}>
+                <span className="text-[15.5px]" style={{ color: sysSystemType ? "#1C1917" : "#9C978C" }}>
                   {fields.typeField.options.find((o) => o.key === sysSystemType)?.label || "Select type"}
                 </span>
                 <ChevronDown size={14} color="#78716c" />
@@ -453,14 +453,14 @@ export default function ItemFields({
 
           {fields.condition && (
             <>
-              <div className="text-[11px] text-stone-500 mb-1">Condition</div>
+              <div className="text-[12.5px] text-stone-500 mb-1">Condition</div>
               <button
                 type="button"
                 onClick={() => setConditionDropdownOpen(true)}
                 className="w-full mb-2 flex items-center justify-between px-3 py-2.5 rounded-lg text-left"
                 style={{ border: "1px solid #E0E8D3" }}
               >
-                <span className="text-[13.5px]" style={{ color: sysCondition ? "#1C1917" : "#9C978C" }}>
+                <span className="text-[15.5px]" style={{ color: sysCondition ? "#1C1917" : "#9C978C" }}>
                   {conditionLabel(sysCondition) || "Select condition"}
                 </span>
                 <ChevronDown size={14} color="#78716c" />
@@ -481,12 +481,12 @@ export default function ItemFields({
 
           {fields.size && (
             <>
-              <div className="text-[11px] text-stone-500 mb-1">{fields.size.label}</div>
+              <div className="text-[12.5px] text-stone-500 mb-1">{fields.size.label}</div>
               <input
                 value={sysSize}
                 onChange={(e) => setSysSize(e.target.value)}
                 placeholder={fields.size.placeholder}
-                className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+                className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
                 style={{ border: "1px solid #E0E8D3" }}
               />
             </>
@@ -494,7 +494,7 @@ export default function ItemFields({
 
           {sysCategory === "hvac_indoor" && (
             <div className="rounded-xl bg-white p-3 mb-2" style={{ border: "1px solid #E0E8D3" }}>
-              <div className="text-[13px] font-semibold text-stone-800 mb-2">Filter size</div>
+              <div className="text-[15px] font-semibold text-stone-800 mb-2">Filter size</div>
               <div className="flex flex-wrap gap-2 mb-2">
                 {FILTER_OPTIONS.map((f) => {
                   const selected = sysFilterSize === f.key;
@@ -503,7 +503,7 @@ export default function ItemFields({
                       key={f.key}
                       type="button"
                       onClick={() => setSysFilterSize(f.key)}
-                      className="rounded-full px-3 py-1.5 text-[12.5px] font-semibold"
+                      className="rounded-full px-3 py-1.5 text-[14.5px] font-semibold"
                       style={{
                         background: selected ? PRIMARY : "white",
                         color: selected ? "white" : "#5F5B50",
@@ -516,7 +516,7 @@ export default function ItemFields({
                 })}
               </div>
               {sysFilterSize && (
-                <div className="rounded-lg px-3 py-2 text-[12px] flex items-start gap-2" style={{ background: "#EAF1F8", color: "#3B5169" }}>
+                <div className="rounded-lg px-3 py-2 text-[13.5px] flex items-start gap-2" style={{ background: "#EAF1F8", color: "#3B5169" }}>
                   <Calculator size={15} className="flex-shrink-0 mt-0.5" />
                   <span>
                     Filter reminder set automatically: every {FILTER_OPTIONS.find((f) => f.key === sysFilterSize)?.days} days, based on filter size — not a fixed guess.
@@ -528,57 +528,57 @@ export default function ItemFields({
 
           {fields.location && (
             <>
-              <div className="text-[11px] text-stone-500 mb-1">Location</div>
+              <div className="text-[12.5px] text-stone-500 mb-1">Location</div>
               <input
                 value={sysLocation}
                 onChange={(e) => setSysLocation(e.target.value)}
                 placeholder="e.g. Attic, Garage, Kitchen"
-                className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+                className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
                 style={{ border: "1px solid #E0E8D3" }}
               />
             </>
           )}
 
-          <div className="text-[11px] text-stone-500 mb-1">Purchase date</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Purchase date</div>
           <input
             type="date"
             value={sysPurchaseDate}
             onChange={(e) => setSysPurchaseDate(e.target.value)}
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           />
 
-          <div className="text-[11px] text-stone-500 mb-1">Purchase price</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Purchase price</div>
           <input
             value={sysPurchasePrice}
             onChange={(e) => setSysPurchasePrice(e.target.value)}
             placeholder="450"
             inputMode="decimal"
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           />
-          <div className="text-[11px] text-stone-500 mb-1">Expected life (years)</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Expected life (years)</div>
           <input
             value={sysLifeYears}
             onChange={(e) => setSysLifeYears(e.target.value)}
             placeholder="15"
             inputMode="numeric"
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           />
-          <div className="text-[11px] text-stone-500 mb-1">Estimated replacement cost</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Estimated replacement cost</div>
           <input
             value={sysReplacementCost}
             onChange={(e) => setSysReplacementCost(e.target.value)}
             placeholder="3,500"
             inputMode="decimal"
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           />
 
           <div className="mb-2">
-            <div className="text-[11px] text-stone-500 mb-1">Warranty (optional)</div>
-            {warrantyList.length === 0 && <div className="text-[12px] text-stone-400 mb-2">Nothing added yet.</div>}
+            <div className="text-[12.5px] text-stone-500 mb-1">Warranty (optional)</div>
+            {warrantyList.length === 0 && <div className="text-[13.5px] text-stone-400 mb-2">Nothing added yet.</div>}
             {warrantyList.map((w, i) => (
               <div key={i} className="rounded-lg p-2 mb-2" style={{ border: "1px solid #E0E8D3" }}>
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -588,7 +588,7 @@ export default function ItemFields({
                     className="flex-1 min-w-0 flex items-center justify-between px-3 py-2 rounded-lg text-left"
                     style={{ border: "1px solid #E0E8D3" }}
                   >
-                    <span className="text-[13px] text-stone-800">{w.type || "Select type"}</span>
+                    <span className="text-[15px] text-stone-800">{w.type || "Select type"}</span>
                     <ChevronDown size={14} color="#78716c" />
                   </button>
                   <button
@@ -606,7 +606,7 @@ export default function ItemFields({
                     onChange={(e) => updateWarrantyRow(i, { durationValue: e.target.value })}
                     placeholder="Length"
                     inputMode="decimal"
-                    className="px-3 py-2 rounded-lg text-[13px]"
+                    className="px-3 py-2 rounded-lg text-[15px]"
                     style={{ border: "1px solid #E0E8D3", width: 72 }}
                   />
                   <div className="flex gap-1.5">
@@ -620,7 +620,7 @@ export default function ItemFields({
                           className="rounded-full px-2.5 py-1.5"
                           style={{ background: selected ? PRIMARY : "white", border: selected ? "none" : "1px solid #D8D5CB" }}
                         >
-                          <span className="text-[11.5px] font-semibold" style={{ color: selected ? "white" : "#5F5B50" }}>
+                          <span className="text-[13px] font-semibold" style={{ color: selected ? "white" : "#5F5B50" }}>
                             {u === "years" ? "Years" : "Months"}
                           </span>
                         </button>
@@ -628,7 +628,7 @@ export default function ItemFields({
                     })}
                   </div>
                 </div>
-                <div className="text-[12px]" style={{ color: w.expirationDate ? "#5F5B50" : "#9C978C" }}>
+                <div className="text-[13.5px]" style={{ color: w.expirationDate ? "#5F5B50" : "#9C978C" }}>
                   {w.expirationDate
                     ? `Expires ${formatMonthYear(w.expirationDate)}`
                     : sysPurchaseDate
@@ -639,13 +639,13 @@ export default function ItemFields({
             ))}
             <button type="button" onClick={addWarrantyRow} className="flex items-center gap-1">
               <Plus size={13} color={PRIMARY} />
-              <span className="text-[12px] font-semibold" style={{ color: PRIMARY }}>Add warranty</span>
+              <span className="text-[13.5px] font-semibold" style={{ color: PRIMARY }}>Add warranty</span>
             </button>
-            {!!warrantyBlockedMessage && <div className="text-[12px] mt-1.5" style={{ color: STATUS_COLOR.red }}>{warrantyBlockedMessage}</div>}
+            {!!warrantyBlockedMessage && <div className="text-[13.5px] mt-1.5" style={{ color: STATUS_COLOR.red }}>{warrantyBlockedMessage}</div>}
 
             <div className="mt-3 pt-3" style={{ borderTop: "1px solid #E7EEDB" }}>
-              <div className="text-[13px] font-semibold text-stone-800">Is this system registered with the vendor?</div>
-              <div className="text-[11.5px] text-stone-500 mt-0.5 mb-2">
+              <div className="text-[15px] font-semibold text-stone-800">Is this system registered with the vendor?</div>
+              <div className="text-[13px] text-stone-500 mt-0.5 mb-2">
                 Registering with the manufacturer is often needed to keep the warranty valid.
               </div>
               <div className="flex gap-2">
@@ -659,7 +659,7 @@ export default function ItemFields({
                       className="rounded-full px-5 py-1.5"
                       style={{ background: selected ? PRIMARY : "white", border: selected ? "none" : "1px solid #D8D5CB" }}
                     >
-                      <span className="text-[12.5px] font-semibold" style={{ color: selected ? "white" : "#5F5B50" }}>{label}</span>
+                      <span className="text-[14.5px] font-semibold" style={{ color: selected ? "white" : "#5F5B50" }}>{label}</span>
                     </button>
                   );
                 })}
@@ -690,7 +690,7 @@ export default function ItemFields({
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           >
             {ROOMS.map((r) => (
@@ -702,7 +702,7 @@ export default function ItemFields({
             onChange={(e) => setAmount(e.target.value)}
             placeholder="Estimated value ($)"
             inputMode="decimal"
-            className="w-full mb-2 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-2 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           />
 

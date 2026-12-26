@@ -48,7 +48,7 @@ export default function SelectModal({
   return (
     <div className="fixed inset-0 flex items-center justify-center px-6" style={{ background: "rgba(22,36,15,0.35)", zIndex: 50 }} onClick={handleClose}>
       <div className="w-full rounded-2xl bg-white p-4" style={{ maxWidth: 340 }} onClick={(e) => e.stopPropagation()}>
-        <div className="text-[15px] font-semibold text-stone-900 mb-3">{customDraft !== null ? customTitle : title}</div>
+        <div className="text-[17px] font-semibold text-stone-900 mb-3">{customDraft !== null ? customTitle : title}</div>
         {customDraft !== null ? (
           <div>
             <input
@@ -57,17 +57,17 @@ export default function SelectModal({
               placeholder={customPlaceholder}
               autoFocus
               onKeyDown={(e) => e.key === "Enter" && confirmCustom()}
-              className="w-full px-3 py-2.5 rounded-lg text-[13.5px] mb-3"
+              className="w-full px-3 py-2.5 rounded-lg text-[15.5px] mb-3"
               style={fieldStyle}
             />
             <div className="flex gap-2">
-              <button onClick={() => setCustomDraft(null)} className="flex-1 py-2.5 rounded-lg text-center text-[13px] font-semibold text-stone-600" style={fieldStyle}>
+              <button onClick={() => setCustomDraft(null)} className="flex-1 py-2.5 rounded-lg text-center text-[15px] font-semibold text-stone-600" style={fieldStyle}>
                 Back
               </button>
               <button
                 onClick={confirmCustom}
                 disabled={!customDraft.trim()}
-                className="flex-1 py-2.5 rounded-lg text-center text-[13px] font-semibold text-white"
+                className="flex-1 py-2.5 rounded-lg text-center text-[15px] font-semibold text-white"
                 style={{ background: PRIMARY, opacity: customDraft.trim() ? 1 : 0.5 }}
               >
                 Use this
@@ -86,7 +86,7 @@ export default function SelectModal({
                     className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left"
                     style={{ background: selected ? "#F0F5E8" : "transparent" }}
                   >
-                    <span className="text-[13.5px]" style={{ color: selected ? PRIMARY : "#292524", fontWeight: selected ? 600 : 400 }}>{o.label}</span>
+                    <span className="text-[15.5px]" style={{ color: selected ? PRIMARY : "#292524", fontWeight: selected ? 600 : 400 }}>{o.label}</span>
                     {selected && <Check size={15} color={PRIMARY} />}
                   </button>
                 );
@@ -95,7 +95,7 @@ export default function SelectModal({
             {allowCustom && (
               <button onClick={() => setCustomDraft("")} className="flex items-center gap-1.5 py-2.5 px-3 mt-1">
                 <Plus size={14} color={PRIMARY} />
-                <span className="text-[13.5px] font-semibold" style={{ color: PRIMARY }}>{customLabel}</span>
+                <span className="text-[15.5px] font-semibold" style={{ color: PRIMARY }}>{customLabel}</span>
               </button>
             )}
           </>

@@ -69,11 +69,11 @@ export default function HouseReportsScreen({ onBack, profile, systems, tasks, ex
 
   return (
     <div>
-      <button onClick={onBack} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+      <button onClick={onBack} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
         <ChevronLeft size={16} /> Account
       </button>
 
-      <div className="text-[17px] font-semibold text-stone-900 mb-4">House Reports</div>
+      <div className="text-[19px] font-semibold text-stone-900 mb-4">House Reports</div>
 
       <ReportsSection reports={reports} onBuy={handleBuy} onGenerate={handleGenerate} onRecheck={handleRecheck} />
     </div>

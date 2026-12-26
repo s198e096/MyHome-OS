@@ -48,8 +48,8 @@ function Tile({ label, hint, Icon, nested, onClick }) {
     >
       {Icon && <Icon size={16} color="#5F5B50" className="flex-shrink-0" />}
       <span className="flex-1 min-w-0">
-        <div className="text-[13.5px] text-stone-800">{label}</div>
-        {hint && <div className="text-[11px] text-stone-400">{hint}</div>}
+        <div className="text-[15.5px] text-stone-800">{label}</div>
+        {hint && <div className="text-[12.5px] text-stone-400">{hint}</div>}
       </span>
       {nested && <ChevronRight size={15} color="#9C978C" />}
     </button>
@@ -109,10 +109,10 @@ export default function SystemTypePicker({ onPick, onPickHvac, onBack }) {
 
   return (
     <div>
-      <button onClick={back} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+      <button onClick={back} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
         <ChevronLeft size={16} /> Back
       </button>
-      <div className="text-[17px] font-semibold text-stone-900 mb-4">{title}</div>
+      <div className="text-[19px] font-semibold text-stone-900 mb-4">{title}</div>
       <div className="flex flex-col gap-2">{tiles}</div>
     </div>
   );

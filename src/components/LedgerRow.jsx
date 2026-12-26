@@ -13,11 +13,11 @@ export default function LedgerRow({ label, sub, value, valueColor, onClick, chev
       style={{ borderBottom: "1px solid #E7EEDB" }}
     >
       <div className="min-w-0 flex-1">
-        <div className={`text-[13.5px] text-stone-800 ${wrap ? "" : "truncate"}`}>{label}</div>
-        {sub && <div className="text-[11.5px] text-stone-400">{sub}</div>}
+        <div className={`text-[15.5px] text-stone-800 ${wrap ? "" : "truncate"}`}>{label}</div>
+        {sub && <div className="text-[13px] text-stone-400">{sub}</div>}
       </div>
       {!!value && (
-        <div className="text-[13.5px] tabular-nums flex-shrink-0 pl-2" style={{ color: valueColor || PRIMARY, fontWeight: 600 }}>
+        <div className="text-[15.5px] tabular-nums flex-shrink-0 pl-2" style={{ color: valueColor || PRIMARY, fontWeight: 600 }}>
           {value}
         </div>
       )}

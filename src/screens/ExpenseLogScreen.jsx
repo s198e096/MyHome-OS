@@ -40,10 +40,10 @@ export default function ExpenseLogScreen({ expenses, systemById, filterSystemId,
 
   return (
     <div>
-      <button onClick={onBack} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+      <button onClick={onBack} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
         <ChevronLeft size={16} /> Costs
       </button>
-      <div className="text-[17px] font-semibold text-stone-900 mb-3">Expense log</div>
+      <div className="text-[19px] font-semibold text-stone-900 mb-3">Expense log</div>
 
       {hasFilter && (
         <button
@@ -51,13 +51,13 @@ export default function ExpenseLogScreen({ expenses, systemById, filterSystemId,
           className="flex items-center gap-1.5 rounded-full px-3 py-1.5 mb-3"
           style={{ background: "white", border: "1px solid #E0E8D3" }}
         >
-          <span className="text-[12.5px] font-semibold text-stone-700">{filterLabel}</span>
+          <span className="text-[14.5px] font-semibold text-stone-700">{filterLabel}</span>
           <X size={13} color="#78716c" />
         </button>
       )}
 
       {filtered.length === 0 && (
-        <div className="rounded-xl bg-white px-3 mb-6 py-3 text-[13px] text-stone-400" style={{ border: "1px solid #E0E8D3" }}>
+        <div className="rounded-xl bg-white px-3 mb-6 py-3 text-[15px] text-stone-400" style={{ border: "1px solid #E0E8D3" }}>
           {expenses.length === 0 ? "No expenses logged yet." : "No expenses match this filter."}
         </div>
       )}
@@ -65,8 +65,8 @@ export default function ExpenseLogScreen({ expenses, systemById, filterSystemId,
         <div key={group.year ?? "undated"} className={i === groups.length - 1 ? "mb-6" : "mb-4"}>
           {byYear && (
             <div className="flex items-baseline justify-between mb-1.5 px-1">
-              <span className="text-[14px] font-semibold text-stone-800">{group.year ?? "No date"}</span>
-              <span className="text-[11.5px] text-stone-400">
+              <span className="text-[16px] font-semibold text-stone-800">{group.year ?? "No date"}</span>
+              <span className="text-[13px] text-stone-400">
                 {money(group.total)} · {group.entries.length} entr{group.entries.length === 1 ? "y" : "ies"}
               </span>
             </div>

@@ -40,15 +40,15 @@ export default function PhotoPicker({ photoUrl, onChange, label }) {
         <ImageIcon size={22} color="#9C978C" />
       )}
 
-      <div className="text-[12px] text-stone-500 text-center">
+      <div className="text-[13.5px] text-stone-500 text-center">
         {uploading ? "Uploading..." : photoUrl ? "Replace photo" : label || "Take a photo or upload one"}
       </div>
 
-      {error && <div className="text-[12px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</div>}
+      {error && <div className="text-[13.5px] text-center" style={{ color: STATUS_COLOR.red }}>{error}</div>}
 
       <div className="flex items-center gap-2 w-full">
         <label
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[12.5px] font-semibold cursor-pointer"
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[14.5px] font-semibold cursor-pointer"
           style={{ background: "white", border: "1px solid #D8D5CB", color: PRIMARY, opacity: uploading ? 0.6 : 1 }}
         >
           <Camera size={15} />
@@ -56,7 +56,7 @@ export default function PhotoPicker({ photoUrl, onChange, label }) {
           <input type="file" accept="image/*" capture="environment" onChange={handleFile} disabled={uploading} className="hidden" />
         </label>
         <label
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[12.5px] font-semibold cursor-pointer"
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[14.5px] font-semibold cursor-pointer"
           style={{ background: "white", border: "1px solid #D8D5CB", color: PRIMARY, opacity: uploading ? 0.6 : 1 }}
         >
           <Upload size={15} />

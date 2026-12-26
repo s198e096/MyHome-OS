@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, ChevronRight, ChevronDown, Info, X } from "lucide-react";
 import { PRIMARY, systemShortName } from "../lib/constants.js";
 import { CURRENT_YEAR, ALL_YEARS, money, yearOf, expenseYears, resolveExpenseYear, expensesBySystemForYear, timeSpentBySystemForYear } from "../lib/forecast.js";
-import SelectModal from "../components/SelectModal.jsx";
+import AnchoredMenu from "../components/AnchoredMenu.jsx";
 
 // Validated 8-slot categorical palette — passes adjacent-pair colorblind-
 // safety checks in this fixed order, which is exactly what a pie chart's
@@ -41,7 +41,7 @@ function PieChart({ rows, labelFor, formatValue, emptyText, onSlicePress }) {
   const [selectedKey, setSelectedKey] = useState(null);
 
   if (rows.length === 0) {
-    return <div className="py-2 text-[12.5px] text-stone-400">{emptyText}</div>;
+    return <div className="py-2 text-[14.5px]" style={{ color: "#78716C" }}>{emptyText}</div>;
   }
   const slices = toSlices(rows, labelFor);
   const total = slices.reduce((s, sl) => s + sl.value, 0);
@@ -101,8 +101,8 @@ function PieChart({ rows, labelFor, formatValue, emptyText, onSlicePress }) {
         <div
           style={{ position: "absolute", top: 0, left: 0, width: size, height: size, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}
         >
-          <div className="text-[9.5px] font-semibold text-stone-400" style={{ letterSpacing: 0.5 }}>TOTAL</div>
-          <div className="text-[13.5px] font-bold text-stone-900 truncate" style={{ maxWidth: size * 0.62 }}>{formatValue(total)}</div>
+          <div className="text-[12.5px] font-semibold" style={{ letterSpacing: 0.5, color: "#78716C" }}>TOTAL</div>
+          <div className="text-[15.5px] font-bold text-stone-900 truncate" style={{ maxWidth: size * 0.62 }}>{formatValue(total)}</div>
         </div>
       </div>
       <div className="flex-1 min-w-0">
@@ -117,10 +117,10 @@ function PieChart({ rows, labelFor, formatValue, emptyText, onSlicePress }) {
               style={{ background: selected ? `${s.color}26` : "transparent", marginLeft: -6, marginRight: -6 }}
             >
               <div style={{ width: 10, height: 10, borderRadius: 2, background: s.color, flexShrink: 0 }} />
-              <span className="text-[11.5px] text-stone-700 flex-1 min-w-0 truncate" style={{ fontWeight: selected ? 700 : 400 }}>
+              <span className="text-[13px] text-stone-700 flex-1 min-w-0 truncate" style={{ fontWeight: selected ? 700 : 400 }}>
                 {s.label}
               </span>
-              <span className="text-[11.5px] font-semibold text-stone-800 flex-shrink-0">{formatValue(s.value)}</span>
+              <span className="text-[13px] font-semibold text-stone-800 flex-shrink-0">{formatValue(s.value)}</span>
               {s.key != null && <ChevronRight size={12} color="#B8B4A8" className="flex-shrink-0" />}
             </Row>
           );
@@ -137,16 +137,16 @@ function YearBlock({ label, weight, baseLabel, data }) {
   return (
     <div className="rounded-lg mb-2 p-2.5" style={{ background: "#F5F8F0" }}>
       <div className="flex items-center justify-between mb-1">
-        <span className="text-[12px] font-semibold text-stone-700">{label}</span>
-        <span className="text-[11px] text-stone-400">{weight} weight</span>
+        <span className="text-[13.5px] font-semibold text-stone-700">{label}</span>
+        <span className="text-[12.5px]" style={{ color: "#625D56" }}>{weight} weight</span>
       </div>
-      <div className="text-[12px] text-stone-600">{baseLabel}: {money(Math.round(data.base))}</div>
+      <div className="text-[13.5px] text-stone-600">{baseLabel}: {money(Math.round(data.base))}</div>
       {data.replacements.length > 0 && (
-        <div className="text-[12px] text-stone-600">
+        <div className="text-[13.5px] text-stone-600">
           + {money(bigTotal)} replacing {data.replacements.map((r) => r.name).join(", ")}
         </div>
       )}
-      <div className="text-[13px] font-semibold text-stone-900 mt-1">= {money(Math.round(data.amount))}</div>
+      <div className="text-[15px] font-semibold text-stone-900 mt-1">= {money(Math.round(data.amount))}</div>
     </div>
   );
 }
@@ -156,12 +156,12 @@ function ReserveYearRow({ data, isFirst }) {
   return (
     <div className="flex items-center justify-between py-1.5" style={{ borderTop: isFirst ? "none" : "1px solid #E7EEDB" }}>
       <div className="flex-1 min-w-0 pr-2">
-        <div className="text-[12px] text-stone-700">{data.year}{isFirst ? " (this year)" : ""}</div>
+        <div className="text-[13.5px] text-stone-700">{data.year}{isFirst ? " (this year)" : ""}</div>
         {data.replacements.length > 0 && (
-          <div className="text-[10.5px] text-stone-400 truncate">Replacing {data.replacements.map((r) => r.name).join(", ")}</div>
+          <div className="text-[12px] truncate" style={{ color: "#625D56" }}>Replacing {data.replacements.map((r) => r.name).join(", ")}</div>
         )}
       </div>
-      <div className="text-[12.5px] font-semibold text-stone-800 flex-shrink-0">{money(Math.round(data.amount))}</div>
+      <div className="text-[14.5px] font-semibold text-stone-800 flex-shrink-0">{money(Math.round(data.amount))}</div>
     </div>
   );
 }
@@ -171,13 +171,13 @@ function ExplainModal({ title, onClose, children }) {
     <div className="fixed inset-0 flex items-center justify-center px-7" style={{ background: "rgba(22,36,15,0.35)", zIndex: 50 }} onClick={onClose}>
       <div className="bg-white rounded-2xl p-4 w-full" style={{ maxWidth: 340 }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-2">
-          <div className="text-[15px] font-semibold text-stone-900">{title}</div>
+          <div className="text-[17px] font-semibold text-stone-900">{title}</div>
           <button onClick={onClose} aria-label="Close">
             <X size={18} color="#78716c" />
           </button>
         </div>
         {children}
-        <button onClick={onClose} className="w-full py-2.5 rounded-lg text-center text-white text-[13px] font-semibold mt-1" style={{ background: PRIMARY }}>
+        <button onClick={onClose} className="w-full py-2.5 rounded-lg text-center text-white text-[15px] font-semibold mt-1" style={{ background: PRIMARY }}>
           Got it
         </button>
       </div>
@@ -214,64 +214,56 @@ export default function CostsScreen({
   const onSlicePress = (systemKey) => onViewLog({ systemId: systemKey, year: isAllYears ? "" : effectiveYear });
   const yearFilteredExpenses = isAllYears ? expenses : expenses.filter((e) => yearOf(e.date) === effectiveYear);
 
+  const yearBtnRef = useRef(null);
+
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <div className="text-[17px] font-semibold text-stone-900">Costs</div>
-        <button onClick={onAdd} className="rounded-full p-1.5" style={{ background: PRIMARY }}>
-          <Plus size={16} color="white" />
+    <div className="binder-page">
+      <div className="binder-page-head">
+        <div className="binder-page-title">Costs</div>
+        <button onClick={onAdd} className="binder-page-action">
+          <Plus size={15} />
+          Add expense
         </button>
       </div>
 
-      <div className="text-[12px] font-semibold text-stone-500 mb-1">Financial outlook</div>
-      <div className="flex gap-2 mb-2">
-        <button onClick={() => onViewLog({ year: CURRENT_YEAR })} className="flex-1 rounded-xl bg-white p-3 text-left" style={{ border: "1px solid #E0E8D3" }}>
-          <div className="flex items-center gap-1">
-            <span className="text-[11px] text-stone-400">Spent this year</span>
-            <ChevronRight size={11} color="#B8B4A8" />
-          </div>
-          <div className="text-[18px] font-semibold text-stone-900">{money(spentThisYear)}</div>
+      <div className="flex gap-3" style={{ flexWrap: "wrap" }}>
+        <button onClick={() => onViewLog({ year: CURRENT_YEAR })} className="binder-stat" style={{ minWidth: 160 }}>
+          <div className="binder-stat-label">Spent this year<ChevronRight size={11} color="#B8B4A8" /></div>
+          <div className="binder-stat-value">{money(spentThisYear)}</div>
         </button>
-        <button onClick={() => setNext12moExplainOpen(true)} className="flex-1 rounded-xl bg-white p-3 text-left" style={{ border: "1px solid #E0E8D3" }}>
-          <div className="flex items-center gap-1">
-            <span className="text-[11px] text-stone-400">Next 12 months</span>
-            <Info size={11} color="#B8B4A8" />
-          </div>
-          <div className="text-[18px] font-semibold text-stone-900">{money(Math.round(next12mo))}</div>
+        <button onClick={() => setNext12moExplainOpen(true)} className="binder-stat" style={{ minWidth: 160 }}>
+          <div className="binder-stat-label">Next 12 months<Info size={11} color="#B8B4A8" /></div>
+          <div className="binder-stat-value">{money(Math.round(next12mo))}</div>
+        </button>
+        <button onClick={() => setReserveExplainOpen(true)} className="binder-stat" style={{ minWidth: 160 }}>
+          <div className="binder-stat-label">Monthly reserve<Info size={11} color="#B8B4A8" /></div>
+          <div className="binder-stat-value">{money(monthlyReserve)}/mo</div>
         </button>
       </div>
-      <button onClick={() => setReserveExplainOpen(true)} className="w-full rounded-xl bg-white p-3 mb-4 text-left" style={{ border: "1px solid #E0E8D3" }}>
-        <div className="flex items-center gap-1">
-          <span className="text-[11px] text-stone-400">Recommended monthly reserve</span>
-          <Info size={11} color="#B8B4A8" />
-        </div>
-        <div className="text-[18px] font-semibold text-stone-900">{money(monthlyReserve)}/mo</div>
-      </button>
 
       {effectiveYear != null ? (
         <>
-          <button
-            onClick={() => setYearDropdownOpen(true)}
-            className="flex items-center justify-between px-3 py-2 rounded-lg mb-3"
-            style={{ border: "1px solid #E0E8D3", background: "white", minWidth: 100 }}
-          >
-            <span className="text-[13.5px] font-semibold text-stone-800 mr-2">{isAllYears ? "All years" : effectiveYear}</span>
-            <ChevronDown size={14} color="#78716c" />
-          </button>
-          <SelectModal
-            visible={yearDropdownOpen}
-            title="Choose a year"
-            options={[{ value: ALL_YEARS, label: "All years" }, ...years.map((y) => ({ value: y, label: String(y) }))]}
-            selectedValue={effectiveYear}
-            onSelect={(value) => {
-              setSelectedYear(value);
-              setYearDropdownOpen(false);
-            }}
-            onClose={() => setYearDropdownOpen(false)}
-          />
+          <div>
+            <button ref={yearBtnRef} onClick={() => setYearDropdownOpen(true)} className="binder-page-action" style={{ background: "#fff", color: "#16240F", border: "1px solid #E0E8D3" }}>
+              {isAllYears ? "All years" : effectiveYear}
+              <ChevronDown size={14} color="#78716c" />
+            </button>
+          </div>
+          <AnchoredMenu open={yearDropdownOpen} anchorEl={yearBtnRef.current} align="start" width={160} label="Choose a year" onClose={() => setYearDropdownOpen(false)}>
+            {[{ value: ALL_YEARS, label: "All years" }, ...years.map((y) => ({ value: y, label: String(y) }))].map((o) => (
+              <button
+                key={o.value}
+                role="menuitem"
+                onClick={() => { setSelectedYear(o.value); setYearDropdownOpen(false); }}
+                className="anchored-menu-item"
+              >
+                <span className="anchored-menu-label" style={{ color: o.value === effectiveYear ? PRIMARY : undefined }}>{o.label}</span>
+              </button>
+            ))}
+          </AnchoredMenu>
 
-          <div className="text-[12px] font-semibold text-stone-500 mb-1">Expenses by system</div>
-          <div className="rounded-xl bg-white p-3 mb-4" style={{ border: "1px solid #E0E8D3" }}>
+          <div className="binder-section">
+            <div className="binder-section-label">Expenses by system</div>
             <PieChart
               rows={expenseRows}
               labelFor={labelFor}
@@ -281,8 +273,8 @@ export default function CostsScreen({
             />
           </div>
 
-          <div className="text-[12px] font-semibold text-stone-500 mb-1">Time spent on maintenance by system</div>
-          <div className="rounded-xl bg-white p-3 mb-4" style={{ border: "1px solid #E0E8D3" }}>
+          <div className="binder-section">
+            <div className="binder-section-label">Time spent on maintenance by system</div>
             <PieChart
               rows={timeRows}
               labelFor={labelFor}
@@ -293,17 +285,17 @@ export default function CostsScreen({
           </div>
         </>
       ) : (
-        <div className="text-[12.5px] text-stone-400 mb-4">Add an expense to see yearly breakdowns.</div>
+        <div className="binder-section binder-section-empty">Add an expense to see yearly breakdowns.</div>
       )}
 
       <button
         onClick={() => onViewLog(effectiveYear != null && !isAllYears ? { year: effectiveYear } : null)}
-        className="w-full rounded-xl bg-white p-3 mb-6 flex items-center justify-between text-left"
-        style={{ border: "1px solid #E0E8D3" }}
+        className="binder-section"
+        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", textAlign: "left" }}
       >
         <div>
-          <div className="text-[13.5px] font-semibold text-stone-900">Expense log</div>
-          <div className="text-[11.5px] text-stone-400">
+          <div className="binder-row-title">Expense log</div>
+          <div className="binder-row-sub">
             {yearFilteredExpenses.length} entr{yearFilteredExpenses.length === 1 ? "y" : "ies"}
             {isAllYears || effectiveYear == null ? "" : ` in ${effectiveYear}`}
           </div>
@@ -313,7 +305,7 @@ export default function CostsScreen({
 
       {next12moExplainOpen && (
         <ExplainModal title="Next 12 months" onClose={() => setNext12moExplainOpen(false)}>
-          <div className="text-[12.5px] text-stone-600 mb-3">
+          <div className="text-[14.5px] text-stone-600 mb-3">
             {money(Math.round(next12mo))} blends this year&apos;s pace with next year&apos;s typical spending — weighted toward
             next year since it&apos;s a full 12 months, while this year only has what&apos;s left of it.
           </div>
@@ -330,7 +322,7 @@ export default function CostsScreen({
         <ExplainModal title="Monthly reserve" onClose={() => setReserveExplainOpen(false)}>
           {!!monthlyReserveBreakdown?.years?.length && (
             <>
-              <div className="text-[12.5px] text-stone-600 mb-3">
+              <div className="text-[14.5px] text-stone-600 mb-3">
                 {money(monthlyReserve)}/mo covers your typical spending plus any upcoming system replacements, spread
                 evenly across the next {monthlyReserveBreakdown.years.length} years ({monthlyReserveBreakdown.years[0].year}
                 –{monthlyReserveBreakdown.years[monthlyReserveBreakdown.years.length - 1].year}) instead of landing as one
@@ -341,7 +333,7 @@ export default function CostsScreen({
                   <ReserveYearRow key={y.year} data={y} isFirst={i === 0} />
                 ))}
               </div>
-              <div className="text-[11.5px] text-stone-400 mb-3">
+              <div className="text-[13px] mb-3" style={{ color: "#78716C" }}>
                 {money(Math.round(monthlyReserveBreakdown.totalAmount))} total ÷ {monthlyReserveBreakdown.months} months
                 = {money(monthlyReserve)}/mo
               </div>

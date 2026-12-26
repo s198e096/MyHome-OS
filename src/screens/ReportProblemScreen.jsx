@@ -27,14 +27,14 @@ export default function ReportProblemScreen({ systems, onBack, onSubmit }) {
   if (!selected) {
     return (
       <div>
-        <button onClick={guard(onBack)} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+        <button onClick={guard(onBack)} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
           <ChevronLeft size={16} /> Home
         </button>
-        <div className="text-[17px] font-semibold text-stone-900 mb-1">Report a problem</div>
-        <div className="text-[12.5px] text-stone-500 mb-4">Which system is it?</div>
+        <div className="text-[19px] font-semibold text-stone-900 mb-1">Report a problem</div>
+        <div className="text-[14.5px] text-stone-500 mb-4">Which system is it?</div>
 
         <div className="rounded-xl bg-white px-3 mb-6" style={{ border: "1px solid #E0E8D3" }}>
-          {systems.length === 0 && <div className="py-3 text-[13px] text-stone-400">No systems added yet.</div>}
+          {systems.length === 0 && <div className="py-3 text-[15px] text-stone-400">No systems added yet.</div>}
           {systems.map((s, i) => {
             const meta = CATEGORY_META[s.category];
             const Icon = systemIcon(s);
@@ -50,8 +50,8 @@ export default function ReportProblemScreen({ systems, onBack, onSubmit }) {
                     <Icon size={17} color="#5F5B50" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-[13.5px] text-stone-800 truncate">{systemShortName(s)}</div>
-                    <div className="text-[11.5px] text-stone-400 truncate">{meta.label}{s.location ? ` · ${s.location}` : ""}</div>
+                    <div className="text-[15.5px] text-stone-800 truncate">{systemShortName(s)}</div>
+                    <div className="text-[13px] text-stone-400 truncate">{meta.label}{s.location ? ` · ${s.location}` : ""}</div>
                   </div>
                 </div>
                 <ChevronRight size={15} color="#B8B4A8" className="flex-shrink-0" />
@@ -67,32 +67,32 @@ export default function ReportProblemScreen({ systems, onBack, onSubmit }) {
   const Icon = systemIcon(selected);
   return (
     <div>
-      <button onClick={() => setSelected(null)} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+      <button onClick={() => setSelected(null)} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
         <ChevronLeft size={16} /> Back
       </button>
-      <div className="text-[17px] font-semibold text-stone-900 mb-4">Report a problem</div>
+      <div className="text-[19px] font-semibold text-stone-900 mb-4">Report a problem</div>
 
       <div className="flex items-center gap-3 rounded-xl bg-white p-3 mb-4" style={{ border: "1px solid #E0E8D3" }}>
         <div className="rounded-lg p-2 flex-shrink-0" style={{ background: "#F5F8F0" }}>
           <Icon size={17} color="#5F5B50" />
         </div>
-        <div className="text-[13.5px] font-semibold text-stone-800 truncate">{systemShortName(selected)}</div>
+        <div className="text-[15.5px] font-semibold text-stone-800 truncate">{systemShortName(selected)}</div>
       </div>
 
-      <div className="text-[11px] text-stone-500 mb-1">What&apos;s wrong?</div>
+      <div className="text-[12.5px] text-stone-500 mb-1">What&apos;s wrong?</div>
       <textarea
         value={description}
         onChange={(e) => setDescription(e.target.value)}
         placeholder="Describe the problem..."
         rows={5}
-        className="w-full mb-4 px-3 py-2.5 rounded-lg text-[13.5px]"
+        className="w-full mb-4 px-3 py-2.5 rounded-lg text-[15.5px]"
         style={{ border: "1px solid #E0E8D3", minHeight: 110, resize: "vertical" }}
       />
 
       <button
         onClick={handleSubmit}
         disabled={!description.trim() || submitting}
-        className="w-full py-3 rounded-lg text-center text-white text-[13.5px] font-semibold"
+        className="w-full py-3 rounded-lg text-center text-white text-[15.5px] font-semibold"
         style={{ background: PRIMARY, opacity: !description.trim() || submitting ? 0.5 : 1 }}
       >
         {submitting ? "Submitting..." : "Submit and chat with AI"}

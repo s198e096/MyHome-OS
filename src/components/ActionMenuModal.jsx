@@ -14,7 +14,7 @@ export default function ActionMenuModal({ visible, title, actions, onSelect, onC
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">
-          <div className="text-[15px] font-semibold" style={{ color: PRIMARY }}>{title}</div>
+          <div className="text-[17px] font-semibold" style={{ color: PRIMARY }}>{title}</div>
           <button onClick={onClose} aria-label="Close">
             <X size={18} color="#78716c" />
           </button>
@@ -36,8 +36,8 @@ export default function ActionMenuModal({ visible, title, actions, onSelect, onC
                   </span>
                 )}
                 <span className="flex-1 min-w-0">
-                  <div className="text-[13.5px] font-semibold text-stone-900">{a.label}</div>
-                  {a.description && <div className="text-[11.5px] text-stone-500">{a.description}</div>}
+                  <div className="text-[15.5px] font-semibold text-stone-900">{a.label}</div>
+                  {a.description && <div className="text-[13px] text-stone-500">{a.description}</div>}
                 </span>
                 <ChevronRight size={16} color="#B8B4A8" className="flex-shrink-0" />
               </button>

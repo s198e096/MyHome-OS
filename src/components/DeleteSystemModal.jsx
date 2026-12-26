@@ -60,8 +60,8 @@ function CheckRow({ checked, onClick, disabled, title, detail }) {
         {checked && <Check size={13} color="white" strokeWidth={3} />}
       </span>
       <span className="flex-1 min-w-0">
-        <div className="text-[13.5px] font-semibold text-stone-800">{title}</div>
-        <div className="text-[11.5px] text-stone-500 mt-0.5">{detail}</div>
+        <div className="text-[15.5px] font-semibold text-stone-800">{title}</div>
+        <div className="text-[13px] text-stone-500 mt-0.5">{detail}</div>
       </span>
     </button>
   );
@@ -120,9 +120,9 @@ export default function DeleteSystemModal({ visible, name, documents, tasks = []
       <div className="w-full rounded-2xl bg-white p-4" style={{ border: "1px solid #E0E8D3", maxWidth: 380 }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 mb-1.5">
           <TriangleAlert size={18} color={STATUS_COLOR.red} />
-          <div className="text-[15px] font-semibold text-stone-900 flex-1">Delete {name}?</div>
+          <div className="text-[17px] font-semibold text-stone-900 flex-1">Delete {name}?</div>
         </div>
-        <div className="text-[13px] text-stone-700 mb-3" style={{ lineHeight: "18px" }}>
+        <div className="text-[15px] text-stone-700 mb-3" style={{ lineHeight: "18px" }}>
           This system has {has.join(" and ")}. Tick anything that should be deleted along with it:
         </div>
 
@@ -145,22 +145,22 @@ export default function DeleteSystemModal({ visible, name, documents, tasks = []
           />
         )}
 
-        <div className="text-[12px] text-stone-500 mt-1 mb-3.5" style={{ lineHeight: "17px" }}>
+        <div className="text-[13.5px] text-stone-500 mt-1 mb-3.5" style={{ lineHeight: "17px" }}>
           Its warranty dates are removed with it either way. Completed tasks and expenses stay, but are no longer tied to a system.
         </div>
 
         <button
           onClick={choose}
           disabled={busy}
-          className="w-full rounded-lg px-3 py-2.5 mb-1 text-[13.5px] font-semibold text-white text-center"
+          className="w-full rounded-lg px-3 py-2.5 mb-1 text-[15.5px] font-semibold text-white text-center"
           style={{ background: STATUS_COLOR.red, opacity: busy ? 0.5 : 1 }}
         >
           {deleteButtonLabel({ deleteTasks: hasTasks && deleteTasks, deleteDocuments: hasDocs && deleteDocuments })}
         </button>
 
-        {!!error && <div className="text-[12px] mt-1 mb-1 text-center" style={{ color: STATUS_COLOR.red }}>{error}</div>}
+        {!!error && <div className="text-[13.5px] mt-1 mb-1 text-center" style={{ color: STATUS_COLOR.red }}>{error}</div>}
 
-        <button onClick={close} disabled={busy} className="w-full py-2 flex items-center justify-center gap-2 mt-1 text-[13px] text-stone-500">
+        <button onClick={close} disabled={busy} className="w-full py-2 flex items-center justify-center gap-2 mt-1 text-[15px] text-stone-500">
           {busy && <Loader2 size={14} className="animate-spin" />}
           {busy ? "Deleting..." : "Cancel"}
         </button>

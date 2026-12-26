@@ -56,12 +56,12 @@ export default function TaskCalendar({ tasks, systemById, onEditTask }) {
   return (
     <div>
       <div className="flex items-center mb-3">
-        <div className="flex-1 text-[14.5px] font-semibold text-stone-900">
+        <div className="flex-1 text-[16.5px] font-semibold text-stone-900">
           {viewDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
         </div>
         {awayFromToday && (
           <button onClick={goToToday} aria-label="Go to today" className="rounded-full px-2.5 py-1 mr-2" style={{ background: "#EAF1E3" }}>
-            <span className="text-[12px] font-semibold" style={{ color: PRIMARY }}>Today</span>
+            <span className="text-[13.5px] font-semibold" style={{ color: PRIMARY }}>Today</span>
           </button>
         )}
         <button onClick={() => changeMonth(-1)} className="p-1">
@@ -75,7 +75,7 @@ export default function TaskCalendar({ tasks, systemById, onEditTask }) {
       <div className="flex mb-1">
         {WEEKDAY_LABELS.map((w, i) => (
           <div key={i} style={{ width: `${100 / 7}%` }} className="flex items-center justify-center">
-            <span className="text-[10.5px] font-semibold text-stone-400">{w}</span>
+            <span className="text-[12px] font-semibold text-stone-400">{w}</span>
           </div>
         ))}
       </div>
@@ -105,7 +105,7 @@ export default function TaskCalendar({ tasks, systemById, onEditTask }) {
                   style={{ width: 30, height: 30, background: isSelected ? PRIMARY : isToday ? "#EAF1E3" : "transparent" }}
                 >
                   <span
-                    className="text-[13px]"
+                    className="text-[15px]"
                     style={{ color: isSelected ? "white" : isToday ? PRIMARY : "#44403c", fontWeight: isSelected || isToday ? 700 : 400 }}
                   >
                     {dayNum}
@@ -135,19 +135,19 @@ export default function TaskCalendar({ tasks, systemById, onEditTask }) {
         <div className="flex items-center gap-4 mb-2 px-1">
           <div className="flex items-center gap-1.5">
             <div style={{ width: 6, height: 6, borderRadius: 3, background: PRIMARY }} />
-            <span className="text-[11px] text-stone-500">Due</span>
+            <span className="text-[12.5px] text-stone-500">Due</span>
           </div>
           <div className="flex items-center gap-1.5">
             <div style={{ width: 6, height: 6, borderRadius: 3, border: `1px solid ${PRIMARY}` }} />
-            <span className="text-[11px] text-stone-500">Repeats</span>
+            <span className="text-[12.5px] text-stone-500">Repeats</span>
           </div>
         </div>
       )}
 
       <div className="rounded-xl bg-white px-3" style={{ border: "1px solid #E0E8D3" }}>
-        {!selectedDate && <div className="py-3 text-[13px] text-stone-400">Tap a day to see its tasks.</div>}
+        {!selectedDate && <div className="py-3 text-[15px] text-stone-400">Tap a day to see its tasks.</div>}
         {!!selectedDate && selectedTasks.length === 0 && (
-          <div className="py-3 text-[13px] text-stone-400">
+          <div className="py-3 text-[15px] text-stone-400">
             No tasks due {new Date(`${selectedDate}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.
           </div>
         )}
@@ -161,13 +161,13 @@ export default function TaskCalendar({ tasks, systemById, onEditTask }) {
               style={{ borderBottom: i < selectedTasks.length - 1 ? "1px solid #E7EEDB" : "none" }}
             >
               <div className="flex-1 min-w-0">
-                <div className="text-[13.5px] text-stone-800">{t.title}</div>
-                <div className="text-[11.5px] text-stone-400">{sys ? systemShortName(sys) : "General"}</div>
+                <div className="text-[15.5px] text-stone-800">{t.title}</div>
+                <div className="text-[13px] text-stone-400">{sys ? systemShortName(sys) : "General"}</div>
               </div>
               {!!t.recurrence && (
                 <div className="flex items-center gap-1 pl-2 flex-shrink-0">
                   <Repeat size={12} color={PRIMARY} />
-                  <span className="text-[11.5px] font-semibold" style={{ color: PRIMARY }}>{recurrenceLabel(t.recurrence)}</span>
+                  <span className="text-[13px] font-semibold" style={{ color: PRIMARY }}>{recurrenceLabel(t.recurrence)}</span>
                 </div>
               )}
             </button>

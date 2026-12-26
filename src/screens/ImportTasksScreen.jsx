@@ -32,11 +32,11 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
   if (!sys) {
     return (
       <div>
-        <button onClick={onBack} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+        <button onClick={onBack} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
           <ChevronLeft size={16} /> Tasks
         </button>
-        <div className="text-[17px] font-semibold text-stone-900 mb-1">Import tasks</div>
-        <div className="text-[12.5px] text-stone-500 mb-4">Pick a system to see its common maintenance tasks.</div>
+        <div className="text-[19px] font-semibold text-stone-900 mb-1">Import tasks</div>
+        <div className="text-[14.5px] text-stone-500 mb-4">Pick a system to see its common maintenance tasks.</div>
         <div className="rounded-xl bg-white px-3" style={{ border: "1px solid #E0E8D3" }}>
           {systems.map((s, i) => {
             const Icon = systemIcon(s);
@@ -50,11 +50,11 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
                 <div className="rounded-lg p-2 flex-shrink-0" style={{ background: "#F5F8F0" }}>
                   <Icon size={17} color="#5F5B50" />
                 </div>
-                <div className="text-[13.5px] text-stone-800 truncate">{systemShortName(s)}</div>
+                <div className="text-[15.5px] text-stone-800 truncate">{systemShortName(s)}</div>
               </button>
             );
           })}
-          {systems.length === 0 && <div className="py-3 text-[13px] text-stone-400">Add a system first.</div>}
+          {systems.length === 0 && <div className="py-3 text-[15px] text-stone-400">Add a system first.</div>}
         </div>
       </div>
     );
@@ -83,11 +83,11 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
 
   return (
     <div>
-      <button onClick={() => setSys(null)} className="flex items-center gap-1 mb-3 text-[13px] text-stone-500">
+      <button onClick={() => setSys(null)} className="flex items-center gap-1 mb-3 text-[15px] text-stone-500">
         <ChevronLeft size={16} /> Back
       </button>
-      <div className="text-[17px] font-semibold text-stone-900 mb-1">{systemShortName(sys)}</div>
-      <div className="text-[12.5px] text-stone-500 mb-4">
+      <div className="text-[19px] font-semibold text-stone-900 mb-1">{systemShortName(sys)}</div>
+      <div className="text-[14.5px] text-stone-500 mb-4">
         {suggestions.length > 0
           ? "Pick the ones you want tracked. Tap a frequency to change it; selected tasks get their own start date."
           : "Nothing new to suggest — you already have these, or we don't have suggestions for this type yet."}
@@ -108,21 +108,21 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
                       >
                         {checked && <Check size={14} color="white" />}
                       </div>
-                      <div className="text-[13.5px] text-stone-800 flex-1 min-w-0">{def.title}</div>
+                      <div className="text-[15.5px] text-stone-800 flex-1 min-w-0">{def.title}</div>
                     </button>
                     <button onClick={() => setEditingTitle(def.title)} className="flex items-center gap-1 pl-2 flex-shrink-0">
-                      <span className="text-[11.5px] text-stone-500">{recurrenceLabel(recurrenceOverrides[def.title] || def.recurrence)}</span>
+                      <span className="text-[13px] text-stone-500">{recurrenceLabel(recurrenceOverrides[def.title] || def.recurrence)}</span>
                       <ChevronDown size={12} color="#78716c" />
                     </button>
                   </div>
                   {checked && (
                     <div className="pb-2.5">
-                      <div className="text-[11px] text-stone-500 mb-1">Start date</div>
+                      <div className="text-[12.5px] text-stone-500 mb-1">Start date</div>
                       <input
                         type="date"
                         value={dateOverrides[def.title] || startDate}
                         onChange={(e) => setDateOverrides((prev) => ({ ...prev, [def.title]: e.target.value }))}
-                        className="w-full px-3 py-2 rounded-lg text-[13.5px]"
+                        className="w-full px-3 py-2 rounded-lg text-[15.5px]"
                         style={{ border: "1px solid #E0E8D3" }}
                       />
                     </div>
@@ -148,7 +148,7 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
             onClose={() => setEditingTitle(null)}
           />
 
-          <div className="text-[11px] text-stone-500 mb-1">Default start date</div>
+          <div className="text-[12.5px] text-stone-500 mb-1">Default start date</div>
           <input
             type="date"
             value={startDate}
@@ -156,14 +156,14 @@ export default function ImportTasksScreen({ systems, tasks, onBack, onImport }) 
               setStartDate(e.target.value);
               setDateOverrides({});
             }}
-            className="w-full mb-3 px-3 py-2 rounded-lg text-[13.5px]"
+            className="w-full mb-3 px-3 py-2 rounded-lg text-[15.5px]"
             style={{ border: "1px solid #E0E8D3" }}
           />
 
           <button
             onClick={handleImport}
             disabled={selected.size === 0 || !startDate || importing}
-            className="w-full py-2.5 rounded-lg text-center text-white text-[13.5px] font-semibold mb-6"
+            className="w-full py-2.5 rounded-lg text-center text-white text-[15.5px] font-semibold mb-6"
             style={{ background: PRIMARY, opacity: selected.size === 0 || !startDate || importing ? 0.5 : 1 }}
           >
             {importing ? "Importing..." : `Import ${selected.size} task${selected.size === 1 ? "" : "s"}`}
